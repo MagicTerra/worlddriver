@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-06
+
+- **`mc.bot.goto` says where a preview's result is.** It is the action's ending, read with `awaitMs` or
+  `mc.wait.result`; the `plan` status slot is the search's progress and was being read as the result.
+
 ## 2026-12-03
 
 - **A walk no longer drowns while it waits for a route.** With no route to follow, the walk let go of every key and

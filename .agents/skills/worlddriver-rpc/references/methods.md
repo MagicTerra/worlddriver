@@ -171,7 +171,7 @@ Follow an entity, re-aiming whenever it changes block. Fails as unreachable afte
 
 ### `mc.bot.goto`
 
-Walk the body to a target under the route's conditions, replacing whatever it was doing. plan: 'preview' searches the route without walking and without interrupting a walk; its result is the route's risk in segments and a planId that a later goto walks exactly. plan: 'score' prices route.corridor.points at once, with no search. route.mode ['fly'] hands the trip to the elytra, walking if none is worn; for long airborne trips prefer it to walking. An underwater target needs route.mode ['dive'], without which water is an obstacle.
+Walk the body to a target under the route's conditions, replacing whatever it was doing. plan: 'preview' searches the route without walking and without interrupting a walk; its result is the route's risk in segments and a planId that a later goto walks exactly. That result is the action's ending, not a status slot: wait for it with awaitMs or read it with mc.wait.result; previews are searched one at a time. plan: 'score' prices route.corridor.points at once, with no search. route.mode ['fly'] hands the trip to the elytra, walking if none is worn; for long airborne trips prefer it to walking. An underwater target needs route.mode ['dive'], without which water is an obstacle.
 
 - Params: `GotoParams`; reply: `GotoResponse`
 - Effects: body_task, world_write; may wait
