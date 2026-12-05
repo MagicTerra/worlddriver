@@ -88,6 +88,9 @@ public final class BotBrain {
 
     private static final String USER_CANCEL = "user-cancel";
 
+    /** Ticks a cancelled fight keeps autoFight from starting another. */
+    private static final int CANCEL_AUTO_FIGHT_TICKS = 200;
+
     final BotState state = new BotState();
 
     /**
@@ -650,6 +653,8 @@ public final class BotBrain {
         // Combat lives in its own chain, not the user-task slot — cancel it directly.
         if (("all".equals(which) || "combat".equals(which)) && combatChain.engaged()) {
             combatChain.standDown(body);
+            // The mobs are still there, and autoFight took them up again on the next tick: the cancel did nothing.
+            combatChain.suppressAutoFor(CANCEL_AUTO_FIGHT_TICKS);
             state.combat.lastError = USER_CANCEL;
             state.combat.active = false;
             hits.add("combat");

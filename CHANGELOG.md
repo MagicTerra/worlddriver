@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-06
 
+- **Cancelling a fight keeps `autoFight` off for ten seconds.** The mobs were still there, and `autoFight` took them
+  up on the next tick, so `mc.bot.cancel` answered that it had stopped a fight that went straight on. A server bot's
+  cancel now stands its reflexes down too: with no task held, it stopped nothing at all.
 - **`mc.bot.goto` says where a preview's result is.** It is the action's ending, read with `awaitMs` or
   `mc.wait.result`; the `plan` status slot is the search's progress and was being read as the result.
 

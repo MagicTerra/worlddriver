@@ -94,7 +94,7 @@ Dig three, fill one: dig straight down where the body stands and seal the roof w
 
 ### `mc.bot.cancel`
 
-Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
+Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
 
 - Params: `CancelParams` (may be omitted); reply: `CancelResponse`
 - Effects: body_task

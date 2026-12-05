@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import net.magicterra.worlddriver.api.action.ActionHandle;
@@ -206,18 +207,21 @@ public abstract class ServerBot implements Bot {
     /**
      * Stop the task the way the client's {@code mc.bot.cancel} does: the process hears {@code onCancelled}, and the
      * slots it switched on keep the reason as their error and go inactive, so a status read tells a cancelled order
-     * from a running one. Null when there was nothing to stop.
+     * from a running one. With no task of that kind held, the reflex chains are stood down by name as on the client: a
+     * fight {@code autoFight} started went on through a cancel that answered it had stopped nothing. Null when there
+     * was nothing to stop.
      */
     @Override
     public String cancel(String process) {
         String kind = busy() ? activeKind() : null;
-        if (kind == null || !("all".equals(process) || kind.equals(process))) {
-            return null;
+        if (kind != null && ("all".equals(process) || kind.equals(process))) {
+            brain.cancel(body(), "all".equals(process) ? "all" : kind);
+            finished = true;
+            last = Locomotor.Status.FAILED;
+            return kind;
         }
-        brain.cancel(body(), "all".equals(process) ? "all" : kind);
-        finished = true;
-        last = Locomotor.Status.FAILED;
-        return kind;
+        List<String> stood = brain.cancel(body(), process);
+        return stood.isEmpty() ? null : stood.get(0);
     }
 
     /**

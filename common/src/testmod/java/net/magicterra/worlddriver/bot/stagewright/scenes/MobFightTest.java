@@ -1229,6 +1229,34 @@ class MobFightTest {
         assertTrue(waiting < 8.0, "the bot did not go back to its walk: " + waiting + " blocks from the zombie");
     }
 
+    /** Cancelling an {@code autoFight} ends it: the zombie it was hitting is not taken up again at once. */
+    @Test
+    void cancellingAnAutoFightKeepsItOff(
+            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
+        Settings settings =
+                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
+        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
+        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
+        BlockPos o = plot.at(0, 0, 0);
+        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
+        Zombie zombie = still(game, plot, plot.at(2, 1, 0));
+        game.runOnServer(s -> {
+            zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            zombie.setHealth(1000f);
+        });
+        settings.set("autoFight", true);
+        ticked(game, bot, plot, 40, zombie);
+        float hit = game.onServer(s -> zombie.getHealth());
+        assertTrue(hit < 1000f, "the bot did not take the zombie up, so there was no fight to cancel");
+        bot.cancel();
+        LeashedFight after = ticked(game, bot, plot, 100, zombie);
+        Optional<String> active = bot.status().reflexes().flatMap(r -> r.activeChain());
+        float left = game.onServer(s -> zombie.getHealth());
+        reporter.publishEntry("cancel", after + " health " + hit + " -> " + left);
+        assertEquals(hit, left, "the bot went on hitting the zombie after the cancel");
+        assertTrue(active.isEmpty() || !"combat".equals(active.get()), "the fight took over again: " + active);
+    }
+
     /**
      * A healed idle bot penned in glass with a zombie outside it, near but unable to reach it: the retreat ends once
      * ten seconds pass without a hit instead of running the bot round its pen.
