@@ -551,7 +551,7 @@ public final class CombatProcess implements BotProcess, Navigating {
             homeGoal = null; // the sweep took the navigator
             return false;
         }
-        if (area != null) {
+        if (area != null && area.goesBack()) {
             if (!comeBack(a, p, w)) {
                 return false;
             }
@@ -840,6 +840,7 @@ public final class CombatProcess implements BotProcess, Navigating {
             if (e != null
                     && e.isAlive()
                     && allowed(p, e)
+                    && !HitBack.calm(p, t)
                     && (mode != Mode.DEFEND || (t.facingMe() && t.canSeeMe() && t.distance() <= DEFEND_RANGE))) {
                 return e;
             }
@@ -864,7 +865,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         double creeperD = Double.MAX_VALUE;
         for (ThreatScanner.Threat t : scan.threats()) {
             Entity e = t.entity();
-            if (e == null || !e.isAlive() || !allowed(p, e)) {
+            if (e == null || !e.isAlive() || !allowed(p, e) || HitBack.calm(p, t)) {
                 continue;
             }
             if (BehaviorConfig.combatCreeperLast && e instanceof Creeper) {

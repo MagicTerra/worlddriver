@@ -1149,9 +1149,9 @@ class MobFightTest {
         assertTrue(fight.end() <= 4.5, "the bot did not walk back to the anchor: " + fight);
     }
 
-    /** An anchor set while {@code autoFight} is already after a far zombie calls it off. */
+    /** An area shrunk while {@code autoFight} is already after a far zombie calls it off. */
     @Test
-    void autoFightHeedsAnAnchorSetOnTheWay(
+    void autoFightHeedsAnAreaShrunkOnTheWay(
             Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot, TestReporter reporter) {
         Settings settings =
                 Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
@@ -1159,9 +1159,12 @@ class MobFightTest {
         BlockPos o = plot.at(0, 0, 0);
         SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
         Zombie far = still(game, plot, plot.at(14, 1, 0));
-        settings.set("autoFightThreatThreshold", 0.0).set("autoFight", true);
+        settings.set("autoFightThreatThreshold", 0.0)
+                .set("autoFightAnchor", MARKER)
+                .set("autoFightRadius", 30.0)
+                .set("autoFight", true);
         LeashedFight chase = ticked(game, bot, plot, 10, far);
-        settings.set("autoFightAnchor", MARKER).set("autoFightRadius", 8.0);
+        settings.set("autoFightRadius", 8.0);
         LeashedFight held = ticked(game, bot, plot, 200, far);
         reporter.publishEntry("chase/held", chase + SLASH + held);
         assertTrue(chase.end() > 1.5, "the bot was not after the zombie yet, so the anchor had nothing to stop");
@@ -1311,6 +1314,50 @@ class MobFightTest {
         assertTrue(
                 bothDead || active.isEmpty() || !"combat".equals(active.get()),
                 "the fight still holds the bot under the ledge after 600 ticks: " + run);
+    }
+
+    /** {@code autoFight} with no anchor only hits back: a zombie ten blocks off in plain sight is left alone. */
+    @Test
+    void autoFightWithoutAnAnchorLeavesAFarZombie(
+            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
+        Settings settings =
+                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
+        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
+        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
+        BlockPos o = plot.at(0, 0, 0);
+        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
+        Zombie far = still(game, plot, plot.at(10, 1, 0));
+        settings.set("autoFightThreatThreshold", 0.0).set("autoFight", true);
+        LeashedFight left = ticked(game, bot, plot, 200, far);
+        reporter.publishEntry("far", left.toString());
+        assertEquals(far.getMaxHealth(), far.getHealth(), "the far zombie was attacked: " + left);
+        assertTrue(left.furthest() <= 2.0, "the bot went after the far zombie: " + left);
+    }
+
+    /** No {@code autoFight} starts on a neutral mob that is not after the bot: an enderman beside it is left alone. */
+    @Test
+    void autoFightLeavesACalmEndermanAlone(
+            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
+        Settings settings =
+                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
+        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
+        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
+        BlockPos o = plot.at(0, 0, 0);
+        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
+        BlockPos at = plot.at(3, 1, 0);
+        EnderMan man = game.onServer(s -> {
+            EnderMan e = new EnderMan(EntityType.ENDERMAN, s.getLevel(plot.dimension()));
+            e.setNoAi(true);
+            e.setPersistenceRequired();
+            e.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            s.getLevel(plot.dimension()).addFreshEntity(e);
+            return e;
+        });
+        game.afterTest(s -> man.discard());
+        settings.set("autoFightThreatThreshold", 0.0).set("autoFight", true);
+        LeashedFight left = ticked(game, bot, plot, 200);
+        reporter.publishEntry("enderman", left + " health=" + man.getHealth());
+        assertEquals(man.getMaxHealth(), man.getHealth(), "the calm enderman was attacked: " + left);
     }
 
     /** Cancelling an {@code autoFight} ends it: the zombie it was hitting is not taken up again at once. */

@@ -41,7 +41,9 @@ public final class FightArea {
 
     private final double radius;
 
-    private final Vec3 fixed; // the fixed anchor, or null for an entity
+    private Vec3 fixed; // the fixed anchor, or null for an entity; a hit-back area moves it to each fight's start
+
+    private final boolean goesBack; // the fight walks back to the anchor once it is over
 
     private final Map<Integer, Long> stalled = new HashMap<>(); // left alone even in reach
 
@@ -62,10 +64,35 @@ public final class FightArea {
     private final Map<Integer, Long> givenUp = new HashMap<>();
 
     private FightArea(String entity, Vec3 fixed, boolean column, double radius) {
+        this(entity, fixed, column, radius, true);
+    }
+
+    private FightArea(String entity, Vec3 fixed, boolean column, double radius, boolean goesBack) {
         this.entity = entity;
         this.fixed = fixed;
         this.column = column;
         this.radius = radius;
+        this.goesBack = goesBack;
+    }
+
+    /**
+     * The area of an {@code autoFight} with no anchor, which only hits back: within {@code radius} of where each fight
+     * begins ({@link #startAt}), and not walked back to, since the bot was only passing through.
+     */
+    public static FightArea hitBack(double radius) {
+        return new FightArea(null, null, false, radius, false);
+    }
+
+    /** Puts a hit-back area where {@code self} stands, for the fight beginning now. */
+    public void startAt(LivingEntity self) {
+        fixed = self.position();
+        dimension = self.level().dimension();
+        centre = fixed;
+    }
+
+    /** Whether the fight walks back to the anchor once it is over. */
+    public boolean goesBack() {
+        return goesBack;
     }
 
     /** The area around the entity {@code selector} names. */
@@ -165,6 +192,11 @@ public final class FightArea {
         long now = foe.level().getGameTime();
         stalled.values().removeIf(since -> Math.abs(now - since) >= GIVEN_UP_TICKS);
         stalled.put(foe.getId(), now);
+    }
+
+    /** Whether the fight has left {@code foe} alone for a while, as unreachable or stalled on. */
+    public boolean gaveUp(Entity foe) {
+        return within(givenUp, foe) || within(stalled, foe);
     }
 
     /** The fight killed its target. */

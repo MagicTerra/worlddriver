@@ -34,16 +34,22 @@ public record ArbitrationSettings(
         @Range(min = 1, max = 32)
         double projectileDodgeRadius,
 
-        @Doc("Auto-attack nearby hostiles scoring above autoFightThreatThreshold (CombatChain)") @Default("false")
+        @Doc("Fight hostiles on its own (CombatChain). With no autoFightAnchor it only hits back: a mob that hit the "
+                + "bot, or one within 4.5 blocks that can see it, and the fight stays within 6 blocks of where it "
+                + "began. Either way it leaves alone a neutral mob that is not after the bot, and a mob it has neither "
+                + "hurt nor come closer to for 10 seconds.")
+        @Default("false")
         boolean autoFight,
 
-        @Doc("Threat score a hostile must reach to trigger autoFight.") @Default("0.05") @Range(min = 0, max = 1)
+        @Doc("Threat score a hostile must reach to trigger autoFight within its anchor's area.")
+        @Default("0.05")
+        @Range(min = 0, max = 1)
         double autoFightThreatThreshold,
 
         @Doc("Keep autoFight within autoFightRadius of this: an entity (a player name, an entity type id or an "
                 + "entity id) or a position, x,y,z in the Overworld or x,y,z,dimension. Mobs outside are left alone "
-                + "unless they are in reach, and an idle bot comes back to the anchor after the fight. Empty for no "
-                + "limit.")
+                + "unless they are in reach, and an idle bot comes back to the anchor after the fight. Empty: "
+                + "autoFight only hits back.")
         @Default("")
         String autoFightAnchor,
 

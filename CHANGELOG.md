@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-06
 
+- **`autoFight` with no anchor only hits back.** It fought any hostile that scored as a threat, wherever it was: it dug
+  a shaft after a zombie seventeen blocks down, swam to a creeper twenty-eight blocks off, and held a walk suspended
+  until the player died. Now, with `autoFightAnchor` empty, it answers a mob that hit the bot, or one within 4.5
+  blocks that can see it, and the fight stays within 6 blocks of where it began and does not walk back there after.
 - **A fight leaves a mob it is getting nowhere with.** A bot in a pit stood under two zombies on a ledge for almost
   four minutes, each out of the other's reach, with its walk suspended. A fight that keeps to an area now leaves a
   target it has neither hurt nor come closer to for ten seconds, for ten seconds.
+- **No fight starts on a calm neutral mob.** An enderman or another neutral mob that is not after the bot is left
+  alone by `autoFight` and by an engage order; a kill order naming it still fights it.
 - **Cancelling a fight keeps `autoFight` off for ten seconds.** The mobs were still there, and `autoFight` took them
   up on the next tick, so `mc.bot.cancel` answered that it had stopped a fight that went straight on. A server bot's
   cancel now stands its reflexes down too: with no task held, it stopped nothing at all.

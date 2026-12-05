@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.CombatProcess;
 import net.magicterra.worlddriver.bot.behavior.FightArea;
-import net.magicterra.worlddriver.bot.world.ThreatScanner;
+import net.magicterra.worlddriver.bot.behavior.HitBack;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.Body;
@@ -55,6 +55,9 @@ public final class CombatChain implements Chain {
     private String autoAnchor = "";
 
     private double autoRadius;
+
+    /** The area of an autoFight with no anchor, moved to each fight's start; kept for the mobs it has left. */
+    private final FightArea hitBack = FightArea.hitBack(HitBack.RADIUS);
 
     private boolean autoWanted; // autoFight has something to fight; without, its process only walks back
 
@@ -274,18 +277,17 @@ public final class CombatChain implements Chain {
                 return 0f;
             }
             FightArea area = autoArea();
-            if (process != null && process.area() != area) {
+            if (process != null && process.area() != (area != null ? area : hitBack)) {
                 dropProcess(body, "the autoFight anchor changed");
             }
             if (area == null) {
-                ThreatScanner.Threat top = state.threats.current().top();
-                return top != null && top.score() >= ArbitrationConfig.autoFightThreatThreshold
-                        ? Priorities.COMBAT
-                        : 0f;
+                autoWanted = hitBackWanted(p);
+                return autoWanted ? Priorities.COMBAT : 0f;
             }
             area.update(p);
             autoWanted = state.threats.current().threats().stream()
                     .anyMatch(t -> t.score() >= ArbitrationConfig.autoFightThreatThreshold
+                            && !HitBack.calm(p, t)
                             && area.allows(p, t.entity(), process != null && process.isWith(t.entity())));
             if (taskHeld.getAsBoolean()) {
                 guarding = false; // the waiting task knows where to be
@@ -298,6 +300,20 @@ public final class CombatChain implements Chain {
             guarding = false;
         }
         return 0f;
+    }
+
+    /**
+     * Whether an {@code autoFight} with no anchor has a mob to answer: before the fight, one {@link HitBack#presses};
+     * during it, any not calm still allowed within the fight's area, so a zombie knocked a step back is not let go only
+     * to start the fight again a tick later.
+     */
+    private boolean hitBackWanted(LivingEntity p) {
+        boolean fighting = process != null && process.area() == hitBack;
+        return state.threats.current().threats().stream()
+                .anyMatch(t -> !hitBack.gaveUp(t.entity())
+                        && (fighting
+                                ? !HitBack.calm(p, t) && hitBack.allows(p, t.entity(), process.isWith(t.entity()))
+                                : HitBack.presses(p, t)));
     }
 
     /** Where {@code autoFight} stays, or null for anywhere; kept while the settings are, for what it remembers. */
@@ -323,7 +339,12 @@ public final class CombatChain implements Chain {
                 resetCounters();
                 state.combat.startedAtMs = System.currentTimeMillis();
                 FightArea area = autoArea();
-                guarding |= area != null && area.holds(body.entity());
+                if (area == null) {
+                    hitBack.startAt(body.entity());
+                    area = hitBack;
+                } else {
+                    guarding |= area.holds(body.entity());
+                }
                 process = new CombatProcess(CombatProcess.Mode.ENGAGE, null, null, area);
             }
             process.attach(st);
