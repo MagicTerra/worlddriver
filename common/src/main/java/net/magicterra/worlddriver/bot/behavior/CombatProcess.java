@@ -76,6 +76,8 @@ public final class CombatProcess implements BotProcess, Navigating {
     /** A hostile counts as "pressing" (DEFEND) within this distance. */
     private static final double DEFEND_RANGE = 9.0;
 
+    private static final String ONE_DECIMAL = "%.1f";
+
     /** Level scan radius for KILL-by-type. */
     private static final double SCAN_RADIUS = 32.0;
 
@@ -311,6 +313,8 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private boolean fightOn = true; // false: take no target, only come back
 
+    private final FightStall stall = new FightStall();
+
     private boolean skippedOfType; // the last look for targetType left one alone for the area's sake
 
     private boolean drawing; // this process holds the use intent for a bow
@@ -496,6 +500,20 @@ public final class CombatProcess implements BotProcess, Navigating {
         lastTargetPos = target.blockPosition();
 
         double dist = Math.sqrt(p.distanceToSqr(target));
+        if (area != null && target instanceof LivingEntity foe && stall.stalled(foe, dist)) {
+            LOG.info(
+                    "[combat] left {} at {} blocks: no hit and no closer in {} ticks",
+                    typeId(target),
+                    String.format(java.util.Locale.ROOT, ONE_DECIMAL, dist),
+                    FightStall.TICKS);
+            area.stalledOn(target);
+            a.releaseInputs();
+            approaching = false;
+            lastGoalBlock = null;
+            lockedId = null;
+            lastTargetPos = null;
+            return false;
+        }
         if (isRanged(p)) {
             shield(false);
             rangedTick(a, p, target, dist, st);
@@ -583,10 +601,10 @@ public final class CombatProcess implements BotProcess, Navigating {
                     "[combat] hurt {} by {} via {} at {} blocks, {} deg off facing; phase={} shieldUp={} blocking={}"
                             + " close={} cooldown={} raisedFor={} using={} usingTicks={} drawPeak={} drawSeenAgo={}"
                             + " drawInSight={}",
-                    String.format(java.util.Locale.ROOT, "%.1f", lastHealth - hp),
+                    String.format(java.util.Locale.ROOT, ONE_DECIMAL, lastHealth - hp),
                     by == null ? null : typeId(by),
                     direct == null ? null : typeId(direct),
-                    by == null ? null : String.format(java.util.Locale.ROOT, "%.1f", p.distanceTo(by)),
+                    by == null ? null : String.format(java.util.Locale.ROOT, ONE_DECIMAL, p.distanceTo(by)),
                     bearing,
                     phase,
                     shieldUp,
@@ -800,7 +818,7 @@ public final class CombatProcess implements BotProcess, Navigating {
                 LOG.info(
                         "[combat] past the watch: {} at {} blocks",
                         typeId(next),
-                        String.format("%.1f", p.distanceTo(next)));
+                        String.format(java.util.Locale.ROOT, ONE_DECIMAL, p.distanceTo(next)));
             }
         }
         return next;

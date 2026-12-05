@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-06
 
+- **A fight leaves a mob it is getting nowhere with.** A bot in a pit stood under two zombies on a ledge for almost
+  four minutes, each out of the other's reach, with its walk suspended. A fight that keeps to an area now leaves a
+  target it has neither hurt nor come closer to for ten seconds, for ten seconds.
 - **Cancelling a fight keeps `autoFight` off for ten seconds.** The mobs were still there, and `autoFight` took them
   up on the next tick, so `mc.bot.cancel` answered that it had stopped a fight that went straight on. A server bot's
   cancel now stands its reflexes down too: with no task held, it stopped nothing at all.

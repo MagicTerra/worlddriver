@@ -1229,6 +1229,90 @@ class MobFightTest {
         assertTrue(waiting < 8.0, "the bot did not go back to its walk: " + waiting + " blocks from the zombie");
     }
 
+    /**
+     * The pit a player was held in: the bot at its foot, two zombies on a ledge two blocks up and three across, reached
+     * only by a two-step stair round the side. Read block by block off the live world, the {@code s} cells solid and
+     * the {@code a} cells air, each row x from -1 to 3 of the plot, rows by height and then z from -4 to 1.
+     */
+    private static final String[][] PIT = {
+        {"sssss", "sssss", "sssss", "aasss", "aaass", "aaass"},
+        {"ssass", "sssss", "assss", "aasss", "aaass", "aaass"},
+        {"saaaa", "ssaaa", "aaass", "aasss", "aasss", "aasss"},
+        {"saaaa", "ssaaa", "aaaaa", "aasss", "aasss", "aasss"},
+    };
+
+    /**
+     * An idle bot with {@code autoFight} in {@link #PIT}, two still zombies on the ledge above it: the fight climbs the
+     * stair and kills them, or leaves each once it has neither hurt it nor come closer for ten seconds, rather than
+     * hold the bot at the foot of the pit.
+     */
+    @Test
+    void autoFightDoesNotHoldTheBotUnderALedge(
+            Game game, @Plot.Centered @Plot.Size(x = 24, y = 16, z = 24) Plot plot, TestReporter reporter) {
+        Settings settings = Settings.pinUntimed(game)
+                .set(NAVIGATOR_DEBUG, false)
+                .set("allowBreak", true)
+                .set("allowPlace", true);
+        plot.fill(-8, 0, -9, 8, 6, 6, Blocks.STONE);
+        for (int y = 0; y < PIT.length; y++) {
+            for (int z = 0; z < PIT[y].length; z++) {
+                for (int x = 0; x < PIT[y][z].length(); x++) {
+                    if (PIT[y][z].charAt(x) == 'a') {
+                        plot.fill(x - 1, y + 1, z - 4, x - 1, y + 1, z - 4, Blocks.AIR);
+                    }
+                }
+            }
+        }
+        // The pit went on behind the bot, where it had come in.
+        plot.fill(-1, 1, 2, 1, 4, 3, Blocks.AIR);
+        BlockPos o = plot.at(0, 0, 0);
+        SceneBot bot = SceneBot.spawn(game, plot.dimension(), o.getX() + 0.07, o.getY() + 1, o.getZ() + 0.06);
+        for (Item item : List.of(
+                Items.WHITE_BED,
+                Items.CRAFTING_TABLE,
+                Items.STONE_AXE,
+                Items.COOKED_MUTTON,
+                Items.STONE_SWORD,
+                Items.STICK,
+                Items.STONE_PICKAXE,
+                Items.ROTTEN_FLESH,
+                Items.WOODEN_PICKAXE)) {
+            bot.give(item, 1);
+        }
+        bot.give(Items.DIRT, 39).give(Items.COBBLESTONE, 49);
+        bot.onServer(p -> {
+            p.getInventory().selected = 4;
+            return null;
+        });
+        Zombie[] zombies = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Zombie[] made = new Zombie[2];
+            double[][] at = {{1.58, -2.36}, {1.30, -3.0}};
+            for (int i = 0; i < 2; i++) {
+                Zombie z = new Zombie(EntityType.ZOMBIE, level);
+                z.setNoAi(true);
+                z.setPersistenceRequired();
+                z.setPos(o.getX() + at[i][0], o.getY() + 3, o.getZ() + at[i][1]);
+                level.addFreshEntity(z);
+                made[i] = z;
+            }
+            return made;
+        });
+        game.afterTest(s -> {
+            for (Zombie z : zombies) {
+                z.discard();
+            }
+        });
+        settings.set("autoFight", true);
+        LeashedFight run = ticked(game, bot, plot, 600, zombies);
+        Optional<String> active = bot.status().reflexes().flatMap(r -> r.activeChain());
+        boolean bothDead = !zombies[0].isAlive() && !zombies[1].isAlive();
+        reporter.publishEntry("ledge", run + " active=" + active.orElse("none") + " dead=" + bothDead);
+        assertTrue(
+                bothDead || active.isEmpty() || !"combat".equals(active.get()),
+                "the fight still holds the bot under the ledge after 600 ticks: " + run);
+    }
+
     /** Cancelling an {@code autoFight} ends it: the zombie it was hitting is not taken up again at once. */
     @Test
     void cancellingAnAutoFightKeepsItOff(

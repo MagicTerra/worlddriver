@@ -43,6 +43,8 @@ public final class FightArea {
 
     private final Vec3 fixed; // the fixed anchor, or null for an entity
 
+    private final Map<Integer, Long> stalled = new HashMap<>(); // left alone even in reach
+
     private Vec3 centre; // null while the anchor is not in this dimension
 
     private Vec3 centreAtStart; // centre when the fight with the present target began
@@ -145,11 +147,24 @@ public final class FightArea {
 
     /** Whether {@code self} may fight {@code foe}; {@code held} when it already does. */
     public boolean allows(LivingEntity self, Entity foe, boolean held) {
+        if (within(stalled, foe)) {
+            return false;
+        }
         if (self.distanceTo(foe) <= BehaviorConfig.combatReach + 0.4) {
             return true;
         }
         double slack = held ? SLACK : 0.0;
-        return holds(self, slack) && holds(foe, slack) && !isGivenUp(foe);
+        return holds(self, slack) && holds(foe, slack) && !within(givenUp, foe);
+    }
+
+    /**
+     * Leaves {@code foe} alone for a while, even in reach: the fight neither hurt it nor got closer to it for long. A
+     * mob on a ledge the bot cannot climb to, measured from below by feet, can look within reach while no swing lands.
+     */
+    public void stalledOn(Entity foe) {
+        long now = foe.level().getGameTime();
+        stalled.values().removeIf(since -> Math.abs(now - since) >= GIVEN_UP_TICKS);
+        stalled.put(foe.getId(), now);
     }
 
     /** The fight killed its target. */
@@ -214,15 +229,15 @@ public final class FightArea {
         return column ? new Goal.XZ(at.getX(), at.getZ(), near) : new Goal.Near(at, near);
     }
 
-    private boolean isGivenUp(Entity foe) {
-        Long since = givenUp.get(foe.getId());
+    private static boolean within(Map<Integer, Long> left, Entity foe) {
+        Long since = left.get(foe.getId());
         if (since == null) {
             return false;
         }
         if (Math.abs(foe.level().getGameTime() - since) < GIVEN_UP_TICKS) {
             return true;
         }
-        givenUp.remove(foe.getId());
+        left.remove(foe.getId());
         return false;
     }
 }
