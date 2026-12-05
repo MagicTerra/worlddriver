@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
  * with the human at the keyboard, and the two collided in both directions — GLFW's button-up cleared the bot's hold
  * mid-draw, a leaked hold left the human with right-click stuck. What replaced the presses is {@code ClientIntents}
  * plus {@code MinecraftMixin}: the bot records what it wants, vanilla's own key pass in
- * {@code Minecraft.handleKeybinds} is made to see it. The mixin is therefore the ONE place in the tree allowed to name
- * either keybind, and it only reads them.
+ * {@code Minecraft.handleKeybinds} is made to see it. The mixin is therefore the one place that acts on either keybind,
+ * and it only reads them; {@code KeyLog} reads them too, to report what the person at the keyboard holds.
  *
  * <p>The predecessor of this test, {@code ClientBreakSitePairingTest}, enforced that every
  * {@code keyAttack.setDown(true)} came with a pipeline drive — the rule that made sense while the key was still held.
@@ -42,8 +42,11 @@ class SharedKeybindQuarantineTest {
             "src/main/java", "src/testmod/java",
             "../fabric/src/main/java", "../neoforge/src/main/java");
 
-    /** The only file that may name either keybind: it reads them to widen vanilla's own read. */
-    private static final Set<String> ALLOWED_TO_NAME = Set.of("MinecraftMixin.java");
+    /**
+     * The files that may name either keybind, both only reading them: the mixin, to widen vanilla's own read, and the
+     * key record {@code mc.client.player} reports.
+     */
+    private static final Set<String> ALLOWED_TO_NAME = Set.of("MinecraftMixin.java", "KeyLog.java");
 
     private static final Pattern NAMES_A_SHARED_KEYBIND = Pattern.compile("\\bkey(Attack|Use)\\b");
 

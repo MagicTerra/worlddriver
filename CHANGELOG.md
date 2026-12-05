@@ -421,6 +421,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancel now stands its reflexes down too: with no task held, it stopped nothing at all.
 - **`mc.bot.goto` says where a preview's result is.** It is the action's ending, read with `awaitMs` or
   `mc.wait.result`; the `plan` status slot is the search's progress and was being read as the result.
+- **`mc.client.player` reports the keys.** A new `keys` field holds the key bindings down at the last client tick and
+  how often each has gone down since the client started, counted every tick so that a recording polling twenty times a
+  second still sees every press between two reads. It is what a recording of a person needs beside their track, to
+  compare their play with the bot's.
 
 ## 2026-12-03
 

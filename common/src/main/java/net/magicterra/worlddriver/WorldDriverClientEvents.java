@@ -11,6 +11,7 @@ import net.magicterra.worlddriver.api.thread.GameThreads;
 import net.magicterra.worlddriver.application.client.ClientBot;
 import net.magicterra.worlddriver.application.client.ClientDriverApiImpl;
 import net.magicterra.worlddriver.application.client.ClientHooks;
+import net.magicterra.worlddriver.application.client.KeyLog;
 import net.magicterra.worlddriver.bot.BotBrain;
 import net.magicterra.worlddriver.bot.BotHooks;
 import net.magicterra.worlddriver.bot.BotRegistry;
@@ -83,6 +84,7 @@ public final class WorldDriverClientEvents {
 
     /** The end of a client tick. Tolerates running before {@link #install}. */
     public static void clientTickEnd() {
+        KeyLog.tick(Minecraft.getInstance());
         ClientBot b = bot;
         if (b != null) {
             b.clientTick();

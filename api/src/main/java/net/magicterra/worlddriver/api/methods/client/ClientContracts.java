@@ -48,7 +48,7 @@ public final class ClientContracts {
                     CLIENT_PLAYER,
                     "This client's own player as the CLIENT predicts it, read from the LocalPlayer and ClientLevel even "
                             + "when a server is attached: position, look, vitals, time, attack readiness, inventory, the "
-                            + "crosshair, plus the client physics the server copy lacks (pose, eye position, inWall, "
+                            + "crosshair, the key bindings held and how often each was pressed, plus the client physics the server copy lacks (pose, eye position, inWall, "
                             + "inWater, the blocks at eye and feet). Diff it against mc.observe.player to see a "
                             + "client/server desync. present:false when no player is in a world.")
             .asPollable();
@@ -552,7 +552,24 @@ public final class ClientContracts {
             @Doc("The crosshair's block or entity, by the client's raycast.")
             Optional<Hit> hit,
 
+            Optional<ClientKeys> keys,
+
             @Range(min = 0) int fps) {}
+
+    /**
+     * The key bindings as vanilla reads them, sampled at the end of every client tick: what a person at the keyboard
+     * holds, and the movement and sprint keys the bot presses. The bot's digging and item use are not key presses and
+     * do not show here.
+     */
+    @Named("ClientKeys")
+    public record ClientKeys(
+            @Doc("The bindings down at the last client tick: forward, back, left, right, jump, sneak, sprint, attack, "
+                    + "use, drop, swapOffhand, inventory, pickItem.")
+            List<String> held,
+
+            @Doc("How many client ticks found each binding newly down, since the client started. Subtract two reads "
+                    + "for the presses between them; a tap released within one tick is not seen.")
+            Map<String, Integer> presses) {}
 
     // ------------------------------------------------------------------ scene
 

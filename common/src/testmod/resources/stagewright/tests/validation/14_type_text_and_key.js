@@ -53,6 +53,18 @@ test("14_type_text_and_key", { scene: ["wd.validation", "wd.validationIntegrated
                     t.assertEqual(e.issues[0].path, "/key", "path");
                 });
 
+                ScriptTest.run("14_type_text_and_key: mc.client.player counts a pressed binding", function (t) {
+                    function sneaks() {
+                        return Driver.invoke("mc.client.player", {}).keys.presses.sneak;
+                    }
+                    var before = sneaks();
+                    Driver.invoke("mc.client.input.keybind", { name: "key.sneak" });
+                    Driver.system.waitTicks({ ticks: 4 });
+                    var keys = Driver.invoke("mc.client.player", {}).keys;
+                    t.assertEqual(keys.presses.sneak, before + 1, "presses.sneak");
+                    t.assertEqual(keys.held.indexOf("sneak"), -1, "sneak still held");
+                });
+
                 ScriptTest.run("14_type_text_and_key: the same rejection over in-JVM, RPC and MCP", function (t) {
                     var args = { key: "WUT" };
                     var direct = errorOf(function () {

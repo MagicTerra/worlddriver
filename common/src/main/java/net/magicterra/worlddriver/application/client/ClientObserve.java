@@ -314,6 +314,7 @@ public final class ClientObserve {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
+                        Optional.empty(),
                         mc.getFps());
             }
             var eye = p.getEyePosition();
@@ -397,6 +398,7 @@ public final class ClientObserve {
                     Optional.of(attack),
                     Optional.of(inventory),
                     Optional.of(hit(mc, p)),
+                    Optional.of(KeyLog.read()),
                     mc.getFps());
         });
     }

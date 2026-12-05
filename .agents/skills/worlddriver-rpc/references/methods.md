@@ -285,7 +285,7 @@ Dismiss the HUD overlays that are not part of the world: the tutorial hints and 
 
 ### `mc.client.player`
 
-This client's own player as the CLIENT predicts it, read from the LocalPlayer and ClientLevel even when a server is attached: position, look, vitals, time, attack readiness, inventory, the crosshair, plus the client physics the server copy lacks (pose, eye position, inWall, inWater, the blocks at eye and feet). Diff it against mc.observe.player to see a client/server desync. present:false when no player is in a world.
+This client's own player as the CLIENT predicts it, read from the LocalPlayer and ClientLevel even when a server is attached: position, look, vitals, time, attack readiness, inventory, the crosshair, the key bindings held and how often each was pressed, plus the client physics the server copy lacks (pose, eye position, inWall, inWater, the blocks at eye and feet). Diff it against mc.observe.player to see a client/server desync. present:false when no player is in a world.
 
 - Params: `NoParams` (may be omitted); reply: `ClientPlayer`
 - Effects: snapshot_read
@@ -3633,6 +3633,12 @@ type CrosshairHit =
         distance: number;
     }
     | { type: 'entity'; entityId: number; entityType: string; pos: Point; distance: number; };
+interface ClientKeys {
+    /** The bindings down at the last client tick: forward, back, left, right, jump, sneak, sprint, attack, use, drop, swapOffhand, inventory, pickItem. */
+    held: string[];
+    /** How many client ticks found each binding newly down, since the client started. Subtract two reads for the presses between them; a tap released within one tick is not seen. */
+    presses: Record<string, number>;
+}
 interface ClientPlayer {
     /** A player is in a world on this client. */
     present: boolean;
@@ -3651,6 +3657,7 @@ interface ClientPlayer {
     inventory?: ClientInventory;
     /** The crosshair's block or entity, by the client's raycast. */
     hit?: CrosshairHit;
+    keys?: ClientKeys;
     fps: number;
 }
 type BotDayPhase = 'DAY' | 'DUSK' | 'NIGHT' | 'DAWN';
