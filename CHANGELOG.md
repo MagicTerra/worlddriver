@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-07
+
+- **A fight that holds its swing in reach says why.** When a hostile mob stays within reach for a second while the
+  cooldown is full and the fight swings at nothing, the game log gets one `[combat] … no swing` line naming what the
+  fight did on that tick instead, its target, and whether the threat scan saw the mob. A bot was bitten to death by a
+  spider in reach for fourteen seconds without a swing, and no line said which branch had held it back.
+
 ## 2026-12-06
 
 - **`autoFight` with no anchor only hits back.** It fought any hostile that scored as a threat, wherever it was: it dug

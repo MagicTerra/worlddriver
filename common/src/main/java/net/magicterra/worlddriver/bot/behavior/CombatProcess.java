@@ -315,6 +315,12 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private final FightStall stall = new FightStall();
 
+    private final SwingWatch swingWatch = new SwingWatch();
+
+    private static final String FOUGHT = "fought";
+
+    private String why = FOUGHT; // what this tick did instead of a swing, for the swing watch
+
     private boolean skippedOfType; // the last look for targetType left one alone for the area's sake
 
     private boolean drawing; // this process holds the use intent for a bow
@@ -464,6 +470,17 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     @Override
     public boolean tick(Body a, WorldView w, BotState st) {
+        int swingsBefore = st.combatSwings;
+        boolean done = fight(a, w, st);
+        Player p = a.asPlayer();
+        if (!done && p != null) {
+            swingWatch.tick(p, scanFor(p), st.combatSwings > swingsBefore, why, lockedId);
+        }
+        why = FOUGHT;
+        return done;
+    }
+
+    private boolean fight(Body a, WorldView w, BotState st) {
         threats = st.threats;
         if (a.entity() == null || a.entity().level() == null) {
             failure = "player vanished";
@@ -493,6 +510,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         }
         Entity target = acquireTarget(p, st);
         if (target == null) {
+            why = "no target";
             return wrapUp(a, p, w, st);
         }
         homeGoal = null;
@@ -507,6 +525,7 @@ public final class CombatProcess implements BotProcess, Navigating {
                     String.format(java.util.Locale.ROOT, ONE_DECIMAL, dist),
                     FightStall.TICKS);
             area.stalledOn(target);
+            why = "left a stalled target";
             a.releaseInputs();
             approaching = false;
             lastGoalBlock = null;
@@ -515,9 +534,12 @@ public final class CombatProcess implements BotProcess, Navigating {
             return false;
         }
         if (isRanged(p)) {
+            why = "ranged";
             shield(false);
             rangedTick(a, p, target, dist, st);
-        } else if (!(BehaviorConfig.combatCreeperEscape && creeperEscape(a, p, w, target, dist, st))) {
+        } else if (BehaviorConfig.combatCreeperEscape && creeperEscape(a, p, w, target, dist, st)) {
+            why = "creeper escape";
+        } else {
             meleeTick(a, p, w, target, dist, st);
         }
         book(phase);
@@ -951,6 +973,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         // walked after it went straight back into its reach.
         double atSwing = dist - closing(target) * lead;
         if (atSwing > BehaviorConfig.combatReach + 0.4) {
+            why = "walked in, " + String.format(java.util.Locale.ROOT, ONE_DECIMAL, atSwing) + " blocks at the swing";
             walkIn(a, p, w, target);
             return;
         }
@@ -1024,6 +1047,7 @@ public final class CombatProcess implements BotProcess, Navigating {
                 && target instanceof RangedAttackMob
                 && scale >= 1.0f) {
             heldForSprintStop = true;
+            why = "held for the sprint to stop";
             book("ready-held-for-sprint-stop");
             return;
         }
@@ -1056,6 +1080,7 @@ public final class CombatProcess implements BotProcess, Navigating {
                 st.combatCrits++;
             }
         } else if (scale >= 1.0f) {
+            why = holdForFall ? "held for the fall" : "held for the shield, up " + shieldUp;
             book(holdForFall ? "ready-held-for-fall" : "ready-held-for-shield");
         }
     }
@@ -1089,6 +1114,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         }
         equipment.setSelectedSlot(weaponSlot);
         weaponTaken = true;
+        why = "took the weapon back";
         book("weapon-reheld");
         return true;
     }
