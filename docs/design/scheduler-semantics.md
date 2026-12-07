@@ -28,7 +28,7 @@ everything bid for one slot would have required inventing one.
 
 A caller's own use of the hand takes the same side of the split. `mc.bot.useItem` with `hold`
 runs on the hand (`HandChannel`), beside whatever task holds the movement slot, so a bot eats
-while it walks. While a hand order runs, the shield, heal and eat reflexes stand aside: the caller
+while it walks. While a hand order runs, the shield and heal reflexes stand aside: the caller
 chose this use over theirs. A new hand order replaces the last one; there is only one hand.
 
 ### Chains bid a number every tick, and the number is a function of the situation

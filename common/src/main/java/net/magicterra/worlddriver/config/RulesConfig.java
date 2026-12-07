@@ -81,8 +81,8 @@ public final class RulesConfig {
      * <p>Default raised 3→4 (2026-06-09): a 4-block fall is the MINIMUM non-zero fall (0.5♥, what a vanilla player
      * takes constantly) and an A/B over a vine jungle canopy HALVED place-bridges (23→11) and cleared a descent the
      * cap-3 bot wedged on for 90 s — the dirt staircase was the long-haul start wedge. fall5 (1♥) stays
-     * catalogued-but-inert at 4 (raise to 5 to enable). autoEat/regen absorb the small drip; survival can lower it back
-     * to 3 via mc.bot.setting.
+     * catalogued-but-inert at 4 (raise to 5 to enable). eating and regen absorb the small drip; survival can lower it
+     * back to 3 via mc.bot.setting.
      */
     public static volatile int pathfinderMaxDryFall = RulesSettings.DEFAULTS.pathfinderMaxDryFall();
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **The bot no longer eats on its own.** The `autoEat` and `autoEatFoodThreshold` settings are removed. A caller that
+  wants the bot fed holds the use key with `mc.bot.useItem`, `hold: {item, untilConsumed: true}`, which takes the food
+  from anywhere in the inventory and runs beside the body's task.
 - **Backfill is gone.** The `autoBackfill`, `autoBackfillBlock` and `autoBackfillRadius` settings, and the refill they
   started on their own once the bot was idle, are removed; setting one is now an unknown-setting error. Whether to put
   back what a dig opened, and with what, depends on what the player asked for, so it belongs to the caller.

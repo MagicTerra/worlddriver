@@ -55,8 +55,6 @@ class UseKeyOwnershipTest {
             "arbitration winner; release() called by the losers' branch",
             "AutoHeal.java",
             "arbitration participant; release() on loss and on completion",
-            "AutoEat.java",
-            "arbitration participant; releaseIfActive() on loss, self-clears when fed",
             "HoldUseProcess.java",
             "mc.bot.useItem's hold, released as its end condition is met, and by letGo(), which "
                     + "UserTaskChain calls on every interrupt and stop",

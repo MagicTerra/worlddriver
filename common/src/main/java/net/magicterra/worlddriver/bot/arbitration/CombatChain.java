@@ -435,7 +435,7 @@ public final class CombatChain implements Chain {
 
     /**
      * Drop the use intent the {@link CombatProcess} holds while drawing a bow. {@link Body#releaseControls()}
-     * deliberately omits it (the idle path runs it AFTER the shield/heal/eat reflexes set the intent, so clearing it
+     * deliberately omits it (the idle path runs it AFTER the shield and heal reflexes set the intent, so clearing it
      * there would clobber them every tick); but on a combat preempt/stand-down the bow draw must drop, or the bot flees
      * with the bow still held — CombatProcess's own release path is bypassed once the process is detached.
      */

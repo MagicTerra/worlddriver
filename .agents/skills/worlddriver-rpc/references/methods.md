@@ -634,7 +634,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | key | type | default | description |
 |---|---|---|---|
 | `paused` | `boolean` |  | True halts all bot processes (keys released); false resumes. |
-| `autoEat` | `boolean` | `false` | Hold useItem on a food item while food≤threshold. |
 | `autoRespawn` | `boolean` | `false` | Click Respawn on DeathScreen automatically. |
 | `autoTotem` | `boolean` | `false` | Keep a totem of undying in the offhand. |
 | `autoShield` | `boolean` | `false` | Raise a shield against melee/projectiles when threatened (needs a shield) |
@@ -675,7 +674,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `combatFrailThreshold` | `number` | `6.0` |  |
 | `duskUrgent` | `boolean` | `true` |  |
 | `mine.searchVerticalRadius` | integer 1–32 | `8` | Vertical band of mine scan. |
-| `autoEatFoodThreshold` | integer 0–20 | `18` | Trigger autoEat below this food level. |
 | `healHpThreshold` | number 0–20 | `12.0` | HP at/below which autoHeal uses a healing item. |
 | `combatReach` | number 1–6 | `3.0` | Melee engage distance (blocks, centre-to-centre) |
 | `kiteDistance` | number 3–32 | `8.0` | Range a bow/crossbow fight keeps from its target. |
@@ -2218,8 +2216,6 @@ interface AvoidPoint { x: number; y: number; z: number; radius?: number; }
 interface SettingValues {
     /** True halts all bot processes (keys released); false resumes. */
     paused?: boolean;
-    /** Hold useItem on a food item while food≤threshold. @default false */
-    autoEat?: boolean;
     /** Click Respawn on DeathScreen automatically. @default false */
     autoRespawn?: boolean;
     /** Keep a totem of undying in the offhand. @default false */
@@ -2299,8 +2295,6 @@ interface SettingValues {
     duskUrgent?: boolean;
     /** Vertical band of mine scan. @default 8 */
     'mine.searchVerticalRadius'?: number;
-    /** Trigger autoEat below this food level. @default 18 */
-    autoEatFoodThreshold?: number;
     /** HP at/below which autoHeal uses a healing item. @default 12.0 */
     healHpThreshold?: number;
     /** Melee engage distance (blocks, centre-to-centre) @default 3.0 */
@@ -2963,7 +2957,7 @@ type SettingsParams =
         keys?: SettingKey[];
     }
     | { op: 'patch';
-        /** The keys to write and their new values, e.g. {autoEat: true}; validated together and committed together, so nothing is written unless every value is valid. Keys not named keep their values. */
+        /** The keys to write and their new values, e.g. {autoHeal: true}; validated together and committed together, so nothing is written unless every value is valid. Keys not named keep their values. */
         values: SettingValues;
     }
     | { op: 'apply'; control: SettingsControl; value: boolean; };

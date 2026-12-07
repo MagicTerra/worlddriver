@@ -25,20 +25,20 @@ test("19_setting_survival", { scene: ["wd.validation", "wd.validationIntegrated"
                 return Driver.bot.setting({ op: "read", keys: keys }).values;
             }
 
-            ScriptTest.run("19_setting_survival: autoEat / autoRespawn toggles round-trip", function (t) {
-                var was = read(["autoEat", "autoRespawn"]);
-                var r = Driver.bot.setting({ op: "patch", values: { autoEat: true, autoRespawn: true } });
+            ScriptTest.run("19_setting_survival: autoHeal / autoRespawn toggles round-trip", function (t) {
+                var was = read(["autoHeal", "autoRespawn"]);
+                var r = Driver.bot.setting({ op: "patch", values: { autoHeal: true, autoRespawn: true } });
                 t.assertEqual(r.op, "patch", "op");
                 t.assertEqual(typeof r.persisted, "boolean", "persisted says whether the file was written");
                 t.assertEqual(
                     JSON.stringify(r.values),
-                    JSON.stringify({ autoEat: true, autoRespawn: true }),
+                    JSON.stringify({ autoHeal: true, autoRespawn: true }),
                     "values in the order sent"
                 );
-                var off = Driver.bot.setting({ op: "patch", values: { autoEat: false, autoRespawn: false } }).values;
-                t.assertEqual(off.autoEat, false, "autoEat=false after disable");
+                var off = Driver.bot.setting({ op: "patch", values: { autoHeal: false, autoRespawn: false } }).values;
+                t.assertEqual(off.autoHeal, false, "autoHeal=false after disable");
                 t.assertEqual(off.autoRespawn, false, "autoRespawn=false after disable");
-                t.assertEqual(read(["autoEat"]).autoEat, false, "a fresh read agrees");
+                t.assertEqual(read(["autoHeal"]).autoHeal, false, "a fresh read agrees");
                 Driver.bot.setting({ op: "patch", values: was });
             });
 
@@ -76,7 +76,7 @@ test("19_setting_survival", { scene: ["wd.validation", "wd.validationIntegrated"
             });
 
             ScriptTest.run("19_setting_survival: the same refusal over in-JVM, RPC and MCP", function (t) {
-                var args = { op: "patch", values: { autoEatFoodThreshold: 99 } };
+                var args = { op: "patch", values: { healHpThreshold: 99 } };
                 var errs = [
                     errorOf(function () {
                         Driver.invoke("mc.bot.setting", args);
@@ -90,7 +90,7 @@ test("19_setting_survival", { scene: ["wd.validation", "wd.validationIntegrated"
                 ];
                 for (var i = 0; i < errs.length; i++) {
                     t.assertTrue(errs[i] !== null, "transport " + i + " must refuse");
-                    t.assertEqual(errs[i].issues[0].path, "/values/autoEatFoodThreshold", "transport " + i + " path");
+                    t.assertEqual(errs[i].issues[0].path, "/values/healHpThreshold", "transport " + i + " path");
                     t.assertEqual(errs[i].issues[0].code, "out_of_range", "transport " + i + " code");
                 }
             });

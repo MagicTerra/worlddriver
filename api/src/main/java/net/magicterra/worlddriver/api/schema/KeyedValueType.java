@@ -13,9 +13,9 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * An object whose members are drawn from a fixed key table, each member's value typed by its key: {@code {autoEat:
- * true, autoEatFoodThreshold: 14}}. Every member is optional, so a table of a hundred keys is one object type rather
- * than a hundred-field record. Decoded as entries in the order sent.
+ * An object whose members are drawn from a fixed key table, each member's value typed by its key: {@code {autoHeal:
+ * true, healHpThreshold: 14}}. Every member is optional, so a table of a hundred keys is one object type rather than a
+ * hundred-field record. Decoded as entries in the order sent.
  *
  * <p>A key's default is looked up when the schema or the declaration is rendered, not when the type is built: the
  * values may live in a layer the contract cannot name, which installs the lookup at startup.

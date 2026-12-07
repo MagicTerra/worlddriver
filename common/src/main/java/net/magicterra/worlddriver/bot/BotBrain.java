@@ -46,7 +46,6 @@ import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.Readiness;
 import net.magicterra.worlddriver.bot.behavior.RouteEvents;
 import net.magicterra.worlddriver.bot.behavior.reflex.AntiSuffocate;
-import net.magicterra.worlddriver.bot.behavior.reflex.AutoEat;
 import net.magicterra.worlddriver.bot.behavior.reflex.AutoEquip;
 import net.magicterra.worlddriver.bot.behavior.reflex.AutoHeal;
 import net.magicterra.worlddriver.bot.behavior.reflex.AutoShield;
@@ -140,14 +139,8 @@ public final class BotBrain {
     private final InputReleaseGate releaseGate = new InputReleaseGate();
 
     /**
-     * The autoEat hold-use loop. Owns its own {@code eating} flag; the tick drives it and releases the use intent when
-     * a process takes over.
-     */
-    private final AutoEat autoEat = new AutoEat();
-
-    /**
-     * Phase B ambient hand reflexes (concurrent with movement). AutoShield/AutoHeal contend for the use key with
-     * autoEat — arbitrated in {@link #act}; AutoTotem owns the offhand slot independently.
+     * Phase B ambient hand reflexes (concurrent with movement). AutoShield and AutoHeal contend for the use key —
+     * arbitrated in {@link #act}; AutoTotem owns the offhand slot independently.
      */
     private final AutoShield autoShield = new AutoShield();
 
@@ -303,20 +296,18 @@ public final class BotBrain {
     }
 
     /**
-     * Use-intent arbitration (Phase B): a caller's hand order first, then shield > heal > eat, one holder per tick, the
-     * losers release; eating waits for a fight to end. Why a builder silences all three — and what keeps this protocol
-     * whole at all — is on builderSuppressesAmbients.
+     * Use-intent arbitration (Phase B): a caller's hand order first, then shield > heal, one holder per tick, the loser
+     * releases. Why a builder silences both — and what keeps this protocol whole at all — is on
+     * builderSuppressesAmbients.
      */
     private void arbitrateUse(Body body, WorldView world, BotProcess c) {
         if (hand.process() != null) {
             autoShield.release(body);
             autoHeal.release(body);
-            autoEat.releaseIfActive(body);
             hand.tick(body, world, state);
         } else if (builderSuppressesAmbients(c)) {
             autoShield.release(body);
             autoHeal.release(body);
-            autoEat.releaseIfActive(body);
         } else {
             ThreatScanner.Scan scan = state.threats.current();
             // A retreat leaves the hand free for the shield. A dodge does not: it is over in a few ticks, and the fight
@@ -324,21 +315,13 @@ public final class BotBrain {
             boolean retreating = scheduler.current() instanceof RetreatChain;
             if (BotConfig.autoShield && autoShield.wants(body, scan, fighting(c) && !retreating)) {
                 autoHeal.release(body);
-                autoEat.releaseIfActive(body);
                 autoShield.engage(body, scan);
             } else if (BotConfig.autoHeal && autoHeal.wants(body)) {
                 autoShield.release(body);
-                autoEat.releaseIfActive(body);
                 autoHeal.engage(body);
-            } else if (BotConfig.autoEat && !fighting(c)) {
-                // A fight takes its weapon back each tick, and food put in the hand each tick then stops every swing.
-                autoShield.release(body);
-                autoHeal.release(body);
-                autoEat.tick(body);
             } else {
                 autoShield.release(body);
                 autoHeal.release(body);
-                autoEat.releaseIfActive(body);
             }
         }
     }
@@ -485,7 +468,7 @@ public final class BotBrain {
      * {@code processOwnsUseKey}, claimed an ownership that never existed.)
      *
      * <p>The use intent is the one shared input {@link Body#releaseControls()} deliberately omits — the idle release
-     * runs AFTER the shield/heal/eat reflexes set it — so the arbitration in {@link #act} is the ONLY thing keeping it
+     * runs AFTER the shield and heal reflexes set it — so the arbitration in {@link #act} is the ONLY thing keeping it
      * from leaking, and every acquirer must join it or self-clear on every exit path. {@code UseKeyOwnershipTest} pins
      * the acquirer set against exactly that drift.
      */

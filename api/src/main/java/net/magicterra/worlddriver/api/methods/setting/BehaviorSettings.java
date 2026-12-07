@@ -16,9 +16,6 @@ public record BehaviorSettings(
         @Doc("Vertical band of mine scan.") @Wire("mine.searchVerticalRadius") @Default("8") @Range(min = 1, max = 32)
         int mineSearchVerticalRadius,
 
-        @Doc("Trigger autoEat below this food level.") @Default("18") @Range(min = 0, max = 20)
-        int autoEatFoodThreshold,
-
         @Doc("HP at/below which autoHeal uses a healing item.") @Default("12.0") @Range(min = 0, max = 20)
         double healHpThreshold,
 

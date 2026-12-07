@@ -15,8 +15,8 @@ import net.minecraft.world.item.alchemy.PotionContents;
 /**
  * Phase B reflex — when health is at/below {@link BehaviorConfig#healHpThreshold} and the hotbar holds a healing item
  * (enchanted/plain golden apple, or a drinkable potion granting Instant Health / Regeneration), select it and hold the
- * use intent to consume it. Sibling of {@link AutoEat}; the host arbitrates the use intent with shield (shield wins)
- * and eat (heal wins). Releases once healed above threshold or the item runs out.
+ * use intent to consume it. The host arbitrates the use intent with shield (shield wins). Releases once healed above
+ * threshold or the item runs out.
  */
 public final class AutoHeal {
     private boolean healing;
@@ -44,7 +44,7 @@ public final class AutoHeal {
         }
         if (p.getInventory().selected != slot) {
             // Switch first; defer the use hold a tick so the held item change
-            // reaches the server before we start consuming (mirrors AutoEat).
+            // reaches the server before we start consuming.
             hands.setSelectedSlot(slot);
             return;
         }

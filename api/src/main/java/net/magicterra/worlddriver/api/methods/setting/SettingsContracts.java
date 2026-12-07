@@ -197,7 +197,7 @@ public final class SettingsContracts {
     /** Op {@code patch}: new values for one or more keys, committed together; controls are refused. */
     @Variant("patch")
     public record Patch(
-            @Doc("The keys to write and their new values, e.g. {autoEat: true}; validated together and committed "
+            @Doc("The keys to write and their new values, e.g. {autoHeal: true}; validated together and committed "
                     + "together, so nothing is written unless every value is valid. Keys not named keep their values.")
             @As(value = SettingsContracts.class, field = "PATCH_VALUES")
             List<Entry> values)

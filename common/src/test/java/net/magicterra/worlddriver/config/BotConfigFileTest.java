@@ -11,8 +11,8 @@ class BotConfigFileTest {
     @Test
     void renamedSettingIsReportedAndItsShadowIsNot() {
         Properties props = new Properties();
-        props.setProperty("autoEat", "true");
-        props.setProperty("autoEat.default", "false");
+        props.setProperty("autoHeal", "true");
+        props.setProperty("autoHeal.default", "false");
         props.setProperty("walkerDebug", "true");
         props.setProperty("walkerDebug.default", "false");
         assertEquals(Set.of("walkerDebug", "walkerDebug.default"), BotConfigFile.unknownKeys(props));

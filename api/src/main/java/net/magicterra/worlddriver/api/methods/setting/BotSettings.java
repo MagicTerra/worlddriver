@@ -21,9 +21,6 @@ public record BotSettings(
         @Doc("True halts all bot processes (keys released); false resumes.")
         Optional<Boolean> paused,
 
-        @Doc("Hold useItem on a food item while food≤threshold.") @Default("false")
-        boolean autoEat,
-
         @Doc("Click Respawn on DeathScreen automatically.") @Default("false")
         boolean autoRespawn,
 

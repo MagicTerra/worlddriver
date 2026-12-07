@@ -147,11 +147,6 @@ direction and bails. `mc.bot.goto`'s break-staircase is the working fallback tod
 The water anti-spin in `SearchPhase` ends best-effort with `TickStep.ARRIVED` /
 `PathTrace.Outcome.SUCCESS` and reason `churn-giveup`. It should report a failure the caller can escalate on.
 
-### No chain preempts a task to get food
-
-Only the `AutoEat` reflex exists; nothing interrupts the current task when food runs low and none is
-carried. Wanted: a food chain that bids above the user task, like AltoClef's `FoodChain`.
-
 ### The build stance picker has no reach test
 
 `BuildProcess` with `buildPlansStands` off returns a stand with no reach test;

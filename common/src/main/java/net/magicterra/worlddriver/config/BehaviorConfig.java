@@ -129,12 +129,6 @@ public final class BehaviorConfig {
     public static volatile boolean farmPlansStands = BehaviorSettings.DEFAULTS.farmPlansStands();
 
     /**
-     * Food level at or below which autoEat will hold useItem on a food item. Stops when food fills to 20. Baritone
-     * default = 18 (one bite of room).
-     */
-    public static volatile int autoEatFoodThreshold = BehaviorSettings.DEFAULTS.autoEatFoodThreshold();
-
-    /**
      * HP (half-hearts) at or below which {@link BotConfig#autoHeal} consumes a healing item (healing/regen potion,
      * golden apple). Default 12 (6 hearts).
      */

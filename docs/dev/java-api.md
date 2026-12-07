@@ -11,7 +11,7 @@ records as parameters and results:
 
 ```java
 SettingsStubApi settings = SettingsApi.of(WorldDriver.registry());
-CompletionStage<SettingsReply> reply = settings.setting(SettingsContracts.Read.of("autoEat"));
+CompletionStage<SettingsReply> reply = settings.setting(SettingsContracts.Read.of("autoHeal"));
 
 switch (ApiRegistry.await(reply, 5_000)) {
     case SettingsContracts.Values v  -> …

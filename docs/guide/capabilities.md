@@ -398,8 +398,8 @@ Every call names an `op`:
 
 ```jsonc
 {"op": "read"}                                         // every readable key
-{"op": "read", "keys": ["autoEat", "allowBreak"]}      // just these, in this order
-{"op": "patch", "values": {"autoEat": true, "pathfinder.maxNodes": 40000}}
+{"op": "read", "keys": ["autoHeal", "allowBreak"]}     // just these, in this order
+{"op": "patch", "values": {"autoHeal": true, "pathfinder.maxNodes": 40000}}
 {"op": "apply", "control": "paused", "value": true}
 ```
 
@@ -423,7 +423,7 @@ Three things about the write path are worth knowing before you script against it
 Most keys are flat; a few are namespaced — `pathfinder.*` for search budgets and heuristics,
 `navigator.*` for execution, `mine.*` for scan geometry.
 
-Broadly the keys fall into reflexes that act without being asked (`autoEat`, `autoRetreat`,
+Broadly the keys fall into reflexes that act without being asked (`autoRetreat`,
 `autoFight`, `autoShield`, `autoTotem`, `autoEquip`, the drowning and suffocation escapes,
 the dusk-shelter behaviour), movement capabilities that widen or narrow what the pathfinder
 may plan, and numeric budgets for the search and the navigator. Applying `paused: true` halts

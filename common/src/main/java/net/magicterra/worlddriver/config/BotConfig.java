@@ -23,13 +23,6 @@ import net.magicterra.worlddriver.api.methods.setting.BotSettings;
 public final class BotConfig {
 
     /**
-     * Baritone-style survival toggles — each tick the bot driver checks these and may inject a single client-side
-     * action (hold the use intent for autoEat, call player.respawn() for autoRespawn). Off by default so a quiet bot
-     * stays quiet.
-     */
-    public static volatile boolean autoEat = BotSettings.DEFAULTS.autoEat();
-
-    /**
      * Click the Respawn button (via player.respawn()) the moment a DeathScreen is shown. Without this, a dead bot sits
      * on the death overlay until a human intervenes.
      */

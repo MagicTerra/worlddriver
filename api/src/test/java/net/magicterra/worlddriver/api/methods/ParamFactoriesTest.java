@@ -89,15 +89,15 @@ class ParamFactoriesTest {
     void settingsFactoriesMatchTheContractsDefaults() {
         same(
                 SettingsContracts.PARAMS,
-                "{\"op\":\"read\",\"keys\":[\"autoEat\",\"allowBreak\"]}",
-                SettingsContracts.Read.of("autoEat", "allowBreak"));
+                "{\"op\":\"read\",\"keys\":[\"autoHeal\",\"allowBreak\"]}",
+                SettingsContracts.Read.of("autoHeal", "allowBreak"));
         same(SettingsContracts.PARAMS, "{\"op\":\"read\"}", SettingsContracts.Read.all());
         Map<String, Object> values = new LinkedHashMap<>();
-        values.put("autoEat", true);
+        values.put("autoHeal", true);
         values.put("allowBreak", false);
         same(
                 SettingsContracts.PARAMS,
-                "{\"op\":\"patch\",\"values\":{\"autoEat\":true,\"allowBreak\":false}}",
+                "{\"op\":\"patch\",\"values\":{\"autoHeal\":true,\"allowBreak\":false}}",
                 SettingsContracts.Patch.of(values));
     }
 }

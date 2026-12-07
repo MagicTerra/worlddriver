@@ -46,7 +46,7 @@
 
     Driver.bot.setting({
         op: "patch",
-        values: { autoTotem: true, autoHeal: true, autoEat: true, autoDodge: true, autoRetreat: false },
+        values: { autoTotem: true, autoHeal: true, autoDodge: true, autoRetreat: false },
     });
 
     // --- Summon (optional). The wither stays invulnerable ~220 ticks, then
