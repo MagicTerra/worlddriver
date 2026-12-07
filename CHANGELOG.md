@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a bot could not eat on the move. It now runs beside whatever task the body runs; a new hold replaces the last one,
   `mc.bot.cancel` with `holdUse` stops it, and while it holds the shield, heal and eat reflexes stand aside.
   `hold.item` takes an item into the main hand from anywhere in the inventory first, so another task cannot change the
-  hand between a `holdItem` and the hold. `mc.bot.status` reports the hold as `hand`. A task that needs the hand, such
-  as digging, building or a fight, does not yet wait for a hold to end, and takes the hand from it.
+  hand between a `holdItem` and the hold. `mc.bot.status` reports the hold as `hand`. A task that works the hand
+  itself, such as mining, building or a fight, does not wait for a hold to end, and takes the hand from it.
+- **A walk waits for the hand.** While a hold runs, the navigator stands before a step that digs, places a block or
+  needs a sprint, keeps the item in hand instead of swapping in a tool, and goes on once the hold ends (a guard that
+  keeps the body out of the void or the water still takes a block into the hand, since staying alive beats a bite); its
+  stall clocks run at a fifth of their rate meanwhile, as using an item slows a player to a fifth of its pace.
 - **A task can be run over another instead of replacing it.** With `temporary: true` a body task on self pauses the
   running task, which resumes, replanned from where the body stands, once the temporary one ends however it ends. Tasks
   stack, the same kind too; cancelling the one on top resumes the one under it, and a task started without `temporary`

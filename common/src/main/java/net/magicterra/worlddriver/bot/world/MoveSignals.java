@@ -29,6 +29,12 @@ public final class MoveSignals {
      */
     public boolean cruising;
 
+    /**
+     * A caller's hand order holds the use key. The navigator keeps the item in hand: it stands before an edge that
+     * breaks or places a block, or one only a sprint clears, until the hand is free.
+     */
+    public boolean handHeld;
+
     private boolean clutchPlanned;
 
     private int clutchX;
@@ -65,6 +71,7 @@ public final class MoveSignals {
         fleeing = false;
         digging = false;
         cruising = false;
+        handHeld = false;
         clutchPlanned = false;
     }
 }

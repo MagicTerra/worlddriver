@@ -284,6 +284,58 @@ class BodySkillTest {
     }
 
     /**
+     * A walk the length of a stone corridor that a dirt plug closes, and bread eaten as the body reaches the plug: the
+     * walk stands before the dig until the bite is done, so the bread is eaten to the end with the wall still up, and
+     * then digs through and arrives.
+     */
+    @Test
+    void clientWalkWaitsForTheHandBeforeADig(
+            Game game, Client client, Player player, @Plot.Centered Plot plot, TestReporter reporter) {
+        // A closed corridor, so the only way past the plug is to dig it.
+        plot.fill(-7, 0, -1, 7, 3, 1, Blocks.STONE);
+        plot.fill(-7, 1, 0, 7, 2, 0, Blocks.AIR);
+        plot.fill(0, 1, 0, 0, 2, 0, Blocks.DIRT);
+        BlockPos wall = plot.at(0, 1, 0);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(-6, 1, 0), -90f);
+        holdLastNode(rig);
+        rig.settings().set(java.util.Map.of("allowBreak", true, "allowPlace", false));
+        player.runOnServer(p -> {
+            p.getInventory().items.set(20, new ItemStack(Items.BREAD, 3));
+            p.getFoodData().setFoodLevel(10);
+            p.containerMenu.broadcastChanges();
+        });
+        rig.sync(20);
+        String walk = rig.startGoTo(Targets.block(plot.at(6, 1, 0))).actionId();
+        BlockPos[] reached = {null};
+        game.await().within(200).as("the body reaches the wall").until(() -> {
+            BlockPos at = player.onServer(p -> p.blockPosition());
+            reached[0] = at;
+            return at.getX() >= wall.getX() - 1;
+        });
+        String eat = Calls.started(
+                        "eat at the wall",
+                        client.api(InteractBlockingApi::of)
+                                .useItem(held(new InteractContracts.Hold(
+                                        Optional.of("minecraft:bread"), Optional.of(100), true, false))))
+                .actionId();
+        Responses.ActionSnapshot<Object> eaten = awaitEnd(client, rig, eat, 120, null);
+        boolean wallUp = game.onServer(s -> !s.overworld().getBlockState(wall).isAir());
+        Responses.ActionSnapshot<Object> walked = awaitEnd(client, rig, walk, 400, null);
+        boolean wallGone = game.onServer(s -> s.overworld().getBlockState(wall).isAir());
+        reporter.publishEntry(
+                "reached/eat/wallUpAfterEating/walk/wallGone",
+                reached[0] + "/" + eaten + "/" + wallUp + "/" + walked + "/" + wallGone);
+        game.check(
+                eaten instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof InteractContracts.HeldUse use
+                        && use.ended() == InteractContracts.HoldEnd.CONSUMED,
+                "the bite at the wall was not eaten to the end: " + eaten);
+        game.check(wallUp, "the walk dug the wall while the bread was being eaten");
+        game.check(walked instanceof Responses.Succeeded<?>, "the walk did not dig through and arrive: " + walked);
+        game.check(wallGone, "the walk arrived without digging the wall");
+    }
+
+    /**
      * A walk the length of a stone strip, and a temporary walk to the strip's side started on the way: the long walk
      * waits while the short one runs, then carries on from where the body stands and arrives.
      */

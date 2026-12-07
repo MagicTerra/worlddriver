@@ -128,6 +128,15 @@ public final class ProgressPhase {
 
     private static final double LEG_HALF_WIDTH = 0.8;
 
+    /**
+     * A player using an item walks at a fifth of its pace, so while a caller's hand order holds the use key the stall
+     * clocks count one tick in five: the slow walk reads as the progress it is, not as a wedge.
+     */
+    private static final int HELD_USE_SLOWDOWN = 5;
+
+    /** Ticks walked with the hand held, for {@link #HELD_USE_SLOWDOWN}. */
+    private int heldUseTicks;
+
     private int stepAdvEvents;
 
     /**
@@ -1039,9 +1048,11 @@ public final class ProgressPhase {
             return hold;
         }
         nav.repath.ticksSinceRepath++;
-        updatePhysicalStall(p);
-        updateNoProgressClock(nav, p);
-        updateStuckTicks(nav, p);
+        if (!world.signals().handHeld || ++heldUseTicks % HELD_USE_SLOWDOWN == 0) {
+            updatePhysicalStall(p);
+            updateNoProgressClock(nav, p);
+            updateStuckTicks(nav, p);
+        }
         // Arc-length projection: projects the continuous foot XZ onto the path polyline within a forward window
         // and reports the projected segment, cumulative arc-length s, horizontal perpendicular distance, and the
         // tangent heading at s+lookahead. The structural replacement (refactor plan §7) for the ~8 instantaneous

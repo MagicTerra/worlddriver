@@ -630,7 +630,9 @@ public final class Navigator implements Locomotor {
         if (body != null) {
             tel = NavigatorTelemetry.of(body);
         }
-        equipment = a.equipment().orElse(NoHands.INSTANCE);
+        equipment = a.equipment()
+                .<Equipment>map(e -> world.signals().handHeld ? new HeldHand(e) : e)
+                .orElse(NoHands.INSTANCE);
         blocks = a.blockInteraction().orElse(NoHands.INSTANCE);
         if (goal == null) {
             result = new WalkResult(
@@ -654,7 +656,7 @@ public final class Navigator implements Locomotor {
         // stepUp...), so a safety invariant appended to its tail only covers SOME ticks — the
         // gap #53 death strode over a well mouth from a branch that never reached it. Run the
         // stride floor-guard here, after EVERY decision path, before the avatar integrates.
-        TickStep s = tickInner(a, world);
+        TickStep s = waitsForHand(a, world) ? standForHand(a) : tickInner(a, world);
         drive.settleDigKey(this, a); // a navigator-held attack key outlives its dig by DIG_KEY_RELEASE_TICKS only
         LivingEntity tp = a.entity();
         tel.lastTickTrace = "step=" + s + " jumpTag=" + (jumpTag == null ? "untagged" : jumpTag)
@@ -683,6 +685,29 @@ public final class Navigator implements Locomotor {
             safety.stand(a);
         }
         return s;
+    }
+
+    /**
+     * Whether the walk stands this tick for a caller's hand order: the body is on the ground and the edge it is about
+     * to take breaks or places a block, or is a leap only a sprint clears. Using an item slows the walk to a fifth and
+     * forbids starting a sprint, and a dig or a placement would take the item out of the hand; so the walk waits where
+     * it stands, which a player eating on the move does too. In the air the move already under way goes on.
+     */
+    private boolean waitsForHand(Body a, WorldView world) {
+        LivingEntity p = a.entity();
+        if (!world.signals().handHeld || p == null || !p.onGround() || route.path() == null) {
+            return false;
+        }
+        Move.Edge e = route.edgeAt(route.step());
+        return e != null && (!e.toBreak.isEmpty() || !e.toPlace.isEmpty() || Move.sprintOnly(e.move));
+    }
+
+    /** Stand still for the hand: no move, no jump, no sprint. The walk's clocks do not run while it waits. */
+    private static TickStep standForHand(Body a) {
+        a.commandMove(0f, 0f);
+        a.commandJump(false);
+        a.commandSprint(false);
+        return TickStep.WALKING;
     }
 
     private TickStep tickInner(Body a, WorldView world) {

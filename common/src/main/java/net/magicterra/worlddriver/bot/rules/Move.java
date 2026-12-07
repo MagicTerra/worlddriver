@@ -119,6 +119,12 @@ public abstract class Move {
     /** All moves the pathfinder considers from a given position. Order doesn't matter — A* sorts by f. */
     public static final List<Move> ALL = build();
 
+    /** The names of the moves only a sprint clears; an edge carries its move's name only. */
+    private static final java.util.Set<String> SPRINT_ONLY = ALL.stream()
+            .filter(Move::needsSprint)
+            .map(Move::name)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     public final int dx;
 
     public final int dy;
@@ -181,6 +187,11 @@ public abstract class Move {
      */
     public boolean needsSprint() {
         return requiredCapability() == Capability.PARKOUR;
+    }
+
+    /** Whether the move an edge names is one only a sprint clears ({@link #needsSprint}). */
+    public static boolean sprintOnly(String move) {
+        return move != null && SPRINT_ONLY.contains(move);
     }
 
     /**

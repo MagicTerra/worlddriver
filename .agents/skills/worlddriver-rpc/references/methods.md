@@ -255,7 +255,7 @@ Every process slot of one bot, with how its last task ended, plus the list of ad
 
 ### `mc.bot.useItem`
 
-Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action on the hand that runs beside the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. A new hold replaces the last one. It ends at what hold names, or when cancelled (process holdUse).
+Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action on the hand that runs beside the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. A new hold replaces the last one. It ends at what hold names, or when cancelled (process holdUse). While it holds, a walk keeps the item in hand: it stands before a step that digs, places, or needs a sprint, and goes on when the hand is free.
 
 - Params: `UseItemParams` (may be omitted); reply: `UseItemResponse`
 - Effects: body_task, inventory_write, world_write; may wait

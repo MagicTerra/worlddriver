@@ -91,7 +91,9 @@ public final class InteractContracts {
                             + "ignores one out of reach, so read distance in the reply. With hold the use key is held "
                             + "in the air instead, as an action on the hand that runs beside the body's task: eating "
                             + "to the end, a drawn bow, an item that opens its menu on a long press. A new hold "
-                            + "replaces the last one. It ends at what hold names, or when cancelled (process holdUse).")
+                            + "replaces the last one. It ends at what hold names, or when cancelled (process holdUse). "
+                            + "While it holds, a walk keeps the item in hand: it stands before a step that digs, "
+                            + "places, or needs a sprint, and goes on when the hand is free.")
             .effects(MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE, MethodSpec.Effect.BODY_TASK)
             .mayWait();
 
