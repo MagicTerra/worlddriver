@@ -311,8 +311,9 @@ public final class BotBrain {
     }
 
     /**
-     * Use-intent arbitration (Phase B): shield > heal > eat, one holder per tick, the losers release. Why a builder
-     * silences all three — and what keeps this protocol whole at all — is on builderSuppressesAmbients.
+     * Use-intent arbitration (Phase B): shield > heal > eat, one holder per tick, the losers release; eating waits for
+     * a fight to end. Why a builder silences all three — and what keeps this protocol whole at all — is on
+     * builderSuppressesAmbients.
      */
     private void arbitrateUse(Body body, BotProcess c) {
         if (builderSuppressesAmbients(c)) {
@@ -332,7 +333,8 @@ public final class BotBrain {
                 autoShield.release(body);
                 autoEat.releaseIfActive(body);
                 autoHeal.engage(body);
-            } else if (BotConfig.autoEat) {
+            } else if (BotConfig.autoEat && !fighting(c)) {
+                // A fight takes its weapon back each tick, and food put in the hand each tick then stops every swing.
                 autoShield.release(body);
                 autoHeal.release(body);
                 autoEat.tick(body);

@@ -259,6 +259,37 @@ class ReflexTest {
         assertTrue(on[0] > 10, "with the bread in the bag the bot did not eat in 200 ticks: food=" + on[0]);
     }
 
+    /**
+     * Hungry, in a fight, with food on the hotbar: the fight still swings. The fight takes its weapon back each tick
+     * and autoEat put the food in the hand each tick, so neither ate nor swung while a skeleton shot the bot dead.
+     */
+    @Test
+    void autoEatLetsAFightSwing(Game game, @Plot.Centered Plot plot, TestReporter reporter) {
+        Settings settings = Settings.pin(game);
+        SceneBot bot = onFloor(game, plot);
+        bot.give(Items.STONE_SWORD, 1).give(Items.BREAD, 4);
+        game.runOnServer(s -> bot.player().getFoodData().setFoodLevel(16));
+        var zombie = still(game, EntityType.ZOMBIE, plot.at(2, 1, 0));
+        settings.set("autoEat", true);
+        float health = game.onServer(s -> {
+            Calls.started(
+                    "combat kill zombie",
+                    bot.tasks()
+                            .combat(new CombatContracts.Params(
+                                    bot.ref(),
+                                    CombatContracts.Mode.KILL,
+                                    Optional.of(new CombatContracts.FoeType("minecraft:zombie")),
+                                    false,
+                                    0)));
+            bot.tick(60);
+            return zombie.isAlive() ? zombie.getHealth() : 0f;
+        });
+        reporter.publishEntry("zombie.health", String.valueOf(health));
+        assertTrue(
+                health < zombie.getMaxHealth(),
+                "a hungry bot with food on the hotbar did not hurt the zombie in 60 ticks");
+    }
+
     // ---------------------------------------------------------------- autoEquip
 
     /**

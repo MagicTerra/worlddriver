@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`autoEat` eats food kept in the bag.** It only looked in the hotbar, so a bot with its cooked meat in the main
   inventory stayed hungry and stopped healing. With no food in the hotbar it now takes the first food from the bag into
   the hand and eats it.
+- **A hungry bot swings in a fight.** `autoEat` put food in the hand on every tick of a fight and the fight took its
+  weapon back on the next, so the bot neither ate nor swung, and a skeleton shot it dead in reach. `autoEat` now waits
+  for the fight to end.
 - **A fight that holds its swing in reach says why.** When a hostile mob stays within reach for a second while the
   cooldown is full and the fight swings at nothing, the game log gets one `[combat] … no swing` line naming what the
   fight did on that tick instead, its target, and whether the threat scan saw the mob. A bot was bitten to death by a
