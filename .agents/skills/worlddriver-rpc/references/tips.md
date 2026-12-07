@@ -241,7 +241,7 @@ Key families:
 
 | family | what it is for |
 |---|---|
-| reflexes: `auto*`, `antiSuffocate`, `contactDamageEscape`, `lavaProximityEscape`, `duskUrgent`, with their `*Threshold` / `*Radius` companions | survival responses the bot runs in-engine every tick. Turn them on for unattended play: a round-trip from an agent is too slow to answer a swarm or a fall into lava |
+| reflexes: `auto*`, `antiSuffocate`, `contactDamageEscape`, `lavaProximityEscape`, with their `*Threshold` / `*Radius` companions | survival responses the bot runs in-engine every tick. Turn them on for unattended play: a round-trip from an agent is too slow to answer a swarm or a fall into lava |
 | movement permissions: `allow*`, `waterBucketScoop`, `maxWaterBucketFall` | what the planner may do at all: break, place, parkour, bucket falls. A goto's `route.break`/`route.place` only narrows these |
 | path costs and avoidance: `pathfinder.*Penalty`, `pathfinder*Cost`, `*Tax`, `deepDark*`, `waterFlowPenalty`, `leafSnagPenalty`, `avoidMobs`, `blocksToAvoid`, `avoidPoints` | how the planner prices danger and terrain; tune these before reaching for route conditions on every call |
 | search budget: `pathfinder.maxNodes`, `pathfinder.maxMs`, `pathfinder.*SliceMs`, `pathfinderQuickNodes`, `pathfinderSoftCommitNodes`, `pathfinderHorizonBlocks`, `pathfinderProgressive`, `sightRaysPerSearch`, `snapshotBoxMax` | how much each search may spend. Patch `pathfinder.maxNodes` (and raise `pathfinder.maxMs`) for repeatable `mc.debug.plan` numbers |

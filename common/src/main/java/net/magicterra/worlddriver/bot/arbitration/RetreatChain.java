@@ -278,10 +278,10 @@ public final class RetreatChain implements Chain {
     }
 
     /**
-     * 6-arg gate (gap#72-③, the self-dug-bunker breach): a duskSecure-SEALED 1×1 pocket is UNREACHABLE to the mob
-     * outside — strictly safer than any flee — yet {@link #hostileWithin}'s bare 3D distance latched a flee THROUGH the
-     * 7-block roof, and the only expandable flee direction inside a sealed pocket is straight down: the reflex dug the
-     * bot out of its own bunker at night. When {@code sealedPocket} (block-level enclosure ground truth, see
+     * 6-arg gate (gap#72-③, the self-dug-bunker breach): a bunker-SEALED 1×1 pocket is UNREACHABLE to the mob outside —
+     * strictly safer than any flee — yet {@link #hostileWithin}'s bare 3D distance latched a flee THROUGH the 7-block
+     * roof, and the only expandable flee direction inside a sealed pocket is straight down: the reflex dug the bot out
+     * of its own bunker at night. When {@code sealedPocket} (block-level enclosure ground truth, see
      * {@link BunkerProcess#enclosed(WorldView, BlockPos)}), threats that can neither see me ({@code canSeeMe=false})
      * nor have hit me ({@code attackedMe=false}) don't count toward entering. A connected hit still latches at full
      * strength (a hit through the seal means it's breached — hurt-entry semantics untouched), and a VISIBLE threat
@@ -688,7 +688,7 @@ public final class RetreatChain implements Chain {
         prevHurtByAnyone = false; // final-review L1: fresh edge-detection next flee
         // gap#72-①: drop the held process through the unified lifecycle (onCancelled +
         // honest endReason=CANCELLED + slot reset) instead of a bare `process = null` —
-        // the same sibling copy that orphaned duskSecure's bunker slot.
+        // the same sibling copy that orphaned a chain's bunker slot.
         process = ChainProcessLifecycle.drop(process, state.retreat, ChainProcessLifecycle.CANCELLED, reason);
         // gap#68-⑦ idempotence: even with NO held process (e.g. mid-preempt, a higher
         // chain steers while the flee latch persists) the slot must still clear.
@@ -701,10 +701,7 @@ public final class RetreatChain implements Chain {
         }
     }
 
-    /**
-     * Test seam (gap#72-②): inject a held flee so cancel-by-kind routing is matrix-testable without a client tick —
-     * same seam as {@link DuskSecureChain#adoptProcessForTest}.
-     */
+    /** Test seam (gap#72-②): inject a held flee so cancel-by-kind routing is matrix-testable without a client tick. */
     public void adoptProcessForTest(RunAwayProcess p) {
         this.process = p;
     }

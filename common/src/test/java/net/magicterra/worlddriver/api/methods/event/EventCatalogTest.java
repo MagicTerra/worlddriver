@@ -27,7 +27,7 @@ class EventCatalogTest {
     /**
      * The layers below the bot's facade may not name the catalog, so they emit by name; the host checks those payloads.
      */
-    private static final Set<String> BELOW_THE_FACADE = Set.of("RouteEvents.java", "DuskSecureChain.java");
+    private static final Set<String> BELOW_THE_FACADE = Set.of("RouteEvents.java");
 
     @Test
     void anEmitterNamesItsTypeThroughTheCatalog() throws IOException {

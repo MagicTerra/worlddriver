@@ -31,7 +31,6 @@ import net.magicterra.worlddriver.bot.arbitration.Chain;
 import net.magicterra.worlddriver.bot.arbitration.CombatChain;
 import net.magicterra.worlddriver.bot.arbitration.DodgeChain;
 import net.magicterra.worlddriver.bot.arbitration.DrownEscapeChain;
-import net.magicterra.worlddriver.bot.arbitration.DuskSecureChain;
 import net.magicterra.worlddriver.bot.arbitration.HandChannel;
 import net.magicterra.worlddriver.bot.arbitration.PanicChain;
 import net.magicterra.worlddriver.bot.arbitration.ProcessScheduler;
@@ -212,7 +211,6 @@ public final class BotBrain {
         scheduler.register(new RetreatChain(state)); // 100 — low-HP flee
         scheduler.register(combatChain); // 60  — active combat
         scheduler.register(userTask); // 50  — foreground task
-        scheduler.register(new DuskSecureChain(state, worldModel, events)); // 40 — idle dusk shelter
     }
 
     /** The world model this brain perceives into each tick. */
@@ -655,7 +653,7 @@ public final class BotBrain {
         }
         // gap#72-②: a NAMED cancel routes through the shared resolver — user slot
         // by kind, chain episode by NAME, then any chain-HELD process by KIND
-        // (duskSecure's held BunkerProcess, kind "bunker", was once unreachable by every
+        // (a chain's held BunkerProcess, kind "bunker", was once unreachable by every
         // lookup step while cancel said ok:true).
         BotProcess c = userTask.process();
         CancelRouting.Plan plan = CancelRouting.resolve(which, c != null ? c.kind() : null, scheduler.chains());

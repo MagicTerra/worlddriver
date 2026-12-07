@@ -4,7 +4,7 @@ import net.magicterra.worlddriver.bot.behavior.BotProcess;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 
 /**
- * Unified drop path for a CHAIN-HELD {@link BotProcess} (gap#72-①). A reflex chain that owns its process (duskSecure's
+ * Unified drop path for a CHAIN-HELD {@link BotProcess} (gap#72-①). A reflex chain that owns its process (a
  * BunkerProcess, retreat's RunAwayProcess, …) used to discard it on preemption/cancel with a bare {@code process =
  * null} — but for a process whose only status-slot reset lives in its natural finish path (e.g. BunkerProcess.finish,
  * unreachable once the reference is dropped), that orphans the slot: {@code active=true, endReason=SEALED} lingered

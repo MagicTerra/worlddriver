@@ -239,6 +239,6 @@ WorldDriverCommon creates `DriverApplication` and exposes it twice: `registry()`
 `ApiRegistry` every caller goes through, and `host()`, the `DriverHost` the loader glue and the
 event emitters drive.
 Every value on the wire is a Gson tree (`JsonElement`); a domain value becomes one through its
-contract's `ApiType.encode`, and an event's payload is a `JsonValue` from the moment it is emitted. `IntentProcess` and `DuskSecureChain` receive an event
+contract's `ApiType.encode`, and an event's payload is a `JsonValue` from the moment it is emitted. `IntentProcess` receives an event
 emitter instead of looking up the global API. Each API instance holds its own registry, so an
 extension publishes its batch on whichever instance it is handed.

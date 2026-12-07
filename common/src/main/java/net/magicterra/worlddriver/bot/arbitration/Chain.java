@@ -88,8 +88,8 @@ public interface Chain {
      * HOLDING and driving, or {@code null} when it holds none (gap#72-②). This is the seam that lets
      * {@code mc.bot.cancel} resolve a process by KIND across chain owners: "bunker" was both a chain's name AND
      * {@link net.magicterra.worlddriver.bot.behavior.BunkerProcess}'s kind, so {@code cancel{process:"bunker"}} used to
-     * hit only that idle chain while duskSecure's live BunkerProcess sat untouched — and still returned ok:true. Chains
-     * that own a process (duskSecure, retreat) override this; a chain whose held state is not a BotProcess keeps the
+     * hit only that idle chain while another chain's live BunkerProcess sat untouched — and still returned ok:true. A
+     * chain that owns a process (retreat) overrides this; a chain whose held state is not a BotProcess keeps the
      * default and is reached by chain NAME via {@link #episodePhase}/ {@link #cancelEpisode} instead.
      * {@code UserTaskChain} also keeps the default: the user slot is cancel's own first routing step. A hit is
      * cancelled through {@link #cancelEpisode}, i.e. the unified {@link ChainProcessLifecycle} drop.

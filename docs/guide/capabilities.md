@@ -424,8 +424,8 @@ Most keys are flat; a few are namespaced — `pathfinder.*` for search budgets a
 `navigator.*` for execution, `mine.*` for scan geometry.
 
 Broadly the keys fall into reflexes that act without being asked (`autoRetreat`,
-`autoFight`, `autoShield`, `autoTotem`, `autoEquip`, the drowning and suffocation escapes,
-the dusk-shelter behaviour), movement capabilities that widen or narrow what the pathfinder
+`autoFight`, `autoShield`, `autoTotem`, `autoEquip`, the drowning and suffocation escapes),
+movement capabilities that widen or narrow what the pathfinder
 may plan, and numeric budgets for the search and the navigator. Applying `paused: true` halts
 every bot process and releases the held keys; `paused: false` resumes.
 

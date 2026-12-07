@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **The bot no longer digs in at dusk on its own.** The `autoSecureAtDusk` and `duskUrgent` settings, the chain they
+  drove and its `duskSecure.triggered` event are removed, and `duskSecure` is no longer a name `mc.bot.cancel` or the
+  status knows. `mc.bot.bunker` digs the same shelter when a caller asks; the `duskExposed` event still says when the
+  bot stands under the night sky.
 - **The bot no longer eats on its own.** The `autoEat` and `autoEatFoodThreshold` settings are removed. A caller that
   wants the bot fed holds the use key with `mc.bot.useItem`, `hold: {item, untilConsumed: true}`, which takes the food
   from anywhere in the inventory and runs beside the body's task.

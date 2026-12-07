@@ -63,14 +63,14 @@ public final class BotInteract {
      * Advance the break on {@code cell} for one client tick, and swing for it.
      *
      * <p><b>Why this is a static here instead of two lines at the call site.</b> A chain class lives in the scheduler
-     * and is CONSTRUCTED on a dedicated server — the pure-logic gate scenes build {@code RetreatChain} and
-     * {@code DuskSecureChain} directly to drive their matrices. Those classes may hold {@code LocalPlayer} locals and
-     * call methods ON them; that has always been fine. What is NOT fine is naming a client class the chain never named
-     * before: writing {@code mc.gameMode.continueDestroyBlock(…)} inline puts an {@code invokevirtual} on
-     * {@code MultiPlayerGameMode} into the chain's own bytecode, linking that class pulls {@code LocalPlayer} in with
-     * it, and the server's class loader refuses — "Cannot load class net.minecraft.client.player.LocalPlayer in
-     * environment type SERVER" on Fabric, "invalid dist DEDICATED_SERVER" on NeoForge. Five gate scenes died at zero
-     * ticks, both loaders, the moment that line landed.
+     * and is CONSTRUCTED on a dedicated server — the pure-logic gate scenes build {@code RetreatChain} directly to
+     * drive their matrices. Those classes may hold {@code LocalPlayer} locals and call methods ON them; that has always
+     * been fine. What is NOT fine is naming a client class the chain never named before: writing
+     * {@code mc.gameMode.continueDestroyBlock(…)} inline puts an {@code invokevirtual} on {@code MultiPlayerGameMode}
+     * into the chain's own bytecode, linking that class pulls {@code LocalPlayer} in with it, and the server's class
+     * loader refuses — "Cannot load class net.minecraft.client.player.LocalPlayer in environment type SERVER" on
+     * Fabric, "invalid dist DEDICATED_SERVER" on NeoForge. Five gate scenes died at zero ticks, both loaders, the
+     * moment that line landed.
      *
      * <p>Routing it through here is the shape that provably survives: this class already names
      * {@code MultiPlayerGameMode} eight times over, and the same chains have always called {@code aimAtBlockSnap} /

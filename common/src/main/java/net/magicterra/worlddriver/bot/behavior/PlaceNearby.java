@@ -26,10 +26,10 @@ final class PlaceNearby {
     /**
      * Hold {@code item} and try to place it on a neighbouring cell. Candidate columns: 4 cardinals + 4 diagonals around
      * the feet, tried at foot level, one below, and one ABOVE. dy=+1 is the hole-rim case (gap#61): standing in a
-     * 1-deep depression — e.g. the very hole duskSecure digs each dusk — every foot-level neighbour is solid wall and
-     * the only natural spot is on top of the rim. Last so flat ground keeps preferring same-level spots. The support
-     * must be non-replaceable and pass {@link PlaceSupport#holds} — which accepts leaves and dirt path (both fail
-     * isFaceSturdy yet take a block on top) and refuses a lily pad, on whose top a recorded click placed nothing.
+     * 1-deep depression — e.g. the very hole a bunker digs — every foot-level neighbour is solid wall and the only
+     * natural spot is on top of the rim. Last so flat ground keeps preferring same-level spots. The support must be
+     * non-replaceable and pass {@link PlaceSupport#holds} — which accepts leaves and dirt path (both fail isFaceSturdy
+     * yet take a block on top) and refuses a lily pad, on whose top a recorded click placed nothing.
      *
      * @return the cell now holding {@code expected}, or null (reason logged).
      */

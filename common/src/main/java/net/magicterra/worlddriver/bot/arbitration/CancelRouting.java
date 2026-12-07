@@ -33,9 +33,9 @@ public final class CancelRouting {
      *   <li><b>chain episode by NAME</b> — only a LIVE episode ({@link Chain#episodePhase} non-null) counts as a hit,
      *       labelled {@code <name>-episode}. An idle chain's {@code cancelEpisode} is a documented no-op, so "hit"
      *       would be a lie (the gap#72-② live incident: byName("bunker") found an idle chain of that name and cancel
-     *       said ok:true while duskSecure's held BunkerProcess dug on untouched);
+     *       said ok:true while another chain's held BunkerProcess dug on untouched);
      *   <li><b>chain-HELD process by KIND</b> — any chain whose {@link Chain#heldProcessKind} matches, labelled
-     *       {@code <chainName>/<kind>-process} (e.g. {@code duskSecure/bunker-process}). Cancelled through
+     *       {@code <chainName>/<kind>-process} (e.g. {@code retreat/runAway-process}). Cancelled through
      *       {@link Chain#cancelEpisode}, i.e. the unified {@link ChainProcessLifecycle} drop from gap#72-①.
      * </ol>
      *

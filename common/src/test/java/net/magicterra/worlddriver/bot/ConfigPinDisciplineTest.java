@@ -43,10 +43,10 @@ import org.junit.jupiter.api.Test;
  * <p>Two edits must each turn it red; verify by editing one line, running, and putting the line back:
  *
  * <ol>
- *   <li>Replace the {@code Settings.pin(game)…} line of {@code SchedulerTest.duskSecureHeldProcessLifecycle} with
- *       {@code Settings.read(game, "allowBreak")}: this test must name that method. Not the positive control's test,
- *       {@code CombatTest}: a sample on the control trips the control, and the rule it exists to exercise never runs.
- *       Measured on 2026-10-28: red, naming exactly that method.
+ *   <li>Replace the {@code Settings.pin(game)…} line of {@code SchedulerTest.aBunkerRestartedInItsHalfDugShaftSeals}
+ *       with {@code Settings.read(game, "allowBreak")}: this test must name that method. Not the positive control's
+ *       test, {@code CombatTest}: a sample on the control trips the control, and the rule it exists to exercise never
+ *       runs. Measured on 2026-10-28: red, naming exactly that method.
  *   <li>Add {@code TestHarnessContracts.Write.of(Map.of("allowBreak", true))} to any test method: this test must name
  *       it as a bypass. Measured on 2026-10-28: red, naming the method and {@code [Write]}.
  * </ol>

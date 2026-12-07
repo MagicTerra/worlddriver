@@ -122,7 +122,6 @@ public final class ControlContracts {
         BUNKER("bunker"),
         USER("user"),
         PANIC("panic"),
-        DUSK_SECURE("duskSecure"),
         DODGE("dodge"),
         RETREAT("retreat"),
         DROWN_ESCAPE("drownEscape");

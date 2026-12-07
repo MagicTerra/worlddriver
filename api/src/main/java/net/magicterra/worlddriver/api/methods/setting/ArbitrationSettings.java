@@ -56,12 +56,6 @@ public record ArbitrationSettings(
         @Doc("Blocks from autoFightAnchor within which autoFight fights.") @Default("12") @Range(min = 3, max = 256)
         double autoFightRadius,
 
-        @Doc("Idle-only dusk shelter: when sky-exposed at dusk/night with no user task, dig a \"dig three, fill "
-                + "one\" bunker (DuskSecureChain, priority IDLE_SECURE=40). Enable for fully autonomous survival "
-                + "runs.")
-        @Default("false")
-        boolean autoSecureAtDusk,
-
         @Doc("ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= "
                 + "drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — "
                 + "pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= "
@@ -75,8 +69,7 @@ public record ArbitrationSettings(
         @Default("280")
         int drownEscapeReleaseAir,
 
-        @Default("6.0") double combatFrailThreshold,
-        @Default("true") boolean duskUrgent) {
+        @Default("6.0") double combatFrailThreshold) {
 
     public static final ArbitrationSettings DEFAULTS =
             ApiTypes.record(ArbitrationSettings.class).decode(new JsonObject());

@@ -175,12 +175,6 @@ public final class EventCatalog {
             Level.WARNING,
             "A different hostile became the most dangerous one near the bot.");
 
-    public static final Entry<DuskSecureTriggered> DUSK_SECURE_TRIGGERED = entry(
-            "duskSecure.triggered",
-            ApiTypes.record(DuskSecureTriggered.class),
-            Level.WARNING,
-            "The dusk reflex started digging in on its own; mc.bot.cancel stops it.");
-
     public static final Entry<RouteBlocked> ROUTE_BLOCKED = entry(
             "route.blocked",
             ApiTypes.record(RouteBlocked.class),
@@ -410,15 +404,6 @@ public final class EventCatalog {
             @Doc("The entity's id.") int id,
             double distance,
             @Doc("Higher is more dangerous.") double score) {}
-
-    /** The {@code duskSecure.triggered} payload: where the reflex digs in and how deep the bunker goes. */
-    @Named("DuskSecureTriggeredEvent")
-    public record DuskSecureTriggered(
-            BlockPosition pos,
-            @Range(min = 0) int depth,
-
-            @Doc("Restarted after being preempted, not a fresh trigger.")
-            boolean rearm) {}
 
     /**
      * The {@code route.blocked} payload: why the search failed, the partial route's length in cells, the nodes it

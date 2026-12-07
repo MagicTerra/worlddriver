@@ -123,19 +123,19 @@ class ProcessSchedulerTest {
     @Test
     void chainSittingOutIsNotAskedForItsPriority() {
         ProcessScheduler sched = new ProcessScheduler();
-        FakeChain dusk = new FakeChain("duskSecure", Priorities.DUSK_URGENT);
-        sched.register(dusk);
+        FakeChain drown = new FakeChain("drownEscape", Priorities.DROWN_ESCAPE);
+        sched.register(drown);
 
-        dusk.bailFor = 10;
+        drown.bailFor = 10;
         sched.tick(null, null, st);
-        int before = dusk.priorityCalls;
+        int before = drown.priorityCalls;
         for (int t = 0; t < 10; t++) {
             sched.tick(null, null, st);
         }
         assertEquals(
-                before, dusk.priorityCalls, "a chain's own debounce must not run on while the scheduler holds it out");
+                before, drown.priorityCalls, "a chain's own debounce must not run on while the scheduler holds it out");
         assertNull(sched.currentName(), "nothing else bids: the channel goes idle");
-        assertEquals(List.of("idle"), dusk.interruptedBy);
+        assertEquals(List.of("idle"), drown.interruptedBy);
     }
 
     @Test

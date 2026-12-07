@@ -407,8 +407,7 @@ class GameTestBaselineManifestTest {
                     "a walk whose owner asks fails once a search proves the goal out of reach"),
             entry(
                     "navigatorNoPathWaitsOnlyForNearPenalties",
-                    "a no-path search waits only for stuck penalties near the cells it reached"),
-            entry("duskUrgent", "urgent dusk securing")));
+                    "a no-path search waits only for stuck penalties near the cells it reached")));
 
     // RAISED — default-OFF booleans the baseline turns ON. They ship off because they act without
     // being asked, so a player who only installed the mod would meet them; the scenes were written

@@ -484,7 +484,7 @@ The newest event's seq, as a decimal string. Pass it as the cursor of mc.observe
 
 ### `mc.observe.eventsSince`
 
-The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, duskSecure.triggered, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
+The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
 
 - Params: `EventsSinceParams` (may be omitted); reply: `EventPage`
 - Effects: snapshot_read
@@ -668,11 +668,9 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `autoFightThreatThreshold` | number 0–1 | `0.05` | Threat score a hostile must reach to trigger autoFight within its anchor's area. |
 | `autoFightAnchor` | `string` | `""` | Keep autoFight within autoFightRadius of this: an entity (a player name, an entity type id or an entity id) or a position, x,y,z in the Overworld or x,y,z,dimension. Mobs outside are left alone unless they are in reach, and an idle bot comes back to the anchor after the fight. Empty: autoFight only hits back. |
 | `autoFightRadius` | number 3–256 | `12.0` | Blocks from autoFightAnchor within which autoFight fights. |
-| `autoSecureAtDusk` | `boolean` | `false` | Idle-only dusk shelter: when sky-exposed at dusk/night with no user task, dig a "dig three, fill one" bunker (DuskSecureChain, priority IDLE_SECURE=40). Enable for fully autonomous survival runs. |
 | `autoDrownEscape` | `boolean` | `false` | ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) |
 | `drownEscapeReleaseAir` | `number` | `280` | Air ticks at/above which DrownEscapeChain hands the channel back (wide hysteresis; values >300 clamp to vanilla max) |
 | `combatFrailThreshold` | `number` | `6.0` |  |
-| `duskUrgent` | `boolean` | `true` |  |
 | `mine.searchVerticalRadius` | integer 1–32 | `8` | Vertical band of mine scan. |
 | `healHpThreshold` | number 0–20 | `12.0` | HP at/below which autoHeal uses a healing item. |
 | `combatReach` | number 1–6 | `3.0` | Melee engage distance (blocks, centre-to-centre) |
@@ -1038,7 +1036,6 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `duskExposed` | `EventPosition` | info | The bot is out in the open at night. |
 | `cornered` | `EventPosition` | info | The bot has hostiles around it and nowhere to step away to. |
 | `threat.appeared` | `ThreatAppearedEvent` | warning | A different hostile became the most dangerous one near the bot. |
-| `duskSecure.triggered` | `DuskSecureTriggeredEvent` | warning | The dusk reflex started digging in on its own; mc.bot.cancel stops it. |
 | `route.blocked` | `RouteBlockedEvent` | info | A search under route conditions could not reach the goal. |
 | `route.detour` | `RouteDetourEvent` | info | Route conditions made the route much longer than the straight line. |
 | `route.exposed` | `RouteExposedEvent` | info | A hostile can see part of the planned route. |
@@ -1352,7 +1349,7 @@ type BunkerResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
-type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'duskSecure' | 'dodge' | 'retreat' | 'drownEscape';
+type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'dodge' | 'retreat' | 'drownEscape';
 interface CancelParams {
     /** Cancel this action, on whichever bot runs it. */
     actionId?: string;
@@ -2283,16 +2280,12 @@ interface SettingValues {
     autoFightAnchor?: string;
     /** Blocks from autoFightAnchor within which autoFight fights. @default 12.0 */
     autoFightRadius?: number;
-    /** Idle-only dusk shelter: when sky-exposed at dusk/night with no user task, dig a "dig three, fill one" bunker (DuskSecureChain, priority IDLE_SECURE=40). Enable for fully autonomous survival runs. @default false */
-    autoSecureAtDusk?: boolean;
     /** ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) @default false */
     autoDrownEscape?: boolean;
     /** Air ticks at/above which DrownEscapeChain hands the channel back (wide hysteresis; values >300 clamp to vanilla max) @default 280 */
     drownEscapeReleaseAir?: number;
     /** @default 6.0 */
     combatFrailThreshold?: number;
-    /** @default true */
-    duskUrgent?: boolean;
     /** Vertical band of mine scan. @default 8 */
     'mine.searchVerticalRadius'?: number;
     /** HP at/below which autoHeal uses a healing item. @default 12.0 */
@@ -4637,12 +4630,6 @@ interface ThreatAppearedEvent {
     distance: number;
     /** Higher is more dangerous. */
     score: number;
-}
-interface DuskSecureTriggeredEvent {
-    pos: BlockPosition;
-    depth: number;
-    /** Restarted after being preempted, not a fresh trigger. */
-    rearm: boolean;
 }
 interface RouteBlockedEvent {
     /** constraint:<name> for a route condition, budget, or terrain. */

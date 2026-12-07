@@ -87,23 +87,7 @@ public final class ArbitrationConfig {
      */
     public static volatile float combatFrailThreshold = (float) ArbitrationSettings.DEFAULTS.combatFrailThreshold();
 
-    /**
-     * Proactive idle-only dusk shelter (DuskSecureChain, priority IDLE_SECURE=40): when the bot is sky-exposed at
-     * dusk/night, idle (no user task running), and no threat is within 12 blocks, dig a "dig three, fill one" bunker
-     * (BunkerProcess) after a short debounce. OFF by default — the bunker stays predominantly an Agent-invoked action
-     * (mc.bot.bunker); enable only for fully autonomous survival runs. When it DOES auto-fire it pushes a warning-level
-     * {@code duskSecure.triggered} event so an unattended dig is never silent. Below the USER band, so any active task
-     * suppresses it.
-     */
-    public static volatile boolean autoSecureAtDusk = ArbitrationSettings.DEFAULTS.autoSecureAtDusk();
-
-    /**
-     * Gap#68-⑨: allow DuskSecureChain to escalate above the user task when exposed at night and unsheltered. Off =
-     * legacy idle-only (40) behaviour.
-     */
-    public static volatile boolean duskUrgent = ArbitrationSettings.DEFAULTS.duskUrgent();
-
-    /** How many blocks straight down the bunker digs before sealing the roof (mc.bot.bunker, DuskSecureChain). */
+    /** How many blocks straight down the bunker digs before sealing the roof (mc.bot.bunker). */
     public static volatile int bunkerDepth = ArbitrationSettings.DEFAULTS.bunkerDepth();
 
     // Last, after every field above: see BotConfig.initialize.

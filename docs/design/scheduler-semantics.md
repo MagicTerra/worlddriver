@@ -152,8 +152,8 @@ with a setting, not cancelled, because they have no episode to cancel.
 - `bot/behavior/reflex/` — the ambient behaviours and their channel gating.
 - `bot/control/Navigator.java` — the exit classification and the terminal report.
 
-The gate and chain-state matrices are JVM tests: `RetreatGateMatrixTest`, `ChainGateMatrixTest`,
-`DuskSecureLifecycleTest` and `CancelRoutingTest` under `bot/arbitration/`, and `WalkVerdictArrivalTest` (the
-terminal labels) under `bot/control/`, with `UserTaskChainLayerTest` and `HandChannelTest` for the stacked
-tasks and the hand. In game, `SchedulerTest.duskSecureHeldProcessLifecycle` covers a chain's held process, and
+The gate and chain-state matrices are JVM tests: `RetreatGateMatrixTest`, `ChainGateMatrixTest` and
+`CancelRoutingTest` under `bot/arbitration/`, and `WalkVerdictArrivalTest` (the terminal labels) under
+`bot/control/`, with `UserTaskChainLayerTest` and `HandChannelTest` for the stacked tasks and the hand. In
+game, `SchedulerTest.aBunkerRestartedInItsHalfDugShaftSeals` covers a bunker restarted after a cancel, and
 `BodySkillTest` a hold eaten beside a walk and a walk that waits under a temporary one.

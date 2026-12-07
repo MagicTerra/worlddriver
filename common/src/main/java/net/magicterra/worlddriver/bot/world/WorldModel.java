@@ -94,13 +94,11 @@ public final class WorldModel {
      *
      * <p><b>Only one of those boundaries is load-bearing in code.</b> The single consumer here is
      * {@code exposedAtNight}, which ORs DUSK with NIGHT — so 13800 gates nothing, 12000 matches the other table
-     * exactly, and DAWN and DAY are equivalent to it. What is left is the dawn edge: {@code DuskSecureChain} is armed
-     * over {@code [12000, 22200)} while the agent is told it is night until 23000, so for 800 ticks at the end of the
-     * night the agent reads "night" and the shelter reflex has already stood down.
+     * exactly, and DAWN and DAY are equivalent to it. What is left is the dawn edge: the {@code duskExposed} event and
+     * {@code exposedAtNight} stand down at 22200 while the agent is told it is night until 23000.
      *
-     * <p>Left as-is because unifying moves when the bunker reflex fires — a survival-path behaviour change plus an API
-     * vocabulary change, not a de-duplication. Only the {@code % 24000} folding is shared (via
-     * {@link TimeSnap#timeOfDay}).
+     * <p>Left as-is because unifying is an API vocabulary change, not a de-duplication. Only the {@code % 24000}
+     * folding is shared (via {@link TimeSnap#timeOfDay}).
      */
     static String dayPhase(long t) {
         if (t < 12_000) {

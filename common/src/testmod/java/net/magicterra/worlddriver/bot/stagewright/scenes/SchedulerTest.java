@@ -19,28 +19,23 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The scheduler family's one world test. Its pure gate and chain-state matrices (retreat enter/release, terminal
- * labels, anti-suffocation, episode cancel, combat grace, frail gate, urgent bid, the held-process lifecycle, cancel
- * routing, AutoTool grace, nearest-first scan) are unit tests: {@code bot/arbitration/RetreatGateMatrixTest},
- * {@code ChainGateMatrixTest}, {@code DuskSecureLifecycleTest}, {@code CancelRoutingTest},
- * {@code bot/control/WalkVerdictArrivalTest}, {@code bot/behavior/reflex/ReflexGateMatrixTest} and
- * {@code game/observe/NearestFirstScanBudgetTest}.
+ * labels, anti-suffocation, episode cancel, combat grace, frail gate, cancel routing, AutoTool grace, nearest-first
+ * scan) are unit tests: {@code bot/arbitration/RetreatGateMatrixTest}, {@code ChainGateMatrixTest},
+ * {@code CancelRoutingTest}, {@code bot/control/WalkVerdictArrivalTest},
+ * {@code bot/behavior/reflex/ReflexGateMatrixTest} and {@code game/observe/NearestFirstScanBudgetTest}.
  */
 @Scene("wd.scenes")
 class SchedulerTest {
 
     /**
-     * The re-arm incident in the world (gap#75-b), over a real bunker dig on a server bot. A bunker dig is cut off
-     * mid-shaft (live: a user goto preempted duskSecure's dig and was then cancelled), leaving the bot idle IN its
-     * half-dug, unsealed pit; a fresh bunker started from the pit floor — what duskSecure does once re-armed — must
-     * finish the job: dig on, carve, step in, plug, genuinely SEALED.
-     *
-     * <p>The chain half — that the preemption arms a re-try and that the armed start gate waives the shaft's own
-     * cornered reading — is {@code DuskSecureLifecycleTest}, which also reads the half-dug shaft's HazardField. Here
-     * the dig is cut off with {@code mc.bot.cancel} and redone with {@code mc.bot.bunker}; what the world must show is
-     * the same.
+     * A bunker dig cut off mid-shaft leaves the bot idle IN its half-dug, unsealed pit; a fresh bunker started from the
+     * pit floor must finish the job: dig on, carve, step in, plug, genuinely SEALED (gap#75-b, over a real dig on a
+     * server bot). The dig is cut off with {@code mc.bot.cancel} and redone with {@code mc.bot.bunker}, as a caller
+     * that stopped a bunker for something else and wants it back does.
      */
     @Test
-    void duskSecureHeldProcessLifecycle(Game game, @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot) {
+    void aBunkerRestartedInItsHalfDugShaftSeals(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot) {
         Settings.pin(game).set("allowBreak", true).set("allowPlace", true).set("navigatorDebug", false);
         final int floorY = 0;
 
@@ -81,7 +76,7 @@ class SchedulerTest {
                     bot.cells(above).stream().noneMatch(BotDebugContracts.Cell::solid),
                     "rig: the unsealed shaft must still be open to the sky — foot=" + foot + ", cut off at tick " + t);
 
-            // ④ re-arm exactly as duskSecure would: a fresh bunker from the pit floor must finish the job — dig on,
+            // ④ restart: a fresh bunker from the pit floor must finish the job — dig on,
             // carve, step in, plug: genuinely SEALED.
             bot.bunker(2);
             for (int i = 0;
