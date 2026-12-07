@@ -99,12 +99,6 @@ public final class BotConfig {
     public static volatile String tunnelWidthBias = BotSettings.DEFAULTS.tunnelWidthBias();
 
     /**
-     * Gap#68-⑧: ticks after a respawn during which autoFight does NOT re-engage — a freshly-respawned naked bot must
-     * not resume lethal intents (combat kept hunting post-respawn).
-     */
-    public static volatile int respawnGraceTicks = BotSettings.DEFAULTS.respawnGraceTicks();
-
-    /**
      * Baritone mob-avoidance analogue. When on, a goto/follow whose {@code route} names neither {@code mobs} nor
      * {@code risk} gets a default {@code MobCluster} berth from the three settings below ({@code RouteParams.parse}
      * expands it, so both bots price mobs once, the same way). Off by default: it changes pathing noticeably.

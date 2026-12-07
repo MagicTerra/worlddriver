@@ -87,9 +87,6 @@ public final class BotBrain {
     /** The name {@code mc.bot.cancel} stops everything by. */
     private static final String ALL = "all";
 
-    /** Ticks a cancelled fight keeps autoFight from starting another. */
-    private static final int CANCEL_AUTO_FIGHT_TICKS = 200;
-
     final BotState state = new BotState();
 
     /**
@@ -195,7 +192,7 @@ public final class BotBrain {
         this.perceptionEvents = new PerceptionEvents(events);
         this.world = world;
         this.userTask = new UserTaskChain(state);
-        this.combatChain = new CombatChain(state, () -> userTask.process() != null);
+        this.combatChain = new CombatChain(state);
         // Reflex chains outrank the user task (see Priorities); registration
         // order is irrelevant, selection is purely by per-tick priority.
         scheduler.register(new PanicChain()); // 1000 — creeper blast
@@ -623,8 +620,6 @@ public final class BotBrain {
         // Combat lives in its own chain, not the user-task slot — cancel it directly.
         if ((ALL.equals(which) || "combat".equals(which)) && combatChain.engaged()) {
             combatChain.standDown(body);
-            // The mobs are still there, and autoFight took them up again on the next tick: the cancel did nothing.
-            combatChain.suppressAutoFor(CANCEL_AUTO_FIGHT_TICKS);
             state.combat.lastError = USER_CANCEL;
             state.combat.active = false;
             hits.add("combat");
@@ -684,9 +679,7 @@ public final class BotBrain {
         }
     }
 
-    /**
-     * The body died: every task fails with it, every chain episode resets, and autoFight sits out the respawn grace.
-     */
+    /** The body died: every task fails with it, and every chain episode resets. */
     public void onDeath(Body body) {
         String reason = "player-death";
         if (combatChain.engaged()) {
@@ -699,7 +692,6 @@ public final class BotBrain {
         userTask.cancel(reason, h -> h.fail("the body died (" + reason + ")"));
         hand.cancel(body, h -> h.fail("the body died (" + reason + ")"));
         scheduler.cancelAllEpisodes(body, reason); // reset every chain's episode state
-        combatChain.suppressAutoFor(BotConfig.respawnGraceTicks);
     }
 
     /**

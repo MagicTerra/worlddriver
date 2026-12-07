@@ -94,7 +94,7 @@ Dig three, fill one: dig straight down where the body stands and seal the roof w
 
 ### `mc.bot.cancel`
 
-Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. A kind stops the task that runs, and a task paused under it resumes; holdUse stops the hand's hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
+Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. A kind stops the task that runs, and a task paused under it resumes; holdUse stops the hand's hold. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
 
 - Params: `CancelParams` (may be omitted); reply: `CancelResponse`
 - Effects: body_task
@@ -108,7 +108,7 @@ Clear a box or a tunnel ahead of the body, optionally filling or replacing what 
 
 ### `mc.bot.combat`
 
-Fight hostiles until the target dies or the area is clear: close to weapon range and swing only at full attack strength, jumping for crits; with a bow or crossbow in hand keep the kiteDistance setting and fire at full draw. On self it outranks goto and mine, which resume afterwards; the autoFight setting does this unasked. hitBack is autoFight with no anchor, as an order: it ends when nothing near is pressing the body, after up to 100 ticks picking up what its kills dropped (the combatCollectDrops setting).
+Fight hostiles until the target dies or the area is clear: close to weapon range and swing only at full attack strength, jumping for crits; with a bow or crossbow in hand keep the kiteDistance setting and fire at full draw. On self it outranks goto and mine, which resume afterwards. hitBack answers only what presses the body: it ends when nothing near is pressing it, after up to 100 ticks picking up what its kills dropped (the combatCollectDrops setting).
 
 - Params: `CombatParams` (may be omitted); reply: `CombatResponse`
 - Effects: body_task, world_write; may wait
@@ -656,16 +656,11 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `pathfinder.axisHeight` | integer -64–320 | `120` | Y plane for goto{axis:true} (GoalAxis) |
 | `mutedEvents` | `string[]` | `[]` | Event types to SUPPRESS from the live push channel (e.g. ["item.pickup","chat.message"]). ALL events push by default; muted ones still record + are pullable via mc.wait.event. Whole-list replace; [] un-mutes everything. |
 | `undrivableMobs` | `string[]` | `[]` | Entity type ids the bot stack never takes over: an order naming entity:<uuid> of one, or /worlddriver mob on one, is refused. Whole-list replace; [] clears. |
-| `respawnGraceTicks` | `number` | `60` |  |
 | `debugFly` | `boolean` |  |  |
 | `bunkerDepth` | integer 1–5 | `2` | Blocks to dig straight down before sealing. |
 | `autoDodge` | `boolean` | `false` | Sidestep creeper detonations and incoming projectiles. |
 | `creeperKeepDistance` | number 1–16 | `3.5` | A swelling creeper this close makes the bot sprint away. |
 | `projectileDodgeRadius` | number 1–32 | `12.0` | An incoming projectile predicted to hit within this triggers a sidestep. |
-| `autoFight` | `boolean` | `false` | Fight hostiles on its own (CombatChain). With no autoFightAnchor it only hits back: a mob that hit the bot, or one within 4.5 blocks that can see it, and the fight stays within 6 blocks of where it began. Either way it leaves alone a neutral mob that is not after the bot, and a mob it has neither hurt nor come closer to for 10 seconds. |
-| `autoFightThreatThreshold` | number 0–1 | `0.05` | Threat score a hostile must reach to trigger autoFight within its anchor's area. |
-| `autoFightAnchor` | `string` | `""` | Keep autoFight within autoFightRadius of this: an entity (a player name, an entity type id or an entity id) or a position, x,y,z in the Overworld or x,y,z,dimension. Mobs outside are left alone unless they are in reach, and an idle bot comes back to the anchor after the fight. Empty: autoFight only hits back. |
-| `autoFightRadius` | number 3–256 | `12.0` | Blocks from autoFightAnchor within which autoFight fights. |
 | `autoDrownEscape` | `boolean` | `false` | ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) |
 | `drownEscapeReleaseAir` | `number` | `280` | Air ticks at/above which DrownEscapeChain hands the channel back (wide hysteresis; values >300 clamp to vanilla max) |
 | `combatFrailThreshold` | `number` | `6.0` |  |
@@ -2255,8 +2250,6 @@ interface SettingValues {
     mutedEvents?: string[];
     /** Entity type ids the bot stack never takes over: an order naming entity:<uuid> of one, or /worlddriver mob on one, is refused. Whole-list replace; [] clears. @default [] */
     undrivableMobs?: string[];
-    /** @default 60 */
-    respawnGraceTicks?: number;
     debugFly?: boolean;
     /** Blocks to dig straight down before sealing. @default 2 */
     bunkerDepth?: number;
@@ -2266,14 +2259,6 @@ interface SettingValues {
     creeperKeepDistance?: number;
     /** An incoming projectile predicted to hit within this triggers a sidestep. @default 12.0 */
     projectileDodgeRadius?: number;
-    /** Fight hostiles on its own (CombatChain). With no autoFightAnchor it only hits back: a mob that hit the bot, or one within 4.5 blocks that can see it, and the fight stays within 6 blocks of where it began. Either way it leaves alone a neutral mob that is not after the bot, and a mob it has neither hurt nor come closer to for 10 seconds. @default false */
-    autoFight?: boolean;
-    /** Threat score a hostile must reach to trigger autoFight within its anchor's area. @default 0.05 */
-    autoFightThreatThreshold?: number;
-    /** Keep autoFight within autoFightRadius of this: an entity (a player name, an entity type id or an entity id) or a position, x,y,z in the Overworld or x,y,z,dimension. Mobs outside are left alone unless they are in reach, and an idle bot comes back to the anchor after the fight. Empty: autoFight only hits back. @default "" */
-    autoFightAnchor?: string;
-    /** Blocks from autoFightAnchor within which autoFight fights. @default 12.0 */
-    autoFightRadius?: number;
     /** ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) @default false */
     autoDrownEscape?: boolean;
     /** Air ticks at/above which DrownEscapeChain hands the channel back (wide hysteresis; values >300 clamp to vanilla max) @default 280 */

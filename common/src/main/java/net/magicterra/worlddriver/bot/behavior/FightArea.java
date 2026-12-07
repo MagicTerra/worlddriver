@@ -2,15 +2,12 @@ package net.magicterra.worlddriver.bot.behavior;
 
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
-import com.google.common.primitives.Doubles;
 import java.util.HashMap;
 import java.util.Map;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -76,8 +73,8 @@ public final class FightArea {
     }
 
     /**
-     * The area of an {@code autoFight} with no anchor, which only hits back: within {@code radius} of where each fight
-     * begins ({@link #startAt}), and not walked back to, since the bot was only passing through.
+     * The area of a {@code hitBack} fight: within {@code radius} of where it begins ({@link #startAt}), and not walked
+     * back to, since the bot was only passing through.
      */
     public static FightArea hitBack(double radius) {
         return new FightArea(null, null, false, radius, false);
@@ -110,38 +107,11 @@ public final class FightArea {
         return new FightArea(null, Vec3.atBottomCenterOf(new BlockPos(x, 0, z)), true, radius);
     }
 
-    /**
-     * The area a setting writes: {@code x,y,z} in the Overworld, {@code x,y,z,dimension}, or an entity's selector. Null
-     * for a position that cannot be read; no selector has a comma, and none has a space, which is a position written
-     * without its commas. The cell's middle, as an order's leash point.
-     */
-    public static FightArea parse(String anchor, double radius) {
-        if (anchor.indexOf(',') < 0) {
-            String selector = anchor.trim();
-            return selector.chars().anyMatch(Character::isWhitespace) ? null : around(selector, radius);
-        }
-        String[] parts = anchor.split(",", -1);
-        if (parts.length < 3 || parts.length > 4) {
-            return null;
-        }
-        Double x = Doubles.tryParse(parts[0].trim());
-        Double y = Doubles.tryParse(parts[1].trim());
-        Double z = Doubles.tryParse(parts[2].trim());
-        ResourceLocation in = ResourceLocation.tryParse(parts.length == 4 ? parts[3].trim() : "overworld");
-        // An empty name parses as a location with an empty path.
-        if (x == null || y == null || z == null || in == null || in.getPath().isEmpty()) {
-            return null;
-        }
-        FightArea area = new FightArea(null, Vec3.atBottomCenterOf(BlockPos.containing(x, y, z)), false, radius);
-        area.dimension = ResourceKey.create(Registries.DIMENSION, in);
-        return area;
-    }
-
     /** Follows the anchor entity. One that is gone leaves the area where it was last seen until another is found. */
     public void update(LivingEntity self) {
         Level level = self.level();
         if (entity == null) {
-            // A position that names no dimension, an order's, is in the one the order was given in.
+            // A fixed anchor is in the dimension the order was given in.
             dimension = dimension == null ? level.dimension() : dimension;
             centre = level.dimension().equals(dimension) ? fixed : null;
             return;

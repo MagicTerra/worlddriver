@@ -37,7 +37,7 @@ import org.junit.jupiter.api.TestReporter;
  *
  * <p>The settings that are the client's alone ({@code autoRespawn}, which clicks the death screen, and
  * {@code autoTotem}, whose lethal hit needs a player that can be hurt; a server bot cannot) are in
- * {@link ClientBodyTest}. {@code autoFight} is in {@link MobFightTest}.
+ * {@link ClientBodyTest}.
  */
 @Scene("wd.scenes")
 class ReflexTest {

@@ -198,7 +198,7 @@ The first version ran the scheduler's reflex layer — automatic eating, automat
 escape — only on the client's player, and gave a server-side player and a mob a single user-task chain.
 That was lifted on 2026-10-16: every server bot now runs the same `BotBrain` as the client, reflexes
 included, and keeps running them while idle. On a mob the movement reflexes run as they do on a
-player; the ones that need hands (eating, auto-fight, the dusk shelter) do nothing, and its threat
+player; the ones that need hands (shield, healing) do nothing, and its threat
 scan counts only what has it as a target.
 
 The server-side player is a public extension point, not an internal detail. It stays in the released jar

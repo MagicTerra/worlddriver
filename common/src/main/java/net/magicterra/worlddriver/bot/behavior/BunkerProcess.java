@@ -235,7 +235,7 @@ public final class BunkerProcess implements BotProcess {
                 return plug(a, w, st, p);
             // Stay SEALED after a successful plug: keep holding the channel (this is
             // a BunkerProcess, so UserTaskChain reports BUNKER priority 300 > combat
-            // 60 — see GAP #20) so autoFight/idle can't walk the bot out of its
+            // 60 — see GAP #20) so a fight or idle can't walk the bot out of its
             // pocket and get it killed at night (GAP #22). Released only when the
             // Agent calls mc.bot.cancel (typically at dawn, then it breaks out).
             // The success verdict is stamped HERE (once, no reset, return unchanged)

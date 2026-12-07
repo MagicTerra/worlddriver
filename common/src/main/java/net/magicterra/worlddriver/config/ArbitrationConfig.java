@@ -15,26 +15,6 @@ public final class ArbitrationConfig {
     public static volatile boolean autoDodge = ArbitrationSettings.DEFAULTS.autoDodge();
 
     /**
-     * Phase C active-combat toggle (scheduler CombatChain). When on, the bot auto-engages nearby hostiles (ENGAGE mode)
-     * whenever a threat scores at or above {@link #autoFightThreatThreshold} — preempting the user task at priority
-     * {@code COMBAT} (60) and handing it back once the area is clear. Off by default so a quiet bot stays quiet (the
-     * explicit {@code mc.bot.combat} verb works regardless of this flag).
-     */
-    public static volatile boolean autoFight = ArbitrationSettings.DEFAULTS.autoFight();
-
-    /**
-     * ThreatScanner score (0–1) a hostile must reach to trigger {@link #autoFight}. Low default — any visible hostile
-     * within scan range is worth engaging when auto-fight is deliberately turned on.
-     */
-    public static volatile double autoFightThreatThreshold = ArbitrationSettings.DEFAULTS.autoFightThreatThreshold();
-
-    /** What {@link #autoFight} stays near: an entity's selector, or a position; empty for no limit. */
-    public static volatile String autoFightAnchor = ArbitrationSettings.DEFAULTS.autoFightAnchor();
-
-    /** How far from {@link #autoFightAnchor} autoFight fights, in blocks. */
-    public static volatile double autoFightRadius = ArbitrationSettings.DEFAULTS.autoFightRadius();
-
-    /**
      * A creeper within this many blocks (and swelling) makes PanicChain sprint the bot away from it. ~3.5 = just
      * outside the lethal blast core.
      */
@@ -64,11 +44,9 @@ public final class ArbitrationConfig {
     public static volatile int drownEscapeReleaseAir = ArbitrationSettings.DEFAULTS.drownEscapeReleaseAir();
 
     /**
-     * Gap#68-②: HP at or below which {@link net.magicterra.worlddriver.bot.arbitration.CombatChain#frailBlocked}
-     * refuses to ENTER a fight — autoFight simply won't bid, and an explicit {@code mc.bot.combat} order is refused
-     * loudly (lastError) unless the caller passes {@code force:true}. A live fight already in progress under auto-fight
-     * is also abandoned (mid-fight disengage) if HP drops to/below this while fighting; an explicit intent never
-     * abandons mid-fight (its gate is only at entry — the agent already knew the risk).
+     * Gap#68-②: HP at or below which {@link net.magicterra.worlddriver.bot.arbitration.CombatChain#frailBlocked} fails
+     * a {@code mc.bot.combat} order loudly (lastError) unless the caller passes {@code force:true}. The gate is read
+     * every tick the order bids, so a fight whose health drops to it mid-swing ends there too.
      */
     public static volatile float combatFrailThreshold = (float) ArbitrationSettings.DEFAULTS.combatFrailThreshold();
 

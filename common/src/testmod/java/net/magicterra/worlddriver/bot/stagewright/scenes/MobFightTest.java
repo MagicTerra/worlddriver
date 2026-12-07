@@ -1025,48 +1025,6 @@ class MobFightTest {
     }
 
     /**
-     * A zombie two blocks from an idle bot with a sword, and no order given: with {@code autoFight} on the bot attacks
-     * it. {@code CombatChain.bid}: the top threat scoring at least {@code autoFightThreatThreshold} (0.05; a zombie in
-     * sight two blocks away scores about 0.6) bids {@code Priorities.COMBAT} and runs an ENGAGE fight. The same staging
-     * is ticked with the setting off first, which must leave the zombie untouched.
-     */
-    @Test
-    void autoFightAttacksHostileInReach(Game game, @Plot.Centered Plot plot, TestReporter reporter) {
-        BlockPos o = plot.origin();
-        final int cx = o.getX();
-        final int cz = o.getZ();
-        final int floorY = o.getY();
-        Settings settings = Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false);
-        SceneArena.buildFloor(plot, 0, 0, 0);
-        SceneBot bot = fighter(game, plot, cx, floorY, cz, Items.IRON_SWORD);
-        Zombie zombie = game.onServer(s -> {
-            ServerLevel level = s.getLevel(plot.dimension());
-            Zombie z = new Zombie(EntityType.ZOMBIE, level);
-            z.setNoAi(true);
-            z.setPersistenceRequired();
-            z.setPos(cx + 2.5, floorY + 1, cz + 0.5);
-            level.addFreshEntity(z);
-            return z;
-        });
-        game.afterTest(s -> zombie.discard());
-
-        float off = game.onServer(s -> {
-            fightTicks(bot, zombie, cx, cz, floorY, 60);
-            return zombie.getHealth();
-        });
-        settings.set("autoFight", true);
-        float[] on = game.onServer(s -> {
-            int t = fightTicks(bot, zombie, cx, cz, floorY, 400);
-            bot.park();
-            return new float[] {zombie.getHealth(), t};
-        });
-        reporter.publishEntry("zombie.health.off", String.valueOf(off));
-        reporter.publishEntry("zombie.health.on/ticks", on[0] + SLASH + (int) on[1]);
-        assertEquals(zombie.getMaxHealth(), off, "with autoFight off the idle bot hurt the zombie");
-        assertTrue(on[0] < zombie.getMaxHealth(), "with autoFight on the bot did not hurt the zombie in 400 ticks");
-    }
-
-    /**
      * A fight leashed to an armour stand eight blocks round kills the zombie inside, leaves the one outside alone, and
      * ends back at the stand; without the leash the same order goes out to the second zombie. A third zombie stands
      * inside behind a wall whose only way round leads out: the bot turns back instead of following it.
@@ -1134,50 +1092,6 @@ class MobFightTest {
         assertTrue(!outside.isAlive(), "without the leash the far zombie lived, so the leash proved nothing: " + free);
     }
 
-    /** {@code autoFight} with an anchor: it leaves the far zombie alone and walks back after the near one. */
-    @Test
-    void autoFightStaysByItsAnchor(
-            Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        leashedArena(game, plot);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
-        Zombie inside = still(game, plot, plot.at(6, 1, 0));
-        Zombie outside = still(game, plot, plot.at(14, 1, 0));
-        settings.set("autoFightAnchor", MARKER).set("autoFightRadius", 8.0).set("autoFight", true);
-
-        LeashedFight fight = ticked(game, bot, plot, 600, inside, outside);
-        reporter.publishEntry("auto", fight.toString());
-        assertTrue(!inside.isAlive(), "the zombie in the area lived: " + fight);
-        assertEquals(outside.getMaxHealth(), outside.getHealth(), "the zombie outside was attacked: " + fight);
-        assertTrue(fight.furthest() <= 9.0, "the bot left the area: " + fight);
-        assertTrue(fight.end() <= 4.5, "the bot did not walk back to the anchor: " + fight);
-    }
-
-    /** An area shrunk while {@code autoFight} is already after a far zombie calls it off. */
-    @Test
-    void autoFightHeedsAnAreaShrunkOnTheWay(
-            Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        leashedArena(game, plot);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
-        Zombie far = still(game, plot, plot.at(14, 1, 0));
-        settings.set("autoFightThreatThreshold", 0.0)
-                .set("autoFightAnchor", MARKER)
-                .set("autoFightRadius", 30.0)
-                .set("autoFight", true);
-        LeashedFight chase = ticked(game, bot, plot, 10, far);
-        settings.set("autoFightRadius", 8.0);
-        LeashedFight held = ticked(game, bot, plot, 200, far);
-        reporter.publishEntry("chase/held", chase + SLASH + held);
-        assertTrue(chase.end() > 1.5, "the bot was not after the zombie yet, so the anchor had nothing to stop");
-        assertEquals(far.getMaxHealth(), far.getHealth(), "the zombie outside was attacked: " + held);
-        assertTrue(held.furthest() <= 10.0, "the bot went on out of the area: " + held);
-    }
-
     /**
      * The pit a player was held in: the bot at its foot, two zombies on a ledge two blocks up and three across, reached
      * only by a two-step stair round the side. Read block by block off the live world, the {@code s} cells solid and
@@ -1191,14 +1105,14 @@ class MobFightTest {
     };
 
     /**
-     * An idle bot with {@code autoFight} in {@link #PIT}, two still zombies on the ledge above it: the fight climbs the
-     * stair and kills them, or leaves each once it has neither hurt it nor come closer for ten seconds, rather than
-     * hold the bot at the foot of the pit.
+     * An engage order in {@link #PIT}, two still zombies on the ledge above the bot: the fight climbs the stair and
+     * kills them, or leaves each once it has neither hurt it nor come closer for ten seconds, rather than hold the bot
+     * at the foot of the pit.
      */
     @Test
-    void autoFightDoesNotHoldTheBotUnderALedge(
+    void aFightDoesNotHoldTheBotUnderALedge(
             Game game, @Plot.Centered @Plot.Size(x = 24, y = 16, z = 24) Plot plot, TestReporter reporter) {
-        Settings settings = Settings.pinUntimed(game)
+        Settings.pinUntimed(game)
                 .set(NAVIGATOR_DEBUG, false)
                 .set("allowBreak", true)
                 .set("allowPlace", true);
@@ -1252,7 +1166,11 @@ class MobFightTest {
                 z.discard();
             }
         });
-        settings.set("autoFight", true);
+        game.runOnServer(s -> Calls.started(
+                "combat engage",
+                bot.tasks()
+                        .combat(new CombatContracts.Params(
+                                bot.ref(), CombatContracts.Mode.ENGAGE, Optional.empty(), false, 0))));
         LeashedFight run = ticked(game, bot, plot, 600, zombies);
         Optional<String> active = bot.status().reflexes().flatMap(r -> r.activeChain());
         boolean bothDead = !zombies[0].isAlive() && !zombies[1].isAlive();
@@ -1260,78 +1178,6 @@ class MobFightTest {
         assertTrue(
                 bothDead || active.isEmpty() || !"combat".equals(active.get()),
                 "the fight still holds the bot under the ledge after 600 ticks: " + run);
-    }
-
-    /** {@code autoFight} with no anchor only hits back: a zombie ten blocks off in plain sight is left alone. */
-    @Test
-    void autoFightWithoutAnAnchorLeavesAFarZombie(
-            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
-        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
-        Zombie far = still(game, plot, plot.at(10, 1, 0));
-        settings.set("autoFightThreatThreshold", 0.0).set("autoFight", true);
-        LeashedFight left = ticked(game, bot, plot, 200, far);
-        reporter.publishEntry("far", left.toString());
-        assertEquals(far.getMaxHealth(), far.getHealth(), "the far zombie was attacked: " + left);
-        assertTrue(left.furthest() <= 2.0, "the bot went after the far zombie: " + left);
-    }
-
-    /** No {@code autoFight} starts on a neutral mob that is not after the bot: an enderman beside it is left alone. */
-    @Test
-    void autoFightLeavesACalmEndermanAlone(
-            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
-        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
-        BlockPos at = plot.at(3, 1, 0);
-        EnderMan man = game.onServer(s -> {
-            EnderMan e = new EnderMan(EntityType.ENDERMAN, s.getLevel(plot.dimension()));
-            e.setNoAi(true);
-            e.setPersistenceRequired();
-            e.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-            s.getLevel(plot.dimension()).addFreshEntity(e);
-            return e;
-        });
-        game.afterTest(s -> man.discard());
-        settings.set("autoFightThreatThreshold", 0.0).set("autoFight", true);
-        LeashedFight left = ticked(game, bot, plot, 200);
-        reporter.publishEntry("enderman", left + " health=" + man.getHealth());
-        assertEquals(man.getMaxHealth(), man.getHealth(), "the calm enderman was attacked: " + left);
-    }
-
-    /** Cancelling an {@code autoFight} ends it: the zombie it was hitting is not taken up again at once. */
-    @Test
-    void cancellingAnAutoFightKeepsItOff(
-            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        plot.fill(-14, 0, -6, 14, 0, 6, Blocks.STONE);
-        plot.fill(-14, 1, -6, 14, 6, 6, Blocks.AIR);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.DIAMOND_SWORD);
-        Zombie zombie = still(game, plot, plot.at(2, 1, 0));
-        game.runOnServer(s -> {
-            zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
-            zombie.setHealth(1000f);
-        });
-        settings.set("autoFight", true);
-        ticked(game, bot, plot, 40, zombie);
-        float hit = game.onServer(s -> zombie.getHealth());
-        assertTrue(hit < 1000f, "the bot did not take the zombie up, so there was no fight to cancel");
-        bot.cancel();
-        LeashedFight after = ticked(game, bot, plot, 100, zombie);
-        Optional<String> active = bot.status().reflexes().flatMap(r -> r.activeChain());
-        float left = game.onServer(s -> zombie.getHealth());
-        reporter.publishEntry("cancel", after + " health " + hit + " -> " + left);
-        assertEquals(hit, left, "the bot went on hitting the zombie after the cancel");
-        assertTrue(active.isEmpty() || !"combat".equals(active.get()), "the fight took over again: " + active);
     }
 
     /** How a fight went: whether it ended, the bot's furthest from the anchor, and where it was at the end. */
@@ -1389,20 +1235,5 @@ class MobFightTest {
         });
         return game.onServer(s -> new LeashedFight(
                 !bot.busy(), furthest[0], bot.player().position().distanceTo(anchor), t[0]));
-    }
-
-    /**
-     * Tick the bot and the zombie in lockstep, the zombie held in place, until it is hurt or {@code max} ticks pass;
-     * the ticks it took. Server thread.
-     */
-    private static int fightTicks(SceneBot bot, Zombie zombie, int cx, int cz, int floorY, int max) {
-        int t = 0;
-        for (; t < max && zombie.getHealth() >= zombie.getMaxHealth(); t++) {
-            bot.tick();
-            zombie.tick(); // its hurt cooldown
-            zombie.setPos(cx + 2.5, floorY + 1, cz + 0.5);
-            zombie.setDeltaMovement(Vec3.ZERO);
-        }
-        return t;
     }
 }

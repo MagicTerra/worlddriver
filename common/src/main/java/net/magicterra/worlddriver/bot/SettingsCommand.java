@@ -9,7 +9,6 @@ import net.magicterra.worlddriver.api.methods.setting.SettingsContracts;
 import net.magicterra.worlddriver.api.methods.setting.WorldSettings.AvoidPoint;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.KeyedValueType.Entry;
-import net.magicterra.worlddriver.bot.behavior.FightArea;
 import net.magicterra.worlddriver.config.BotConfig;
 import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.config.SettingsRegistry;
@@ -79,15 +78,6 @@ public final class SettingsCommand {
         for (Entry u : updates) {
             String at = path + "/" + u.key();
             switch (u.key()) {
-                case "autoFightAnchor" -> {
-                    if (FightArea.parse((String) u.value(), 1) == null) {
-                        issues.add(new ApiIssue(
-                                at,
-                                ApiIssue.Code.INVALID_VALUE,
-                                "a position is x,y,z or x,y,z,dimension and an entity has no spaces, not "
-                                        + u.value()));
-                    }
-                }
                 case "blocksToAvoid", "buildBlockWhitelist" -> {
                     List<?> ids = (List<?>) u.value();
                     for (int j = 0; j < ids.size(); j++) {

@@ -213,9 +213,8 @@ public abstract class ServerBot implements Bot {
     /**
      * Stop the task the way the client's {@code mc.bot.cancel} does: the process hears {@code onCancelled}, and the
      * slots it switched on keep the reason as their error and go inactive, so a status read tells a cancelled order
-     * from a running one. With no task of that kind held, the reflex chains are stood down by name as on the client: a
-     * fight {@code autoFight} started went on through a cancel that answered it had stopped nothing. Null when there
-     * was nothing to stop.
+     * from a running one. With no task of that kind held, the reflex chains are stood down by name as on the client.
+     * Null when there was nothing to stop.
      */
     @Override
     public String cancel(String process) {

@@ -40,7 +40,6 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
             function cleanup() {
                 Driver.invoke("mc.bot.cancel", { process: "all" });
                 Driver.invoke("mc.action.runCommand", { cmd: "kill @e[type=!minecraft:player]" });
-                patch({ autoFight: false });
                 asSelf("clear @s");
                 Driver.system.waitTicks({ ticks: 3 });
             }

@@ -46,8 +46,8 @@ public final class CombatContracts {
                     "Fight hostiles until the target dies or the area is clear: close to weapon range and swing only "
                             + "at full attack strength, jumping for crits; with a bow or crossbow in hand keep the "
                             + "kiteDistance setting and fire at full draw. On self it outranks goto and mine, which "
-                            + "resume afterwards; the autoFight setting does this unasked. hitBack is autoFight with no "
-                            + "anchor, as an order: it ends when nothing near is pressing the body, after up to 100 ticks "
+                            + "resume afterwards. hitBack answers only what presses the body: it ends when nothing near is "
+                            + "pressing it, after up to 100 ticks "
                             + "picking up what its kills dropped (the combatCollectDrops setting).")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.WORLD_WRITE)
             .mayWait();

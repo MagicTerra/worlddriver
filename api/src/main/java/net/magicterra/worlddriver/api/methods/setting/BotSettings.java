@@ -127,7 +127,6 @@ public record BotSettings(
         @Length(max = 256)
         List<@EntityTypeId String> undrivableMobs,
 
-        @Default("60") int respawnGraceTicks,
         Optional<Boolean> debugFly) {
 
     public static final BotSettings DEFAULTS =

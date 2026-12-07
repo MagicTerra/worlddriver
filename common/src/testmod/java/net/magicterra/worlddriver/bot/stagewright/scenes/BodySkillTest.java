@@ -29,6 +29,8 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -235,8 +237,9 @@ class BodySkillTest {
     }
 
     /**
-     * A still zombie five blocks off and facing the player has neither hit it nor come within 4.5 blocks: a hitBack
-     * order ends with no swing. One three blocks off can see the player close by, and the next hitBack hits it.
+     * A still zombie five blocks off and facing the player has neither hit it nor come within 4.5 blocks, and a calm
+     * enderman two blocks off is not after it: a hitBack order ends with no swing. A zombie three blocks off can see
+     * the player close by, and the next hitBack hits it.
      */
     @Test
     void clientHitBackAnswersOnlyTheMobUponIt(
@@ -246,6 +249,7 @@ class BodySkillTest {
         ClientRig rig = ClientRig.adopt(game, client, player, feet, 0f);
         rig.hold(new ItemStack(Items.IRON_SWORD));
         Zombie far = facing(game, plot.at(0, 1, -5), 0f);
+        EnderMan calm = facing(game, EntityType.ENDERMAN, plot.at(2, 1, 0), 90f);
         rig.sync(20);
 
         String alone = Calls.started(
@@ -254,12 +258,17 @@ class BodySkillTest {
         rig.sync(40);
         float farHealth = game.onServer(s -> far.getHealth());
         game.check(farHealth == far.getMaxHealth(), "the zombie five blocks off was hit: " + farHealth);
+        float calmHealth = game.onServer(s -> calm.getHealth());
+        game.check(calmHealth == calm.getMaxHealth(), "the calm enderman was hit: " + calmHealth);
         WaitContracts.Reply ended = client.api(WaitBlockingApi::of).result(new WaitContracts.ActionQuery(alone));
         game.check(
                 ended instanceof WaitContracts.ActionReply a && a.action() instanceof Responses.Succeeded<?>,
                 "hitBack with nothing upon the player did not end at once: " + ended);
 
-        game.runOnServer(s -> far.discard());
+        game.runOnServer(s -> {
+            far.discard();
+            calm.discard();
+        });
         Zombie near = facing(game, plot.at(0, 1, 3), 180f);
         rig.sync(20);
         String fight = Calls.started("hitBack with the near zombie", rig.tasks().combat(hitBack()))
@@ -412,9 +421,14 @@ class BodySkillTest {
 
     /** A zombie that neither moves nor attacks, at {@code feet} facing {@code yaw}, removed after the test. */
     private static Zombie facing(Game game, BlockPos feet, float yaw) {
-        Zombie mob = game.onServer(s -> {
+        return facing(game, EntityType.ZOMBIE, feet, yaw);
+    }
+
+    /** A still {@code type} with its feet in {@code feet}, facing {@code yaw}, discarded after the test. */
+    private static <T extends Mob> T facing(Game game, EntityType<T> type, BlockPos feet, float yaw) {
+        T mob = game.onServer(s -> {
             ServerLevel level = s.overworld();
-            Zombie z = EntityType.ZOMBIE.create(level);
+            T z = type.create(level);
             z.setNoAi(true);
             z.setPersistenceRequired();
             z.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, yaw, 0f);

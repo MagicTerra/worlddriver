@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **The bot no longer starts a fight on its own.** The `autoFight`, `autoFightThreatThreshold`, `autoFightAnchor`,
+  `autoFightRadius` and `respawnGraceTicks` settings are removed, and with them the ten seconds a cancelled fight kept
+  another from starting. When to fight is the caller's: `mc.bot.combat` with `mode: "hitBack"` answers only what
+  presses the body, and a `leash` keeps any other mode near an anchor.
 - **The bot no longer flees on its own at low health.** The `autoRetreat` and `retreatHpThreshold` settings and the
   chain they drove are removed, and so are the `retreat` status slot and cancel name and the `detail` field of a
   chain's status, which only that chain filled. A caller that wants the bot away pushes `mc.bot.runAway` with

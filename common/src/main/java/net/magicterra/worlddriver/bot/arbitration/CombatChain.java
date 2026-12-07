@@ -1,6 +1,5 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.CombatProcess;
@@ -13,21 +12,12 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Phase C movement-channel chain (priority {@code COMBAT} 60, above the user task 50): hosts the {@link CombatProcess}
- * and decides when to bid for the channel.
+ * of an ordered fight. {@code mc.bot.combat{mode,target}} calls {@link #engage}; the chain bids 60 until the
+ * {@link CombatProcess} reports the fight done (target dead / area clear), then clears its intent and hands the channel
+ * back to the suspended user task. It never starts a fight of its own: when to fight is the caller's.
  *
- * <p>Two activation sources:
- *
- * <ul>
- *   <li><b>Explicit</b> — {@code mc.bot.combat{mode,target}} calls {@link #engage}; the chain bids 60 until the
- *       {@link CombatProcess} reports the fight done (target dead / area clear), then clears its intent and hands the
- *       channel back to the suspended user task.
- *   <li><b>Auto</b> — with {@link ArbitrationConfig#autoFight} on, the chain bids 60 whenever a hostile scores at or
- *       above {@link ArbitrationConfig#autoFightThreatThreshold}, runs an ENGAGE clear, and drops to 0 when the area is
- *       quiet. {@link ArbitrationConfig#autoFightAnchor} keeps it near something.
- * </ul>
- *
- * <p>This self-activates and self-deactivates via {@link #priority}; a higher chain (dodge/panic/drownEscape) can
- * preempt it mid-fight, and on resume it re-acquires its target and repaths from the new position.
+ * <p>A higher chain (dodge/panic/drownEscape) can preempt it mid-fight, and on resume it re-acquires its target and
+ * repaths from the new position.
  */
 public final class CombatChain implements Chain {
     private final BotState state;
@@ -47,25 +37,6 @@ public final class CombatChain implements Chain {
 
     private volatile FightArea intentArea; // where the explicit fight stays, or null
 
-    private final BooleanSupplier taskHeld; // whether a user task waits to resume
-
-    private FightArea autoArea; // autoFight's area, and the settings it was made from
-
-    private String autoAnchor = "";
-
-    private double autoRadius;
-
-    /** The area of an autoFight with no anchor, moved to each fight's start; kept for the mobs it has left. */
-    private final FightArea hitBack = FightArea.hitBack(HitBack.RADIUS);
-
-    private boolean autoWanted; // autoFight has something to fight; without, its process only walks back
-
-    /**
-     * An autoFight began inside its area and the bot has not been back at the anchor since. Kept through a dodge or a
-     * retreat, which drop the process. One begun outside does not count: the bot was not guarding, and may be far off.
-     */
-    private boolean guarding;
-
     private CombatProcess process;
 
     /** The accepted action the explicit intent carries out, and what it reports when won. Client thread only. */
@@ -73,37 +44,9 @@ public final class CombatChain implements Chain {
 
     private Object intentResult;
 
-    /** Post-respawn autoFight suppression countdown (gap#68 grace). Tick thread only. */
-    private int autoSuppressTicks;
-
-    /** Creates the chain over {@code state}, the bot's shared state; {@code taskHeld} says a user task is held. */
-    public CombatChain(BotState state, BooleanSupplier taskHeld) {
+    /** Creates the chain over {@code state}, the bot's shared state. */
+    public CombatChain(BotState state) {
         this.state = state;
-        this.taskHeld = taskHeld;
-    }
-
-    /**
-     * Arm (or extend) the post-respawn grace: autoFight will not bid for {@code ticks} ticks. Does not affect an
-     * explicit {@code mc.bot.combat} intent — that is the agent's own decision and is never suppressed.
-     */
-    public void suppressAutoFor(int ticks) {
-        guarding = false; // a respawned bot is not sent back to where it died
-        autoSuppressTicks = Math.max(autoSuppressTicks, ticks);
-    }
-
-    /** True while the post-respawn autoFight grace is still counting down. */
-    public boolean autoSuppressed() {
-        return autoSuppressTicks > 0;
-    }
-
-    /**
-     * Tick the grace countdown by one. Called unconditionally from {@link #priority} every tick so it decays even while
-     * some other chain holds the channel.
-     */
-    public void decayAutoSuppression() {
-        if (autoSuppressTicks > 0) {
-            autoSuppressTicks--;
-        }
     }
 
     @Override
@@ -183,7 +126,6 @@ public final class CombatChain implements Chain {
         this.intentForce = false;
         this.intentArea = null;
         this.process = null;
-        this.guarding = false;
         state.combat.active = false;
         if (body != null) {
             body.releaseControls();
@@ -220,13 +162,10 @@ public final class CombatChain implements Chain {
 
     @Override
     public float priority(Body body, WorldView w, BotState st) {
-        decayAutoSuppression();
         float bid = bid(body);
         // Keep the status slot truthful EVERY tick (not just on engage). Without
-        // this an explicit fight left combat.active stuck true after it finished
-        // (a stale-slot bug the chains shared), and an AUTO fight never
-        // set active at all (under-report) — both gave the agent a false read of
-        // who owns movement. active == engaged() == "has a live fight".
+        // this an explicit fight left combat.active stuck true after it finished,
+        // a false read of who owns movement. active == engaged() == "has a live fight".
         state.combat.active = engaged();
         return bid;
     }
@@ -241,71 +180,25 @@ public final class CombatChain implements Chain {
 
     private float bid(Body body) {
         LivingEntity p = body == null ? null : body.entity();
-        if (p == null) {
+        if (p == null || intentMode == null) {
             return 0f;
         }
         float hp = p.getHealth();
-        if (intentMode != null) {
-            if (frailBlocked(hp, ArbitrationConfig.combatFrailThreshold, intentForce)) {
-                // Explicit kill order on fragile HP: refuse loudly instead of dying quietly.
-                String why = "frail-abort: health " + hp + " is at or below combatFrailThreshold "
-                        + ArbitrationConfig.combatFrailThreshold + "; pass force: true to fight anyway";
-                standDown(body, h -> h.fail(why));
-                state.combat.lastError = "frail-abort hp=" + hp;
-                return 0f;
-            }
-            return Priorities.COMBAT;
+        if (frailBlocked(hp, ArbitrationConfig.combatFrailThreshold, intentForce)) {
+            // Explicit kill order on fragile HP: refuse loudly instead of dying quietly.
+            String why = "frail-abort: health " + hp + " is at or below combatFrailThreshold "
+                    + ArbitrationConfig.combatFrailThreshold + "; pass force: true to fight anyway";
+            standDown(body, h -> h.fail(why));
+            state.combat.lastError = "frail-abort hp=" + hp;
+            return 0f;
         }
-        // A body CombatProcess cannot fight with would take the channel and fail the fight on its first
-        // tick, every tick; an explicit order is refused before it gets here.
-        boolean canFight = body.attack().isPresent() && body.equipment().isPresent() && body.asPlayer() != null;
-        if (ArbitrationConfig.autoFight && autoSuppressTicks == 0 && canFight) {
-            if (frailBlocked(hp, ArbitrationConfig.combatFrailThreshold, false)) {
-                // Auto-fight turned frail mid-swing: stand down LOUDLY; Retreat (>=100)
-                // naturally takes over. This must live here in bid(), NOT in tick() —
-                // once this bid returns 0 the scheduler interrupts the chain and never
-                // ticks it again (tick() only runs on the winning chain), so a
-                // tick()-side disengage would be unreachable and the exit silent.
-                // Entering frail while NOT engaged stays quiet: simply don't bid.
-                if (engaged()) {
-                    boolean comesBack = guarding; // once its health is back
-                    standDown(body);
-                    guarding = comesBack;
-                    state.combat.lastError = "frail-disengage";
-                }
-                return 0f;
-            }
-            FightArea area = autoArea();
-            if (process != null && process.area() != (area != null ? area : hitBack)) {
-                dropProcess(body, "the autoFight anchor changed");
-            }
-            if (area == null) {
-                autoWanted = hitBackWanted(p, hitBack);
-                return autoWanted ? Priorities.COMBAT : 0f;
-            }
-            area.update(p);
-            autoWanted = state.threats.current().threats().stream()
-                    .anyMatch(t -> t.score() >= ArbitrationConfig.autoFightThreatThreshold
-                            && !HitBack.calm(p, t)
-                            && area.allows(p, t.entity(), process != null && process.isWith(t.entity())));
-            if (taskHeld.getAsBoolean()) {
-                guarding = false; // the waiting task knows where to be
-            }
-            // With nothing left to fight the bot still walks back.
-            if (autoWanted || guarding) {
-                return Priorities.COMBAT;
-            }
-        } else if (!ArbitrationConfig.autoFight) {
-            guarding = false;
-        }
-        return 0f;
+        return Priorities.COMBAT;
     }
 
     /**
-     * Whether an {@code autoFight} with no anchor has a mob to answer: until the fight takes a target, one
-     * {@link HitBack#presses}, which a {@code hitBack} order's fight, there from the order on, is held to too; after,
-     * any not calm still allowed within the fight's area, so a zombie knocked a step back is not let go only to start
-     * the fight again a tick later.
+     * Whether a {@code hitBack} order has a mob to answer: until the fight takes a target, one {@link HitBack#presses};
+     * after, any not calm still allowed within the fight's area, so a zombie knocked a step back is not let go only to
+     * start the fight again a tick later.
      */
     private boolean hitBackWanted(LivingEntity p, FightArea area) {
         boolean fighting = process != null && process.area() == area && process.engaged();
@@ -321,73 +214,42 @@ public final class CombatChain implements Chain {
      * only what {@link #hitBackWanted} does, and ends once nothing does.
      */
     private boolean mayTakeTarget(LivingEntity p) {
-        if (intentMode == null) {
-            return autoWanted || process.area() == null;
-        }
         return intentArea == null || intentArea.goesBack() || hitBackWanted(p, intentArea);
-    }
-
-    /** Where {@code autoFight} stays, or null for anywhere; kept while the settings are, for what it remembers. */
-    private FightArea autoArea() {
-        String anchor = ArbitrationConfig.autoFightAnchor;
-        double radius = ArbitrationConfig.autoFightRadius;
-        if (!anchor.equals(autoAnchor) || radius != autoRadius) {
-            autoAnchor = anchor;
-            autoRadius = radius;
-            guarding = false;
-            autoArea = anchor.isBlank() ? null : FightArea.parse(anchor, radius);
-        }
-        return autoArea;
     }
 
     @Override
     public void tick(Body body, WorldView w, BotState st) {
+        if (intentMode == null) {
+            return; // stood down between the bid and this tick
+        }
         if (process == null) {
-            if (intentMode != null) {
-                if (intentArea != null && !intentArea.goesBack()) {
-                    intentArea.startAt(body.entity());
-                }
-                process = new CombatProcess(intentMode, intentId, intentType, intentArea);
-            } else {
-                // Auto-fight: clear everything in range. Fresh engagement → reset stats.
-                resetCounters();
-                state.combat.startedAtMs = System.currentTimeMillis();
-                FightArea area = autoArea();
-                if (area == null) {
-                    hitBack.startAt(body.entity());
-                    area = hitBack;
-                } else {
-                    guarding |= area.holds(body.entity());
-                }
-                process = new CombatProcess(CombatProcess.Mode.ENGAGE, null, null, area);
+            if (intentArea != null && !intentArea.goesBack()) {
+                intentArea.startAt(body.entity());
             }
+            process = new CombatProcess(intentMode, intentId, intentType, intentArea);
             process.attach(st);
         }
         process.fightOn(mayTakeTarget(body.entity()));
         boolean done = process.tick(body, w, st);
         if (done) {
-            String failure = process.failure();
+            final String failure = process.failure();
             process = null;
-            guarding = false;
             // An explicit intent is one-shot: fulfilled → clear it so priority drops.
-            // Auto-fight leaves intent null; priority re-evaluates next tick.
-            if (intentMode != null) {
-                intentMode = null;
-                intentId = null;
-                intentType = null;
-                intentForce = false;
-                intentArea = null;
-                Object result = intentResult;
-                endIntentAction(h -> {
-                    if (failure != null) {
-                        h.fail(failure);
-                    } else if (result != null) {
-                        h.succeed(result);
-                    } else {
-                        h.succeed();
-                    }
-                });
-            }
+            intentMode = null;
+            intentId = null;
+            intentType = null;
+            intentForce = false;
+            intentArea = null;
+            Object result = intentResult;
+            endIntentAction(h -> {
+                if (failure != null) {
+                    h.fail(failure);
+                } else if (result != null) {
+                    h.succeed(result);
+                } else {
+                    h.succeed();
+                }
+            });
             body.releaseControls();
         }
         // Reflect liveness immediately (so a finished fight clears active this tick,
