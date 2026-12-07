@@ -59,9 +59,12 @@ class UseKeyOwnershipTest {
             "mc.bot.useItem's hold, released as its end condition is met, and by letGo(), which "
                     + "UserTaskChain calls on every interrupt and stop",
             "CombatProcess.java",
-            "the bow draw, released on the up-edge that shoots, and the melee shield, lowered "
-                    + "before each swing and whenever the fight leaves melee; both released by "
-                    + "cleanup() and by CombatChain#releaseUseKey on preempt",
+            "the melee shield, lowered before each swing and whenever the fight leaves melee, and "
+                    + "a draw RangedFight left held, let go once the fight turns to melee; both "
+                    + "released by cleanup() and by CombatChain#releaseUseKey on preempt",
+            "RangedFight.java",
+            "the bow draw and the crossbow's load and shot, through the fight's own hands: "
+                    + "CombatProcess marks the fight drawing and lets go as it does for the shield",
             "ClientPlayerBody.java",
             "commandUseItem(hold): the client body's own latch, which every "
                     + "acquirer above reaches through the Equipment seam");

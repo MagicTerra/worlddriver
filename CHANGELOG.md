@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **A bow or crossbow fight shoots where the target will be, and backs off without falling.** The aim follows the
+  arrow's real flight, leads a moving target by its walk over that flight, and takes out the shooter's own movement,
+  which a bow's arrow carries; it used to aim straight at the target with a fixed rise, which missed a walking zombie
+  by its walk and fell short beyond twenty blocks. A crossbow is now loaded and fired; it used to be drawn like a bow
+  and never shot. Backing off takes the nearest heading whose ground holds, where it used to step straight back into
+  lava or off a ledge. A bow or crossbow with no arrow to shoot gives the fight to the melee weapon instead of drawing
+  forever.
 - **A server bot's use key goes through the item's own use, as a player's does.** It used to start using whatever was
   in hand directly, so a charged crossbow never fired, a bow with no arrow drew, and a full player ate.
 - **The bot no longer starts a fight on its own.** The `autoFight`, `autoFightThreatThreshold`, `autoFightAnchor`,

@@ -28,8 +28,6 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AxeItem;
-import net.minecraft.world.item.BowItem;
-import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SwordItem;
@@ -63,8 +61,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Melee closes to {@link BehaviorConfig#combatReach} (pathing via {@link Navigator}), jumps to land each swing as a
  * crit, steps back from a mob inside its strike distance, holds an off-hand shield between swings, and outruns or
- * braces against a fusing creeper (each behind its own {@code combat*} setting); ranged (bow/crossbow in hand) keeps
- * {@link BehaviorConfig#kiteDistance}, drawing and releasing at full charge.
+ * braces against a fusing creeper (each behind its own {@code combat*} setting); a bow or crossbow in hand with
+ * something to shoot is fought by {@link RangedFight}, and one with nothing to shoot is put by for the melee.
  *
  * <p>With a {@link FightArea} the fight stays in it, and ends back at its anchor.
  */
@@ -83,9 +81,6 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     /** Ticks between melee strafe direction flips when orbiting a swarm. */
     private static final int STRAFE_FLIP = 16;
-
-    /** Full bow draw (vanilla): 20 ticks of use = max power. */
-    private static final int BOW_FULL_DRAW = 20;
 
     /** Post-kill drop sweep: item scan radius around the last kill position. */
     private static final double COLLECT_RADIUS = 8.0;
@@ -325,6 +320,8 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private boolean drawing; // this process holds the use intent for a bow
 
+    private final RangedFight ranged = new RangedFight();
+
     private final Navigator navigator = new Navigator(NavigatorSettings.named("combat"));
 
     private Integer lockedId;
@@ -540,10 +537,10 @@ public final class CombatProcess implements BotProcess, Navigating {
             lastTargetPos = null;
             return false;
         }
-        if (isRanged(p)) {
+        if (fightsAtRange(p)) {
             why = "ranged";
             shield(false);
-            rangedTick(a, p, target, dist, st);
+            rangedTick(a, p, w, target, dist, st);
         } else if (BehaviorConfig.combatCreeperEscape && creeperEscape(a, p, w, target, dist, st)) {
             why = "creeper escape";
         } else {
@@ -1816,7 +1813,7 @@ public final class CombatProcess implements BotProcess, Navigating {
      * rise in the way: the creeper's ring and the run from its blast stepped into the cave's rises and walls as the
      * melee footwork did.
      */
-    private static void footedMove(Body a, Player p, WorldView w, float left, float forward) {
+    static void footedMove(Body a, Player p, WorldView w, float left, float forward) {
         if (!BehaviorConfig.combatFootingAware) {
             a.commandMove(left, forward);
             return;
@@ -1828,7 +1825,7 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     /** A world heading {x, z} as the {left, forward} impulse of a body facing its current yaw. */
     @SuppressWarnings("PMD.UseVarargs") // h is a fixed {x, z} heading, not an argument list
-    private static float[] bodyFrame(Player p, double[] h) {
+    static float[] bodyFrame(Player p, double[] h) {
         double yaw = Math.toRadians(p.getYRot());
         double sin = Math.sin(yaw);
         double cos = Math.cos(yaw);
@@ -2151,35 +2148,31 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     // === ranged ==============================================================
 
-    private void rangedTick(Body a, Player p, Entity target, double dist, BotState st) {
+    /**
+     * Whether this tick is fought with the bow or crossbow in hand ({@link RangedFight#ready}). When not, a draw still
+     * held is let go first: the last arrow is gone, and a held use slows the walk in to a crawl.
+     */
+    private boolean fightsAtRange(Player p) {
+        if (RangedFight.ready(p)) {
+            return true;
+        }
+        if (drawing) {
+            equipment.commandUseItem(false);
+            drawing = false;
+        }
+        return false;
+    }
+
+    private void rangedTick(Body a, Player p, WorldView w, Entity target, double dist, BotState st) {
         if (approaching) {
             approaching = false;
             lastGoalBlock = null;
         }
-        aimAt(p, target, dist * 0.12); // lead a little high for arrow drop
-        p.setSprinting(false);
-        // Keep the kite band: back up if too close, advance if too far, else hold.
-        float fwd = 0f;
-        if (dist < BehaviorConfig.kiteDistance - 1.0) {
-            fwd = -1f; // step back, keep facing the target
-        } else if (dist > BehaviorConfig.kiteDistance + 2.0) {
-            fwd = 1f;
-        }
-        a.commandForward(fwd);
-        // Draw the bow (hold use); release the moment it's fully charged → fires.
-        if (p.isUsingItem() && p.getTicksUsingItem() >= BOW_FULL_DRAW) {
-            equipment.commandUseItem(false); // up-edge = release = shoot
+        if (ranged.tick(a, p, w, equipment, target, dist)) {
             st.combatSwings++;
             st.combatWellTimed++;
-        } else {
-            equipment.commandUseItem(true);
         }
         drawing = true;
-    }
-
-    private static boolean isRanged(Player p) {
-        ItemStack m = p.getMainHandItem();
-        return m.getItem() instanceof BowItem || m.getItem() instanceof CrossbowItem;
     }
 
     // === post-kill drop sweep ===============================================

@@ -44,8 +44,9 @@ public final class CombatContracts {
                     PARAMS,
                     Responses.response("Combat", RESULT),
                     "Fight hostiles until the target dies or the area is clear: close to weapon range and swing only "
-                            + "at full attack strength, jumping for crits; with a bow or crossbow in hand keep the "
-                            + "kiteDistance setting and fire at full draw. On self it outranks goto and mine, which "
+                            + "at full attack strength, jumping for crits; with a bow or crossbow and arrows keep "
+                            + "the kiteDistance setting over safe ground and lead each shot; with no arrow, fight with "
+                            + "the melee weapon. On self it outranks goto and mine, which "
                             + "resume afterwards. hitBack answers only what presses the body: it ends when nothing near is "
                             + "pressing it, after up to 100 ticks "
                             + "picking up what its kills dropped (the combatCollectDrops setting).")
