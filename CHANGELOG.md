@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once nothing near presses the body, after up to 100 ticks picking up what its kills dropped. A caller that decides
   when to hit back had only `defend`, which chases a mob across the map. For the client's own player only, as the
   combat chain that judges it is.
+- **A planned fall is fallen from its takeoff onto its landing, and no further.** Going down a cave the walk fell five,
+  six and eight blocks where the plan allowed four, and took two to three times the fall damage a player took on the
+  same way down. Four things let a fall grow: a step-down before a fall counted as reached a block above it; the drive
+  followed the trend of the nodes ahead, which bent toward the fall and cut past the takeoff cell; the walk turned for
+  the next node in the air before touching down, and walking-off speed drifted it past the landing; and a fall of four
+  read as off the path from its first tick, so a new plan was made from each cell of the fall. Now a fall's takeoff and
+  landing must be stood on before the walk moves on, the drive holds the node's column there and steers into the
+  landing from the lip on, as it already did for a fall onto a ladder, and a body falling along a fall edge is measured
+  across rather than down. A fall into water is left as it was: it hurts at no height, and pulling the body back onto
+  the column only spent its speed, so it sank to the bottom of the pool.
 - **A driven mob leaps a one-block gap.** A mob walks slower than a player's sprint, so its plans had no leaps at all: at
   a one-block gap it planned the drop into the pit below, and got across only by overrunning that plan. A piglin at its
   own pace, a zombie's, and slower still cleared one from the lip, so a plan for any body now has that leap; the wider

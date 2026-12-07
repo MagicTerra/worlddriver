@@ -794,6 +794,35 @@ public final class ProgressPhase {
     }
 
     /**
+     * Whether a fall's takeoff or landing node has not been stood on yet. A fall is priced from its takeoff cell to its
+     * landing cell, so leaving for it from anywhere else, or turning for the next node before touching down, falls
+     * further than the plan allowed: a bot spent a step-down a block above it and fell five where the plan said four,
+     * one that left from the column beside the takeoff fell eight, and one that turned in the air landed a row lower.
+     * Held only while the feet are not below the node's row, and only until the walk stalls. A leap down is not a fall:
+     * it needs its run-up, and stopping on its takeoff cell would cost the jump. Nor is a fall into water, which hurts
+     * at any height.
+     */
+    private boolean dropUnfinished(
+            WorldView world, LivingEntity p, BlockPos foot, BlockPos w, Move.Edge se, Move.Edge next, BlockPos nx) {
+        boolean takeoff = next != null
+                && next.move != null
+                && next.move.startsWith(MOVE_FALL)
+                && nx != null
+                && !world.isWater(nx)
+                && !(foot.equals(w) && p.onGround());
+        boolean landing = se != null
+                && se.move != null
+                && se.move.startsWith(MOVE_FALL)
+                && !world.isWater(w)
+                && !p.onGround()
+                && !p.onClimbable();
+        return (takeoff || landing)
+                && !p.isInWater()
+                && foot.getY() >= w.getY()
+                && stepProg.noStepProgressTicks <= TAIL_HOLD_STALL_TICKS;
+    }
+
+    /**
      * A best-effort tail whose continuation has already landed is a splice point, not a target: standing on its row
      * within a block of it is reach enough. Held to the 0.45 gate, a bot that landed a diagUp 0.7 past the
      * cross-country course's 1387,77,-509 circled it, the bearing sweeping round and the camera 320° with it, in every
@@ -1489,8 +1518,9 @@ public final class ProgressPhase {
                             // rung-13 readings
                             && !airborneDryArrival(
                                     nav, world, p, foot, w,
-                                    nxt); // …and a bot that is not standing must not spend a dry LAST node — the
-            // flush-bank reading on the real client
+                                    nxt) // …and a bot that is not standing must not spend a dry LAST node — the
+                            // flush-bank reading on the real client
+                            && !dropUnfinished(world, p, foot, w, se, nav.route.edgeAt(nav.route.step() + 1), nxt);
             if (doAdvance) {
                 if (holdLastNode(nav, foot, w)) {
                     return true;

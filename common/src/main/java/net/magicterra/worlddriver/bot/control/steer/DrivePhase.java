@@ -182,6 +182,9 @@ public final class DrivePhase {
      */
     private static final double LIP_HOLD_MIN_SPEED = 0.03;
 
+    /** Close enough to a node column's centre that its bearing is noise; the usual heading takes over. */
+    private static final double TAKEOFF_CENTRED_SQ = 0.01;
+
     /**
      * Horizontal speed from which a body counts as running: a one-block drop across a one-block gap is run off rather
      * than jumped, and a short leap onto a pad goes unsprinted.
@@ -515,6 +518,52 @@ public final class DrivePhase {
         }
         return Math.hypot(wp.getX() + 0.5 - p.getX(), wp.getZ() + 0.5 - p.getZ())
                 < ControlConfig.navigatorNoLaunchWithin;
+    }
+
+    /**
+     * Whether a drop onto {@code wp} is steered into its column from the lip on, slowing as the offset closes. A ladder
+     * or vine catches the fall only if the body is still over it; a dry fall lands where it was priced only if the body
+     * is still over it too: walking off at walking pace drifted the bot a block past a fall4's landing, onto a row one
+     * lower, in a cave on the way down from y 60.
+     */
+    private static boolean catchesLanding(
+            WorldView world, LivingEntity p, BlockPos foot, BlockPos wp, Move.Edge edge, double catchOff) {
+        if (wp.getY() >= foot.getY() || catchOff >= 1.0 || p.onClimbable()) {
+            return false;
+        }
+        return !p.isInWater() && dryFall(world, edge, wp)
+                || ControlConfig.navigatorCatchClimbableLanding && world.isClimbable(wp);
+    }
+
+    /**
+     * Whether the bot drives at the node's own column rather than the trend or tangent ahead: making for a node a fall
+     * leaves from, or falling onto one. The trend already bends toward what comes next, so the bot cut past the takeoff
+     * cell, or drifted past the landing, into a lower column and fell a block further than planned (four planned, five
+     * fallen, both ways, in a cave on the way down from y 60). Only a fall: a leap down needs its run-up.
+     */
+    private static boolean holdsNodeColumn(
+            Navigator nav,
+            WorldView world,
+            LivingEntity p,
+            BlockPos foot,
+            Move.Edge edge,
+            BlockPos wp,
+            double colDx,
+            double colDz) {
+        int step = nav.route.step();
+        boolean takeoff = step + 1 < nav.route.path().size()
+                && dryFall(world, nav.route.edgeAt(step + 1), nav.route.path().get(step + 1));
+        boolean landing = dryFall(world, edge, wp) && !p.onGround() && foot.getY() > wp.getY();
+        return (takeoff || landing) && !p.isInWater() && colDx * colDx + colDz * colDz > TAKEOFF_CENTRED_SQ;
+    }
+
+    /**
+     * A fall onto dry ground, whose height is what the plan priced. Water takes any fall without harm, and steering
+     * into its column only spends the forward speed: a nine-block drop into a pool was pulled back onto its column and
+     * sank to the bottom.
+     */
+    private static boolean dryFall(WorldView world, Move.Edge e, BlockPos landing) {
+        return e != null && e.move != null && e.move.startsWith("fall") && !world.isWater(landing);
     }
 
     /**
@@ -1244,13 +1293,15 @@ public final class DrivePhase {
         // 1039,150,1000 to 1041,150,998).
         float driveTargetYaw = onward != null
                 ? onward
-                : ControlConfig.navigatorLaunchDrivesLanding && parkourEdge
-                        ? descentNodeYaw
-                        : ControlConfig.navigatorTangentAim
-                                ? aimYaw
-                                : flatWaterTrend
-                                        ? nav.aim.aimSmooth.smoothWaterDriveYaw
-                                        : trendCam ? descentNodeYaw : aimYaw;
+                : holdsNodeColumn(nav, world, p, foot, edge, wp, stepColDx, stepColDz)
+                        ? (float) Math.toDegrees(Math.atan2(-stepColDx, stepColDz))
+                        : ControlConfig.navigatorLaunchDrivesLanding && parkourEdge
+                                ? descentNodeYaw
+                                : ControlConfig.navigatorTangentAim
+                                        ? aimYaw
+                                        : flatWaterTrend
+                                                ? nav.aim.aimSmooth.smoothWaterDriveYaw
+                                                : trendCam ? descentNodeYaw : aimYaw;
         // Dry diagDown SLOPE back-hop damping (the visible side-to-side hopping on snowy slopes). On a continuous
         // diagonal descent the decoupled drive rides the IMMEDIATE node (descentNodeYaw); each time
         // the foot overshoots that node it sits BEHIND the bot and the bearing reverses ~180°, so
@@ -1283,7 +1334,8 @@ public final class DrivePhase {
                         || edge.move.startsWith("parkourDescend")
                         || edge.move.startsWith("fall")
                         || edge.move.startsWith("stepDown"))
-                && Math.abs(angleDiff(aimYaw, descentNodeYaw)) > WATER_DRIVE_MAX_TURN) {
+                && Math.abs(angleDiff(aimYaw, descentNodeYaw)) > WATER_DRIVE_MAX_TURN
+                && !holdsNodeColumn(nav, world, p, foot, edge, wp, stepColDx, stepColDz)) {
             if (++driveLatch.descentDriveRejectStreak <= WATER_DRIVE_MAX_REJECT) {
                 driveTargetYaw = aimYaw;
             } else {
@@ -1315,11 +1367,7 @@ public final class DrivePhase {
         // walking pace carried the bot a block past the ladder and it fell the whole wall instead (parkour course,
         // 3 HP off 1071,156,1000). Steer toward the column centre, slowing as the offset closes, from the lip on.
         double catchOff = Math.hypot(stepColDx, stepColDz);
-        if (ControlConfig.navigatorCatchClimbableLanding
-                && wp.getY() < foot.getY()
-                && catchOff < 1.0
-                && !p.onClimbable()
-                && world.isClimbable(wp)) {
+        if (catchesLanding(world, p, foot, wp, edge, catchOff)) {
             driveF = Math.min(1.0, catchOff * 2.5);
             driveL = 0.0;
             driveTargetYaw = (float) Math.toDegrees(Math.atan2(-stepColDx, stepColDz));

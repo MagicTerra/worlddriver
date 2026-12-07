@@ -621,6 +621,11 @@ public final class StallDetectPhase {
         if (onPlainLane(nav, node, foot, p) || onLeap(nav, node, foot)) {
             return laneDistSqr(nav.route.path().get(nav.route.step() - 1), node, foot) > 9;
         }
+        if (onFall(nav, node, foot)) {
+            int dx = node.getX() - foot.getX();
+            int dz = node.getZ() - foot.getZ();
+            return dx * dx + dz * dz > 2;
+        }
         return node.distSqr(foot) > 9 && !besideNextLeg(nav, world, p, node, foot);
     }
 
@@ -679,6 +684,24 @@ public final class StallDetectPhase {
         }
         Move.Edge edge = nav.route.edgeAt(nav.route.step());
         return edge != null && edge.move != null && edge.move.startsWith("parkour");
+    }
+
+    /**
+     * Falling along a fall edge, between its takeoff row and its landing: measured across, not down. A fall4 lands four
+     * below its takeoff, so the first tick off the lip read as off the path, and a re-search from each cell of the fall
+     * sent the bot for a landing a row lower than the one it was dropping onto (a cave on the way down from y 60).
+     */
+    private static boolean onFall(Navigator nav, BlockPos node, BlockPos foot) {
+        if (nav.route.step() < 1) {
+            return false;
+        }
+        BlockPos takeoff = nav.route.path().get(nav.route.step() - 1);
+        Move.Edge edge = nav.route.edgeAt(nav.route.step());
+        return foot.getY() <= takeoff.getY()
+                && foot.getY() >= node.getY()
+                && edge != null
+                && edge.move != null
+                && edge.move.startsWith("fall");
     }
 
     /**
