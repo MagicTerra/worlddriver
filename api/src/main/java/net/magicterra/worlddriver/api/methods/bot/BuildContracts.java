@@ -162,6 +162,8 @@ public final class BuildContracts {
             @Default("self") @BotRef String bot,
             @Doc("Where offset 0,0,0 goes.") BlockPosition origin,
             Schematic schematic,
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** The X, Y and Z extent of a built schematic. */
@@ -283,6 +285,8 @@ public final class BuildContracts {
             @Doc("tower: pillar straight up. bridge: sneak forward placing a block under each step.")
             Construction structure,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** The result of {@code mc.bot.construct}, one variant per kind of construction. */
@@ -321,6 +325,8 @@ public final class BuildContracts {
             @Doc("Blocks to dig down. Omitted: the bunkerDepth setting.")
             Optional<@Range(min = 1, max = 5) Integer> depth,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** {@code sealed}: the roof was plugged; a bunker that dug but could not seal ends as failed. */
@@ -349,6 +355,8 @@ public final class BuildContracts {
             @Doc("Feet Y to reach. Below the feet digs a stair down instead. Omitted: 32 above the feet; open sky "
                     + "ends a climb sooner.")
             Optional<@Range(min = -4096, max = 4096) Integer> targetY,
+
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
 

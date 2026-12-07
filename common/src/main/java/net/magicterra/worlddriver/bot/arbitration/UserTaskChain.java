@@ -1,5 +1,8 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -16,6 +19,10 @@ import net.magicterra.worlddriver.game.body.Body;
  * user-task behaviour is unchanged. The difference is that a higher-priority chain (retreat/combat/panic) can now
  * preempt it: on preempt the keys are released and the held process is left intact, and on resume the process is told
  * to {@link BotProcess#onResume()} (pathers repath from the new position).
+ *
+ * <p>A caller's temporary task stacks on the held one instead of replacing it: the held one is paused, its slots
+ * switched off, and resumes the same way once the one on top ends. Tasks of the same kind stack too, which is why a
+ * paused task gives up its slots rather than sharing them.
  */
 public final class UserTaskChain implements Chain {
     private final BotState state;
@@ -69,6 +76,12 @@ public final class UserTaskChain implements Chain {
      */
     private boolean interrupted;
 
+    /** One task paused under another, with everything the chain held for it. */
+    private record Layer(BotProcess process, SlotClaim.Paused claim, Ticket action, boolean asked, boolean drove) {}
+
+    /** The tasks paused under {@link #process}, the most recently paused first. */
+    private final Deque<Layer> below = new ArrayDeque<>();
+
     /** Creates the chain with the default key release, which releases the bot's controls. */
     public UserTaskChain(BotState state) {
         this(state, b -> {
@@ -107,14 +120,37 @@ public final class UserTaskChain implements Chain {
         install(next, false, null);
     }
 
+    /**
+     * Start a caller's task for the accepted action {@code action} on top of the held one, which is paused under it and
+     * resumes once it ends. With nothing held it simply starts.
+     */
+    public void pushProcess(BotProcess next, Ticket action) {
+        BotProcess c = process;
+        if (c != null) {
+            keyRelease.accept(driven);
+            if (driven != null) {
+                c.letGo(driven);
+            }
+            below.push(new Layer(c, claim.pause(), this.action, asked, drove));
+            process = null;
+            this.action = null;
+            claim = SlotClaim.NONE;
+        }
+        hold(next, true, action);
+    }
+
     private void install(BotProcess next, boolean asked, Ticket nextAction) {
         // An ambient process never replaces a caller's task (the backfill starts only when idle), so a
         // held action without a successor is replaced by a process no caller can name.
-        stop(
-                "superseded",
-                nextAction != null
-                        ? h -> h.supersede(nextAction.id())
-                        : h -> h.fail("replaced by a process started without an action"));
+        Consumer<Ticket> replaced = nextAction != null
+                ? h -> h.supersede(nextAction.id())
+                : h -> h.fail("replaced by a process started without an action");
+        dropBelow("superseded", replaced);
+        stop("superseded", replaced, false);
+        hold(next, asked, nextAction);
+    }
+
+    private void hold(BotProcess next, boolean asked, Ticket nextAction) {
         claim = SlotClaim.attach(next, state);
         drove = false;
         this.asked = asked;
@@ -140,11 +176,30 @@ public final class UserTaskChain implements Chain {
      * it has hopped here. False when {@code which} has already left the slot.
      */
     public boolean cancelAction(Ticket which, String reason) {
-        if (which == null || !which.equals(action)) {
+        if (which == null) {
             return false;
         }
-        stop(reason, h -> {});
-        return true;
+        if (which.equals(action)) {
+            stop(reason, h -> {}, true);
+            return true;
+        }
+        for (Iterator<Layer> it = below.iterator(); it.hasNext(); ) {
+            Layer l = it.next();
+            if (which.equals(l.action())) {
+                it.remove();
+                endPaused(l, reason, h -> {});
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cancel the task that runs, as requested, and resume the one paused under it, if any. Whatever is paused stays:
+     * stopping a task by its kind names the one the caller sees running.
+     */
+    public void cancelTop(String reason) {
+        stop(reason, h -> h.cancelled(Ticket.Stop.REQUESTED), true);
     }
 
     /**
@@ -152,15 +207,55 @@ public final class UserTaskChain implements Chain {
      * {@code BotApiImpl.cancelCurrent}.
      */
     public void cancel(String reason) {
-        stop(reason, h -> h.cancelled(Ticket.Stop.REQUESTED));
+        cancel(reason, h -> h.cancelled(Ticket.Stop.REQUESTED));
     }
 
-    /** {@link #cancel} that ends the held action with {@code ending} rather than as requested. */
+    /**
+     * {@link #cancel} that ends the held action with {@code ending} rather than as requested. Every task paused under
+     * it ends the same way.
+     */
     public void cancel(String reason, Consumer<Ticket> ending) {
-        stop(reason, ending);
+        dropBelow(reason, ending);
+        stop(reason, ending, false);
     }
 
-    private void stop(String reason, Consumer<Ticket> ending) {
+    /** Ends every paused task with {@code ending}; none of them runs again. */
+    private void dropBelow(String reason, Consumer<Ticket> ending) {
+        while (!below.isEmpty()) {
+            endPaused(below.pop(), reason, ending);
+        }
+    }
+
+    /** A paused task ends without running again. */
+    private void endPaused(Layer l, String reason, Consumer<Ticket> ending) {
+        l.process().onCancelled(reason);
+        l.claim().release(reason);
+        if (l.asked()) {
+            end = new End(l.process().kind(), reason);
+        }
+        if (l.action() != null) {
+            ending.accept(l.action());
+        }
+    }
+
+    /**
+     * The task on top ended: the one paused under it, if any, runs again, replanning from where the body stands. Its
+     * keys were let go when it was paused.
+     */
+    private void resumeBelow() {
+        Layer l = below.poll();
+        if (l == null) {
+            return;
+        }
+        claim = l.claim().resume();
+        action = l.action();
+        asked = l.asked();
+        drove = l.drove();
+        process = l.process();
+        process.onResume();
+    }
+
+    private void stop(String reason, Consumer<Ticket> ending, boolean resume) {
         BotProcess c = process;
         if (c == null) {
             return;
@@ -177,6 +272,9 @@ public final class UserTaskChain implements Chain {
         process = null;
         if (a != null) {
             ending.accept(a);
+        }
+        if (resume) {
+            resumeBelow();
         }
     }
 
@@ -265,6 +363,7 @@ public final class UserTaskChain implements Chain {
                         a.fail(failure);
                     }
                 }
+                resumeBelow();
             } else {
                 drove = true;
                 Ticket a = action;
@@ -288,6 +387,7 @@ public final class UserTaskChain implements Chain {
             if (a != null) {
                 a.fail(err);
             }
+            resumeBelow();
         }
     }
 

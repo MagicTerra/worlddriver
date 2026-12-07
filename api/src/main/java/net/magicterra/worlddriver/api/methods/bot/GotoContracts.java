@@ -235,6 +235,8 @@ public final class GotoContracts {
             @Doc("Walk a preview's route; its target and route come from the preview, which the same bot made.")
             Optional<@Length(min = 1, max = 64) String> planId,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {
 
@@ -253,6 +255,7 @@ public final class GotoContracts {
                     Optional.empty(),
                     false,
                     Optional.empty(),
+                    false,
                     0);
         }
 
@@ -266,16 +269,20 @@ public final class GotoContracts {
                     Optional.empty(),
                     false,
                     Optional.of(planId),
+                    false,
                     0);
         }
 
         /** This request, answered after waiting up to {@code ms} for the walk to end. */
         public Params awaiting(int ms) {
-            return new Params(bot, target, invert, route, plan, includePath, planId, ms);
+            return new Params(bot, target, invert, route, plan, includePath, planId, temporary, ms);
         }
 
         @Override
         public void check(DecodeContext at) {
+            if (temporary && plan.isPresent()) {
+                at.field("temporary").fail(ApiIssue.Code.INVALID_VALUE, "a plan walks nothing, so pauses nothing");
+            }
             if (planId.isPresent()) {
                 String why = "planId walks the preview's own target and route";
                 if (target.isPresent()) {

@@ -645,7 +645,7 @@ class ProcessTest {
             Calls.started(
                     "build",
                     game.api(BotTaskBlockingApi::of)
-                            .build(new BuildContracts.BuildParams(bot.ref(), Targets.pos(origin), schem, 0)));
+                            .build(new BuildContracts.BuildParams(bot.ref(), Targets.pos(origin), schem, false, 0)));
             bot.tickUntilIdle(400);
             ServerLevel level = bot.level();
             assertTrue(
@@ -702,6 +702,7 @@ class ProcessTest {
                                     0,
                                     600,
                                     Optional.empty(),
+                                    false,
                                     0)));
             bot.tickUntilIdle(200);
             ServerPlayer fp = bot.player();
@@ -1027,6 +1028,7 @@ class ProcessTest {
                                             BuildContracts.BridgeDirection.EAST,
                                             distance,
                                             Optional.of("minecraft:cobblestone")),
+                                    false,
                                     0)));
             double minY = fp.getY();
             for (int t = 0; t < 400 && bot.busy(); t++) {

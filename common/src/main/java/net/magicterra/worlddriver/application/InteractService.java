@@ -84,7 +84,7 @@ final class InteractService implements InteractApi {
     @Override
     public CompletionStage<ActionResponse<Looked>> lookAt(LookParams p, CallContext ctx) {
         if (GameConfig.smoothLook) {
-            return actions.start(p.bot(), p.awaitMs(), ctx, body -> {
+            return actions.start(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> {
                 float[] aim = BodyInteractions.aim(body, p);
                 BlockPos track = p.pos().map(Positions::blockPos).orElse(null);
                 return BodyTaskStarter.Start.reporting(
@@ -120,7 +120,7 @@ final class InteractService implements InteractApi {
                     .ifPresent(
                             id -> BotTaskService.requireRegistered(BuiltInRegistries.ITEM, "item", "/hold/item", id));
             return actions.start(
-                    p.bot(), p.awaitMs(), ctx, body -> BotTaskService.plan(VerbOrders.holdUse(hold, body)));
+                    p.bot(), p.awaitMs(), false, ctx, body -> BotTaskService.plan(VerbOrders.holdUse(hold, body)));
         }
         CompletionStage<ImmediateResponse> used = actions.within(
                 p.bot(), ctx, r -> r, (bot, self) -> bot.useItem(p), host -> BodyInteractions.useItem(host, p));

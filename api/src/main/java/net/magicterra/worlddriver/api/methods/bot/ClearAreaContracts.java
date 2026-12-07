@@ -144,6 +144,8 @@ public final class ClearAreaContracts {
             @Default("self") @BotRef String bot,
             Region target,
             @Default("{\"kind\":\"clear\"}") Edit edit,
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** The box actually worked, and for a horizontal tunnel the bias it was cut with. */

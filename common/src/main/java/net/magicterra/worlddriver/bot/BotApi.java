@@ -166,11 +166,12 @@ public interface BotApi {
     Map<String, Object> runProcess(BotProcess process);
 
     /**
-     * Run {@code process} as the foreground user task for the accepted {@code action}, superseding the held one; the
-     * user task chain ends the action with the process. <b>Client thread only</b>: the caller has already hopped there
-     * to resolve the body and build the process.
+     * Run {@code process} as the foreground user task for the accepted {@code action}, superseding the held one, or
+     * pausing it under the new one when {@code temporary}; the user task chain ends the action with the process. A
+     * process for the hand alone runs on the hand instead. <b>Client thread only</b>: the caller has already hopped
+     * there to resolve the body and build the process.
      */
-    void startAction(BotProcess process, net.magicterra.worlddriver.api.action.ActionHandle action);
+    void startAction(BotProcess process, net.magicterra.worlddriver.api.action.ActionHandle action, boolean temporary);
 
     /** Stop the user task if it still carries {@code action}. <b>Client thread only.</b> */
     boolean cancelAction(net.magicterra.worlddriver.api.action.ActionHandle action, String reason);

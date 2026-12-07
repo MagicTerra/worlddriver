@@ -35,6 +35,14 @@ public final class BodyTasks {
 
         /** Declare it with {@link Responses#AWAIT_MS}, defaulted to 0. */
         int awaitMs();
+
+        /**
+         * Whether the task pauses the body's running one instead of replacing it; declare a boolean {@code temporary}
+         * component described by {@link Responses#TEMPORARY}, defaulted to false, to offer it.
+         */
+        default boolean temporary() {
+            return false;
+        }
     }
 
     /** Builds the task for one call, on the body's game thread; throws {@link Refusal} to start nothing. */

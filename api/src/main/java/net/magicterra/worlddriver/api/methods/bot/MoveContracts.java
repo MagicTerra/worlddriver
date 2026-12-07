@@ -148,6 +148,8 @@ public final class MoveContracts {
             @Doc("goto's route conditions, without via, an entity leash anchor or fly: it already tracks an entity.")
             Optional<Route> route,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {
         @Override
@@ -190,6 +192,8 @@ public final class MoveContracts {
             @Doc("Chunks to visit before succeeding.") @Default("16") @Range(min = 1, max = 64)
             int maxChunks,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** The result of {@code mc.bot.explore}: the request echoed, with how many chunks were visited. */
@@ -208,6 +212,8 @@ public final class MoveContracts {
             @Default("self") @BotRef String bot,
             @Doc("Omitted: where the body stands.") Optional<BlockPosition> from,
             @Default("16") @Range(min = 4, max = 64) int minDist,
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** {@code at}: the cell it stopped in. */
@@ -225,6 +231,8 @@ public final class MoveContracts {
 
             @Doc("Search radius around the body.") @Default("16") @Range(min = 1, max = 64)
             int radius,
+
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
 
@@ -295,6 +303,8 @@ public final class MoveContracts {
 
             @Doc("groundFallback: accept any cell this close to pos.") @Default("1") @Range(min = 0, max = 64)
             int near,
+
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {

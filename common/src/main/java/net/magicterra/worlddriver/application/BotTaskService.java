@@ -98,25 +98,25 @@ final class BotTaskService implements BotTaskApi {
         for (int i = 0; i < p.blocks().size(); i++) {
             requireBlockOrTag("/blocks/" + i, p.blocks().get(i));
         }
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.mine(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.mine(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<GatherContracts.Crafted>> craft(CraftParams p, CallContext ctx) {
         requireRegistered(BuiltInRegistries.ITEM, ITEM_KIND, "/item", p.item());
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.craft(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.craft(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<GatherContracts.Smelted>> smelt(SmeltParams p, CallContext ctx) {
         requireRegistered(BuiltInRegistries.ITEM, ITEM_KIND, "/item", p.item());
         p.fuel().ifPresent(f -> requireRegistered(BuiltInRegistries.ITEM, ITEM_KIND, "/fuel", f));
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.smelt(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.smelt(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<GatherContracts.Farmed>> farm(FarmParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.farm(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.farm(p, body));
     }
 
     @Override
@@ -126,17 +126,17 @@ final class BotTaskService implements BotTaskApi {
             case BuildContracts.Bridge b -> b.block();
         };
         block.ifPresent(id -> requireRegistered(BuiltInRegistries.ITEM, ITEM_KIND, "/structure/block", id));
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.construct(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.construct(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<BuildContracts.Bunkered>> bunker(BunkerParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.bunker(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.bunker(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<BuildContracts.Escaped>> escape(EscapeParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.escape(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.escape(p, body));
     }
 
     @Override
@@ -147,34 +147,35 @@ final class BotTaskService implements BotTaskApi {
         p.route()
                 .flatMap(RouteContracts.Route::requireTool)
                 .ifPresent(id -> requireRegistered(BuiltInRegistries.ITEM, ITEM_KIND, "/route/requireTool", id));
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.follow(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.follow(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<MoveContracts.Explored>> explore(ExploreParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.explore(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.explore(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<MoveContracts.RanAway>> runAway(RunAwayParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.runAway(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.runAway(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<MoveContracts.Slept>> sleep(SleepParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.sleep(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.sleep(p, body));
     }
 
     @Override
     public CompletionStage<ActionResponse<MoveContracts.Flown>> elytraFly(ElytraParams p, CallContext ctx) {
-        return task(p.bot(), p.awaitMs(), ctx, body -> VerbOrders.elytraFly(p, body));
+        return task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> VerbOrders.elytraFly(p, body));
     }
 
     /** A task another mod registered, answering as these do. */
     <P extends BodyTasks.Params, R> ApiMethod<P, ActionResponse<R>> registered(BodyTasks.Entry<P, R> entry) {
         return new ApiMethod<>(
                 entry.spec(),
-                (p, ctx) -> task(p.bot(), p.awaitMs(), ctx, body -> TaskStepProcess.order(entry, p, body)));
+                (p, ctx) ->
+                        task(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> TaskStepProcess.order(entry, p, body)));
     }
 
     /**
@@ -182,8 +183,12 @@ final class BotTaskService implements BotTaskApi {
      * away, before anything starts, the ids this game does not have.
      */
     private <R> CompletionStage<ActionResponse<R>> task(
-            String body, int awaitMs, CallContext ctx, Function<LivingEntity, VerbOrders.Order<R>> order) {
-        return actions.start(body, awaitMs, ctx, entity -> plan(order.apply(entity)));
+            String body,
+            int awaitMs,
+            boolean temporary,
+            CallContext ctx,
+            Function<LivingEntity, VerbOrders.Order<R>> order) {
+        return actions.start(body, awaitMs, temporary, ctx, entity -> plan(order.apply(entity)));
     }
 
     static <R> BodyTaskStarter.Plan<R> plan(VerbOrders.Order<R> order) {
@@ -220,7 +225,7 @@ final class BotTaskService implements BotTaskApi {
                     "not a schematic this game reads: " + e.getMessage(),
                     e);
         }
-        return actions.start(p.bot(), p.awaitMs(), ctx, body -> plan(order.apply(body)));
+        return actions.start(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> plan(order.apply(body)));
     }
 
     /**
@@ -236,6 +241,7 @@ final class BotTaskService implements BotTaskApi {
         return actions.start(
                 p.bot(),
                 p.awaitMs(),
+                false,
                 ctx,
                 body -> self
                         ? new BodyTaskStarter.Launch<>(h -> BotHooks.impl().engage(p, h))
@@ -274,7 +280,7 @@ final class BotTaskService implements BotTaskApi {
         ClearAreaGeometry.Cells fixedBox = box;
         String fillId = fill;
         String filterFrom = only;
-        return actions.start(p.bot(), p.awaitMs(), ctx, body -> {
+        return actions.start(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> {
             if (!VerbOrders.hasHands(body)) {
                 return new BodyTaskStarter.Refuse<>(
                         RefusalReason.UNSUPPORTED_CAPABILITY, VerbOrders.handlessMessage("clearArea"));
@@ -328,7 +334,7 @@ final class BotTaskService implements BotTaskApi {
         if (p.plan().orElse(null) == GotoContracts.PlanMode.SCORE) {
             return score(p, self, ctx);
         }
-        return actions.start(p.bot(), p.awaitMs(), ctx, body -> {
+        return actions.start(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> {
             if (self) {
                 return plan(BotHooks.impl().planGoto(p));
             }

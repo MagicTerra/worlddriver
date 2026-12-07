@@ -35,6 +35,14 @@ public final class Responses {
     /** The bot ref of this client's own player, every bot parameter's default. */
     public static final String SELF = "self";
 
+    /**
+     * The description of a body task's {@code temporary}: run it over the task the body runs, which waits and carries
+     * on after it, instead of replacing it. A boolean is described on its field, so this is the text each field takes.
+     */
+    public static final String TEMPORARY = "self only: pause the running task instead of replacing it; it resumes, "
+            + "replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one "
+            + "runs.";
+
     public static final ApiType<String> BOT_REF = ApiTypes.of(String.class, BotRef.class);
 
     public static final ApiType<String> ACTION_ID = ApiTypes.of(String.class, ActionId.class);

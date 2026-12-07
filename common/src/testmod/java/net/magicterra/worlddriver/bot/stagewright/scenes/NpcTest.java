@@ -192,6 +192,7 @@ class NpcTest {
                             ref,
                             new BuildContracts.Bridge(
                                     BuildContracts.BridgeDirection.EAST, 3, Optional.of("minecraft:cobblestone")),
+                            false,
                             0)));
             out.put(
                     "construct tower",
@@ -202,16 +203,17 @@ class NpcTest {
                                     Optional.of(towerTop),
                                     Optional.of("minecraft:cobblestone"),
                                     false),
+                            false,
                             0)));
             out.put(
                     "mine",
                     tasks.mine(new GatherContracts.MineParams(
-                            ref, List.of("minecraft:stone"), Optional.empty(), 1, 4, 0)));
-            out.put("craft", tasks.craft(new GatherContracts.CraftParams(ref, "minecraft:stick", 1, 0)));
+                            ref, List.of("minecraft:stone"), Optional.empty(), 1, 4, false, 0)));
+            out.put("craft", tasks.craft(new GatherContracts.CraftParams(ref, "minecraft:stick", 1, false, 0)));
             out.put(
                     "smelt",
                     tasks.smelt(new GatherContracts.SmeltParams(
-                            ref, "minecraft:raw_iron", 1, Optional.of("minecraft:coal"), 0)));
+                            ref, "minecraft:raw_iron", 1, Optional.of("minecraft:coal"), false, 0)));
             out.put(
                     "combat",
                     tasks.combat(new CombatContracts.Params(
@@ -280,6 +282,7 @@ class NpcTest {
                                 Optional.empty(),
                                 false,
                                 Optional.empty(),
+                                false,
                                 0))));
         int[] t = {0};
         double[] minY = {npc.onServer(Mob::getY)};

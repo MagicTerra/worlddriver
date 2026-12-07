@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `hold.item` takes an item into the main hand from anywhere in the inventory first, so another task cannot change the
   hand between a `holdItem` and the hold. `mc.bot.status` reports the hold as `hand`. A task that needs the hand, such
   as digging, building or a fight, does not yet wait for a hold to end, and takes the hand from it.
+- **A task can be run over another instead of replacing it.** With `temporary: true` a body task on self pauses the
+  running task, which resumes, replanned from where the body stands, once the temporary one ends however it ends. Tasks
+  stack, the same kind too; cancelling the one on top resumes the one under it, and a task started without `temporary`
+  replaces every layer. Only `mc.bot.combat` paused a task before, through its own chain.
 - **The client's player says when its body changes.** Four events, each sent once per change: `player.vitals` (health
   or hunger, up or down), `player.breath` (air, by the bubble), `player.fire` (caught fire or went out) and
   `player.inWall` (head into a block or out of it). `mc.client.player` reports `onFire` too. A caller that decides

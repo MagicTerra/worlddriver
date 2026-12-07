@@ -326,6 +326,7 @@ class AvatarTest {
                                     3.0,
                                     false,
                                     0,
+                                    false,
                                     0)));
             // Ticked one bot at a time, which hands a tick that throws back to the caller instead of dropping the bot
             // the way the server's own tick does: a crash fails the tick call, so it cannot pass as a bot that stopped.

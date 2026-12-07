@@ -83,6 +83,10 @@ screen watchdog kept closing containers the player opened. A slot that was alrea
 attach belongs to another owner and is left to that owner. Chains that hold their own process pass
 their slot to `ChainProcessLifecycle.drop` explicitly.
 
+A task paused under a temporary one gives up its slots while it waits and gets them back, reading
+as they did, when it resumes. Two tasks of the same kind stack, and sharing a slot would leave the
+one below showing the goal of the one on top.
+
 ## Five things that had to change once the model was real
 
 Running this for a while produced fourteen deaths and several deadlocks, and they reduced to five
@@ -125,9 +129,12 @@ period during which the picker stands aside.
 
 ## What this rules out
 
-There is no queue of user tasks inside the scheduler. One foreground task at a time, with its preemption
-and resumption visible in status; sequencing several is the caller's job, and building a plan graph
-inside the mod would duplicate it.
+There is no queue of user tasks inside the scheduler. One foreground task runs at a time, with its
+preemption and resumption visible in status. A caller may stack a temporary task on it
+(`temporary: true`, self only), which pauses the running one until the temporary one ends, the
+way a reflex chain does; that is a stack the caller builds one push at a time, not a queue the mod
+works through. Sequencing several tasks is the caller's job, and building a plan graph inside the
+mod would duplicate it.
 
 The ambient behaviours are not cancellable and do not appear in the priority table. They are turned off
 with a setting, not cancelled, because they have no episode to cancel.
@@ -139,13 +146,14 @@ with a setting, not cancelled, because they have no episode to cancel.
 - `bot/arbitration/Priorities.java` — the bands, each with the reason for its position.
 - `bot/arbitration/Chain.java` — the interface, including the episode-cancellation seam.
 - `bot/arbitration/CancelRouting.java` — where a cancel is turned into the right chain's clear.
-- `bot/arbitration/UserTaskChain.java` — the foreground slot and the forced replan on resume.
+- `bot/arbitration/UserTaskChain.java` — the foreground slot, the tasks paused under a temporary one,
+  and the forced replan on resume.
 - `bot/arbitration/HandChannel.java` — a caller's order for the hand, run beside the movement channel.
 - `bot/behavior/reflex/` — the ambient behaviours and their channel gating.
 - `bot/control/Navigator.java` — the exit classification and the terminal report.
 
 The gate and chain-state matrices are JVM tests: `RetreatGateMatrixTest`, `ChainGateMatrixTest`,
 `DuskSecureLifecycleTest` and `CancelRoutingTest` under `bot/arbitration/`, and `WalkVerdictArrivalTest` (the
-terminal labels) under `bot/control/`, with `HandChannelTest` for the hand. In game,
-`SchedulerTest.duskSecureHeldProcessLifecycle` covers a chain's held process, and `BodySkillTest` a hold eaten
-beside a walk.
+terminal labels) under `bot/control/`, with `UserTaskChainLayerTest` and `HandChannelTest` for the stacked
+tasks and the hand. In game, `SchedulerTest.duskSecureHeldProcessLifecycle` covers a chain's held process, and
+`BodySkillTest` a hold eaten beside a walk and a walk that waits under a temporary one.

@@ -491,8 +491,8 @@ public final class ClientBot implements BotApi {
      * thread only.
      */
     @Override
-    public void startAction(BotProcess next, ActionHandle action) {
-        brain.startAction(next, action);
+    public void startAction(BotProcess next, ActionHandle action, boolean temporary) {
+        brain.startAction(next, action, temporary);
     }
 
     /** Client thread only. */

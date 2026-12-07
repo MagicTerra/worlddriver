@@ -121,7 +121,7 @@ public abstract class ServerBot implements Bot {
 
     /** {@link #runProcess(BotProcess)} carrying out {@code action}, which ends with the process. */
     public ServerBot runProcess(BotProcess p, ActionHandle action) {
-        brain.startAction(p, action);
+        brain.startAction(p, action, false);
         finished = false;
         tasked = true;
         last = Locomotor.Status.MOVING;

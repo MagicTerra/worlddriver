@@ -109,6 +109,7 @@ class JupiterBodyTest {
                 Optional.empty(),
                 false,
                 Optional.empty(),
+                false,
                 0);
         assertInstanceOf(
                 Responses.Accepted.class, game.api(BotTaskBlockingApi::of).goTo(walk));

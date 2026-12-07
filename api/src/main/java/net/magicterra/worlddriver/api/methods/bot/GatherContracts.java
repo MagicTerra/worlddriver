@@ -125,11 +125,13 @@ public final class GatherContracts {
             @Range(min = 1, max = 64)
             int radius,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {
         /** A one-cell mine of {@code pos} by {@code bot}, answered on acceptance ({@code awaitMs} 0). */
         public static MineParams cell(String bot, BlockPosition pos) {
-            return new MineParams(bot, List.of(), Optional.of(pos), 1, 16, 0);
+            return new MineParams(bot, List.of(), Optional.of(pos), 1, 16, false, 0);
         }
 
         @Override
@@ -163,6 +165,8 @@ public final class GatherContracts {
             String item,
 
             @Default("1") @Range(min = 1, max = 256) int count,
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Default("0") @AwaitMs int awaitMs) {}
 
     /** {@code crafted}: items the crafting steps produced, intermediate ones included. */
@@ -187,6 +191,8 @@ public final class GatherContracts {
 
             @Doc("Omitted: picked from the inventory by burn time.")
             Optional<@ResourceId String> fuel,
+
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
 
@@ -230,6 +236,8 @@ public final class GatherContracts {
 
             @Doc("Put the seed back on the farmland after each harvest.") @Default("true")
             boolean replant,
+
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {

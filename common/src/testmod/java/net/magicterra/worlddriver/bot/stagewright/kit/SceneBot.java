@@ -426,7 +426,15 @@ public final class SceneBot implements Bot {
         return started(
                 "goto " + target,
                 () -> tasks().goTo(new GotoContracts.Params(
-                        ref(), Optional.of(target), false, route, Optional.empty(), false, Optional.empty(), 0)));
+                        ref(),
+                        Optional.of(target),
+                        false,
+                        route,
+                        Optional.empty(),
+                        false,
+                        Optional.empty(),
+                        false,
+                        0)));
     }
 
     /** Break {@code cell}, walking within reach first. */
@@ -440,13 +448,14 @@ public final class SceneBot implements Bot {
     public Responses.ActionSnapshot<GatherContracts.Mined> mine(List<String> blocks, int quantity, int radius) {
         return started(
                 "mine " + blocks,
-                () -> tasks().mine(
-                                new GatherContracts.MineParams(ref(), blocks, Optional.empty(), quantity, radius, 0)));
+                () -> tasks().mine(new GatherContracts.MineParams(
+                        ref(), blocks, Optional.empty(), quantity, radius, false, 0)));
     }
 
     /** Craft {@code count} of {@code item}; the snapshot is of the finished action. */
     public Responses.ActionSnapshot<GatherContracts.Crafted> craft(String item, int count) {
-        return started("craft " + item, () -> tasks().craft(new GatherContracts.CraftParams(ref(), item, count, 0)));
+        return started(
+                "craft " + item, () -> tasks().craft(new GatherContracts.CraftParams(ref(), item, count, false, 0)));
     }
 
     /** Smelt {@code count} of {@code item}, letting the bot pick the fuel. */
@@ -458,7 +467,8 @@ public final class SceneBot implements Bot {
     public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(String item, int count, String fuel) {
         return started(
                 "smelt " + item,
-                () -> tasks().smelt(new GatherContracts.SmeltParams(ref(), item, count, Optional.ofNullable(fuel), 0)));
+                () -> tasks().smelt(new GatherContracts.SmeltParams(
+                        ref(), item, count, Optional.ofNullable(fuel), false, 0)));
     }
 
     /**
@@ -471,6 +481,7 @@ public final class SceneBot implements Bot {
                         ref(),
                         new BuildContracts.Tower(
                                 Optional.empty(), Optional.of(targetY), Optional.ofNullable(block), fromBag),
+                        false,
                         0)));
     }
 
@@ -478,21 +489,22 @@ public final class SceneBot implements Bot {
     public Responses.ActionSnapshot<BuildContracts.Escaped> escape(int targetY) {
         return started(
                 "escape to " + targetY,
-                () -> tasks().escape(new BuildContracts.EscapeParams(ref(), Optional.of(targetY), 0)));
+                () -> tasks().escape(new BuildContracts.EscapeParams(ref(), Optional.of(targetY), false, 0)));
     }
 
     /** Dig a shelter {@code depth} deep and seal its roof. */
     public Responses.ActionSnapshot<BuildContracts.Bunkered> bunker(int depth) {
         return started(
-                "bunker " + depth, () -> tasks().bunker(new BuildContracts.BunkerParams(ref(), Optional.of(depth), 0)));
+                "bunker " + depth,
+                () -> tasks().bunker(new BuildContracts.BunkerParams(ref(), Optional.of(depth), false, 0)));
     }
 
     /** Get at least {@code minDist} blocks away from {@code from}. */
     public Responses.ActionSnapshot<MoveContracts.RanAway> runAway(BlockPos from, int minDist) {
         return started(
                 "run away from " + from.toShortString(),
-                () -> tasks().runAway(
-                                new MoveContracts.RunAwayParams(ref(), Optional.of(Targets.pos(from)), minDist, 0)));
+                () -> tasks().runAway(new MoveContracts.RunAwayParams(
+                        ref(), Optional.of(Targets.pos(from)), minDist, false, 0)));
     }
 
     /**
@@ -528,7 +540,7 @@ public final class SceneBot implements Bot {
     public void lookAt(BlockPos cell) {
         game.runOnServer(s -> interact()
                 .lookAt(new InteractContracts.LookParams(
-                        ref(), Optional.of(Targets.pos(cell)), Optional.empty(), Optional.empty(), 0)));
+                        ref(), Optional.of(Targets.pos(cell)), Optional.empty(), Optional.empty(), false, 0)));
     }
 
     /**

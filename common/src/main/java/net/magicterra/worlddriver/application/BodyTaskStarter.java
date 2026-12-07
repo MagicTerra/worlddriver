@@ -93,9 +93,18 @@ final class BodyTaskStarter {
         this.actions = actions;
     }
 
-    /** Start an action on {@code body} and answer as {@code awaitMs} asks. */
+    /**
+     * Start an action on {@code body} and answer as {@code awaitMs} asks; {@code temporary} pauses the body's running
+     * task under it instead of replacing it, which only {@code self} does.
+     */
     @SuppressWarnings("PMD.CloseResource") // the wait lease is closed when the answer completes or the start throws
-    <R> CompletionStage<ActionResponse<R>> start(String body, int awaitMs, CallContext ctx, Planner<R> planner) {
+    <R> CompletionStage<ActionResponse<R>> start(
+            String body, int awaitMs, boolean temporary, CallContext ctx, Planner<R> planner) {
+        if (temporary && !BotRegistry.isSelf(body)) {
+            return refused(
+                    RefusalReason.UNSUPPORTED_CAPABILITY,
+                    "temporary is for self only: " + body + " has no task to pause under it");
+        }
         WaitPermits.Lease lease = null;
         if (awaitMs > 0) {
             ctx.requireBlockingAllowed("awaitMs");
@@ -109,7 +118,7 @@ final class BodyTaskStarter {
         WaitPermits.Lease held = lease;
         try {
             CompletionStage<ActionResponse<R>> started =
-                    BotRegistry.isSelf(body) ? startOnSelf(ctx, planner) : startOnHost(body, ctx, planner);
+                    BotRegistry.isSelf(body) ? startOnSelf(ctx, temporary, planner) : startOnHost(body, ctx, planner);
             return started.thenCompose(r -> r instanceof Accepted<R> a
                                     && awaitMs > 0
                                     && !a.action().terminal()
@@ -128,7 +137,7 @@ final class BodyTaskStarter {
         }
     }
 
-    private <R> CompletionStage<ActionResponse<R>> startOnSelf(CallContext ctx, Planner<R> planner) {
+    private <R> CompletionStage<ActionResponse<R>> startOnSelf(CallContext ctx, boolean temporary, Planner<R> planner) {
         BotApi bot = BotHooks.impl();
         if (bot == null) {
             return refused(RefusalReason.BOT_UNAVAILABLE, NO_CLIENT);
@@ -151,7 +160,7 @@ final class BodyTaskStarter {
                             BotRegistry.SELF, ActionHandle.Scope.CLIENT, ctx, planner.plan(self), (process, h) -> {
                                 h.bindStopper(why ->
                                         client.execute(() -> bot.cancelAction(h, "cancelled: " + why.wireName())));
-                                bot.startAction(process, h);
+                                bot.startAction(process, h, temporary);
                             });
                 },
                 ctx);

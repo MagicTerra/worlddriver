@@ -50,8 +50,9 @@ public final class ControlContracts {
                     Responses.immediate(
                             "Cancel", ApiTypes.record(Stopped.class, Map.of("action", WaitContracts.ANY_ACTION))),
                     "Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes "
-                            + "by name; all also releases the held inputs and stands every reflex chain down; holdUse "
-                            + "stops the hand's hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a "
+                            + "by name; all also releases the held inputs and stands every reflex chain down. A kind "
+                            + "stops the task that runs, and a task paused under it resumes; holdUse stops the hand's "
+                            + "hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a "
                             + "bot that cannot act. An unknown or expired actionId is action_not_found.")
             .effects(MethodSpec.Effect.BODY_TASK);
 

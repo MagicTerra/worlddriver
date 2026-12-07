@@ -185,6 +185,8 @@ public final class InteractContracts {
             @Doc("With pitch, instead of pos.") Optional<@Range(min = -360, max = 360) Double> yaw,
             @Doc("With yaw; positive looks down.") Optional<@Range(min = -90, max = 90) Double> pitch,
 
+            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+
             @Doc("A smooth look only: wait for it to settle.") @Default("0") @AwaitMs
             int awaitMs)
             implements SelfChecked {

@@ -252,6 +252,7 @@ public final class ClientRig {
                         Optional.empty(),
                         false,
                         Optional.empty(),
+                        false,
                         0)));
     }
 

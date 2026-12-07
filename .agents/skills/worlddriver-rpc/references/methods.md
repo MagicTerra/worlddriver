@@ -94,7 +94,7 @@ Dig three, fill one: dig straight down where the body stands and seal the roof w
 
 ### `mc.bot.cancel`
 
-Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down; holdUse stops the hand's hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
+Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. A kind stops the task that runs, and a task paused under it resumes; holdUse stops the hand's hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
 
 - Params: `CancelParams` (may be omitted); reply: `CancelResponse`
 - Effects: body_task
@@ -1295,6 +1295,8 @@ interface BuildParams {
     /** Where offset 0,0,0 goes. */
     origin: BlockPosition;
     schematic: Schematic;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 interface SchematicSize { w: number; h: number; d: number; }
@@ -1331,6 +1333,8 @@ interface BunkerParams {
     bot?: BotRef;
     /** Blocks to dig down. Omitted: the bunkerDepth setting. */
     depth?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type BunkerResult =
@@ -1492,7 +1496,14 @@ type Edit =
         from: string;
         to: string;
     };
-interface ClearAreaParams { bot?: BotRef; target: Region; edit?: Edit; awaitMs?: number; }
+interface ClearAreaParams {
+    bot?: BotRef;
+    target: Region;
+    edit?: Edit;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
+    awaitMs?: number;
+}
 type ClearAreaSummary =
     | { kind: 'clearArea';
         from: BlockPosition;
@@ -1579,6 +1590,8 @@ interface ConstructParams {
     bot?: BotRef;
     /** tower: pillar straight up. bridge: sneak forward placing a block under each step. */
     structure: Construction;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type ConstructResult =
@@ -1614,6 +1627,8 @@ interface CraftParams {
     /** The item to end up with, e.g. minecraft:wooden_pickaxe. */
     item: string;
     count?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type CraftResult =
@@ -1659,6 +1674,8 @@ interface ElytraFlyParams {
     groundFallback?: boolean;
     /** groundFallback: accept any cell this close to pos. */
     near?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type ElytraFlyResult =
@@ -1712,6 +1729,8 @@ interface EscapeParams {
     bot?: BotRef;
     /** Feet Y to reach. Below the feet digs a stair down instead. Omitted: 32 above the feet; open sky ends a climb sooner. */
     targetY?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type EscapeResult =
@@ -1740,6 +1759,8 @@ interface ExploreParams {
     centerZ: number;
     /** Chunks to visit before succeeding. */
     maxChunks?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type ExploreResult =
@@ -1769,6 +1790,8 @@ interface FarmParams {
     crops?: Crop[];
     /** Put the seed back on the farmland after each harvest. */
     replant?: boolean;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type FarmResult =
@@ -1909,6 +1932,8 @@ interface FollowParams {
     giveUpTicks?: number;
     /** goto's route conditions, without via, an entity leash anchor or fly: it already tracks an entity. */
     route?: Route;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type FollowResult =
@@ -1974,6 +1999,8 @@ interface GotoParams {
     includePath?: boolean;
     /** Walk a preview's route; its target and route come from the preview, which the same bot made. */
     planId?: string;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type GotoResult =
@@ -2040,6 +2067,8 @@ interface LookAtParams {
     yaw?: number;
     /** With yaw; positive looks down. */
     pitch?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     /** A smooth look only: wait for it to settle. */
     awaitMs?: number;
 }
@@ -2074,6 +2103,8 @@ interface MineParams {
     quantity?: number;
     /** Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting. */
     radius?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type MineResult =
@@ -2160,6 +2191,8 @@ interface RunAwayParams {
     /** Omitted: where the body stands. */
     from?: BlockPosition;
     minDist?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type RunAwayResult =
@@ -2962,6 +2995,8 @@ interface SleepParams {
     pos?: BlockPosition;
     /** Search radius around the body. */
     radius?: number;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type SleepResult =
@@ -2992,6 +3027,8 @@ interface SmeltParams {
     count?: number;
     /** Omitted: picked from the inventory by burn time. */
     fuel?: string;
+    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
+    temporary?: boolean;
     awaitMs?: number;
 }
 type SmeltResult =

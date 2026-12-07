@@ -9,6 +9,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
+import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.event.EventBlockingApi;
 import net.magicterra.worlddriver.api.methods.event.EventContracts;
@@ -38,9 +39,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The body's skills and state events a caller drives itself, on the client's real player: the events that say what
- * happened to the body, eating to the end beside a walk, a totem put in the offhand, a respawn, and a fight that only
- * hits back. The client's player rather than a server bot, because the events and the respawn are the client's, and the
- * hit-back fight belongs to the client's combat chain.
+ * happened to the body, eating to the end beside a walk, a walk that waits under a temporary one, a totem put in the
+ * offhand, a respawn, and a fight that only hits back. The client's player rather than a server bot, because the events
+ * and the respawn are the client's, and the hit-back fight belongs to the client's combat chain.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -280,6 +281,50 @@ class BodySkillTest {
         game.check(killedAt >= 0, "the zombie three blocks off was not killed: " + nearHealth);
         game.check(won instanceof Responses.Succeeded<?>, "hitBack did not end after its kill: " + won);
         rig.cancel();
+    }
+
+    /**
+     * A walk the length of a stone strip, and a temporary walk to the strip's side started on the way: the long walk
+     * waits while the short one runs, then carries on from where the body stands and arrives.
+     */
+    @Test
+    void clientTemporaryWalkResumesTheWalkItPaused(
+            Game game, Client client, Player player, @Plot.Centered Plot plot, TestReporter reporter) {
+        plot.fill(-7, 0, -4, 7, 0, 4, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(-6, 1, 0), -90f);
+        holdLastNode(rig);
+        rig.sync(20);
+        BlockPos side = plot.at(-2, 1, 3);
+        BlockPos end = plot.at(6, 1, 0);
+        String walk = rig.startGoTo(Targets.block(end)).actionId();
+        rig.sync(10);
+        String aside = Calls.started(
+                        "temporary walk aside",
+                        rig.tasks()
+                                .goTo(new GotoContracts.Params(
+                                        SELF,
+                                        Optional.of(Targets.block(side)),
+                                        false,
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        false,
+                                        Optional.empty(),
+                                        true,
+                                        0)))
+                .actionId();
+        Responses.ActionSnapshot<Object> asideEnd = awaitEnd(client, rig, aside, 200, null);
+        BlockPos at = player.onServer(p -> p.blockPosition());
+        Responses.ActionSnapshot<Object> walkMidway = awaitEnd(client, rig, walk, 0, null);
+        game.check(asideEnd instanceof Responses.Succeeded<?>, "the temporary walk did not arrive: " + asideEnd);
+        game.check(at.closerThan(side, 2), "the temporary walk ended away from its goal: " + at);
+        game.check(
+                walkMidway instanceof Responses.Running<?>,
+                "the paused walk ended under the temporary one: " + walkMidway);
+        Responses.ActionSnapshot<Object> walkEnd = awaitEnd(client, rig, walk, 300, null);
+        BlockPos last = player.onServer(p -> p.blockPosition());
+        reporter.publishEntry("aside at / walk end at", at + " / " + last);
+        game.check(walkEnd instanceof Responses.Succeeded<?>, "the paused walk did not resume and arrive: " + walkEnd);
+        game.check(last.closerThan(end, 2), "the resumed walk ended away from its goal: " + last);
     }
 
     /**

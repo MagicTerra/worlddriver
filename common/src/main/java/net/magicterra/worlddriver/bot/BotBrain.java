@@ -596,12 +596,15 @@ public final class BotBrain {
     }
 
     /**
-     * {@link #startProcess} for an accepted action, which the user task chain ends with the process; a process for the
-     * hand alone goes to the hand instead, beside the task.
+     * {@link #startProcess} for an accepted action, which the user task chain ends with the process; {@code temporary}
+     * pauses the held task under it instead of replacing it. A process for the hand alone goes to the hand instead,
+     * beside the task.
      */
-    public void startAction(BotProcess next, ActionHandle action) {
+    public void startAction(BotProcess next, ActionHandle action, boolean temporary) {
         if (next.handOnly()) {
             hand.start(next, ActionTickets.of(action));
+        } else if (temporary) {
+            userTask.pushProcess(next, ActionTickets.of(action));
         } else {
             userTask.setProcess(next, ActionTickets.of(action));
         }
@@ -711,7 +714,8 @@ public final class BotBrain {
         BotProcess c = userTask.process();
         CancelRouting.Plan plan = CancelRouting.resolve(which, c != null ? c.kind() : null, scheduler.chains());
         if (plan.cancelUserProcess()) {
-            userTask.cancel(USER_CANCEL);
+            // The task the caller sees running; one paused under it carries on.
+            userTask.cancelTop(USER_CANCEL);
         }
         for (Chain target : plan.episodeTargets()) {
             target.cancelEpisode(body, USER_CANCEL);

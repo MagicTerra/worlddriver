@@ -577,7 +577,14 @@ class MobFightTest {
                 "follow the marker",
                 bot.tasks()
                         .follow(new MoveContracts.FollowParams(
-                                bot.ref(), new MoveContracts.QuarryType(MARKER), radius, 0, 0, Optional.empty(), 0)));
+                                bot.ref(),
+                                new MoveContracts.QuarryType(MARKER),
+                                radius,
+                                0,
+                                0,
+                                Optional.empty(),
+                                false,
+                                0)));
     }
 
     /** How the navigator's last walk ended, or null while it is still walking; the next re-goal clears it. */

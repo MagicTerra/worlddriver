@@ -393,6 +393,28 @@ public final class BotState {
             parkourTakeoff = null;
         }
 
+        /** What a run's slot read as its process was paused under another; {@link #resume} puts it back. */
+        public record Paused(String goal, BlockPos target, long startedAtMs, String lastError) {}
+
+        /**
+         * The run's process is paused under another: clear the slot back to idle, so that a run of the same kind on top
+         * claims it, and keep what it read.
+         */
+        public Paused pause() {
+            Paused p = new Paused(goal, target, startedAtMs, lastError);
+            reset();
+            return p;
+        }
+
+        /** The paused run's process runs again: the slot is on and reads as it did when the run was paused. */
+        public void resume(Paused p) {
+            active = true;
+            goal = p.goal();
+            target = p.target();
+            startedAtMs = p.startedAtMs();
+            lastError = p.lastError();
+        }
+
         /** Clears the slot back to idle; {@code lastError} and the last verdict are kept across it. */
         public void reset() {
             active = false;
