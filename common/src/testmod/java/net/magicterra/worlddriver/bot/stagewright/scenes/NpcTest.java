@@ -163,6 +163,53 @@ class NpcTest {
         game.check(allClear, "the NPC clears a one-block gap at every walking pace: " + out);
     }
 
+    /**
+     * A three-block gap, too wide for a body at a zombie's pace, over a closed pit four deep. Nothing on the near side
+     * reaches the far one, so the NPC stays on the near side rather than drop into the pit toward its goal.
+     */
+    @Test
+    void npcKeepsOutOfAPitItCannotLeave(Game game, @Plot.Centered @Plot.Size(32) Plot plot, TestReporter reporter) {
+        stage(game);
+        plot.fill(-3, -4, -2, 7, -4, 2, Blocks.STONE);
+        plot.fill(-3, -3, -2, 7, 0, -2, Blocks.STONE);
+        plot.fill(-3, -3, 2, 7, 0, 2, Blocks.STONE);
+        plot.fill(-3, 0, -1, 0, 0, 1, Blocks.STONE);
+        plot.fill(4, 0, -1, 7, 0, 1, Blocks.STONE);
+        BlockPos goal = plot.at(6, 1, 0);
+        Npc npc = Staging.drivenPiglin(game, plot.at(-2, 1, 0));
+        npc.runOnServer(m -> m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(ZOMBIE_SPEED));
+        game.ticks(SETTLE_STEPS);
+        game.runOnServer(s -> Calls.started(
+                "goto across the gap",
+                game.api(BotTaskBlockingApi::of)
+                        .goTo(new GotoContracts.Params(
+                                npc.ref(),
+                                Optional.of(Targets.block(goal)),
+                                false,
+                                Optional.empty(),
+                                Optional.empty(),
+                                false,
+                                Optional.empty(),
+                                false,
+                                0))));
+        double[] lowest = {npc.onServer(Mob::getY)};
+        int[] t = {0};
+        game.await().within(140).as("the NPC spends its 120 ticks").until(() -> {
+            lowest[0] = Math.min(lowest[0], npc.onServer(Mob::getY));
+            return ++t[0] >= 120;
+        });
+        String ended = game.onServer(s -> {
+            Mob e = npc.onServer(m -> m);
+            String where = String.format(
+                    Locale.ROOT, "lowest y %.2f above the floor, at %s", lowest[0] - goal.getY(), e.blockPosition());
+            game.api(ControlBlockingApi::of).roster(new ControlContracts.Remove(npc.ref()));
+            e.discard();
+            return where;
+        });
+        reporter.publishEntry("npc.pit", ended);
+        game.check(lowest[0] >= goal.getY() - 0.01, "the NPC dropped into the pit: " + ended);
+    }
+
     /** Eight cells of water three deep between two banks; the course ends in the last water cell. */
     @Test
     void npcSwimsAcrossOpenWater(Game game, @Plot.Centered @Plot.Size(32) Plot plot, TestReporter reporter) {

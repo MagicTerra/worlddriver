@@ -2204,7 +2204,7 @@ public final class PathFinder {
                 segmentReason = "frontier-forward";
                 return bestFrontier;
             }
-            Node seg = selectSegment(bestSoFar, start);
+            Node seg = selectSegment(bestSoFar, start, open.isEmpty());
             if (seg != null) {
                 segmentReason = "goalward-bestSoFar";
                 return seg;
@@ -2266,7 +2266,10 @@ public final class PathFinder {
                 segmentReason = "escape-farthest";
                 return bestEscapeSafe;
             }
-            if (open.isEmpty() && bestEscape != null && bestEscapeD2 > (long) MIN_DIST_PATH * MIN_DIST_PATH) {
+            if (open.isEmpty()
+                    && bestEscape != null
+                    && bestEscapeD2 > (long) MIN_DIST_PATH * MIN_DIST_PATH
+                    && !dropsOnTheWay(bestEscape)) {
                 segmentReason = "escape-farthest-exhausted";
                 return bestEscape;
             }
@@ -2369,9 +2372,12 @@ public final class PathFinder {
      * Incremental cost backoff selection: walk the coefficients from most conservative (smallest, weights travelled
      * cost heavily) to most aggressive, returning the first candidate that travelled at least {@link #MIN_DIST_PATH}
      * blocks from the start. Returns null when no candidate made real progress (we're boxed in) — caller treats that as
-     * "no path" rather than committing to a segment that goes nowhere.
+     * "no path" rather than committing to a segment that goes nowhere. When {@code exhausted}, every cell reachable
+     * from the start was searched and the goal is not among them, so a candidate that {@link #dropsOnTheWay} is
+     * skipped: it can only strand the body below, as a driven piglin that dropped four blocks toward a gap it could not
+     * cross was stranded in the pit under it.
      */
-    private static Node selectSegment(Node[] bestSoFar, BlockPos start) {
+    private static Node selectSegment(Node[] bestSoFar, BlockPos start, boolean exhausted) {
         // (Anti-backtrack A/B-INCONCLUSIVE 2026-06-06: preferring the best-effort node that
         // REDUCES h — to stop the chain committing to backward/sideways hops — only helped
         // marginally and noisily. The real backtrack cause in dense jungle is the SEARCH
@@ -2384,11 +2390,21 @@ public final class PathFinder {
             if (n == null) {
                 continue;
             }
-            if (n.pos.distSqr(start) > minSq) {
+            if (n.pos.distSqr(start) > minSq && !(exhausted && dropsOnTheWay(n))) {
                 return n;
             }
         }
         return null;
+    }
+
+    /** Whether the plan to {@code n} goes down two blocks or more in one move, which no walk undoes. */
+    private static boolean dropsOnTheWay(Node n) {
+        for (Node c = n; c.parent != null; c = c.parent) {
+            if (c.parent.pos.getY() - c.pos.getY() >= 2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

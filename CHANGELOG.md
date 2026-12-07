@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   landing from the lip on, as it already did for a fall onto a ladder, and a body falling along a fall edge is measured
   across rather than down. A fall into water is left as it was: it hurts at no height, and pulling the body back onto
   the column only spent its speed, so it sank to the bottom of the pool.
+- **A goto that cannot reach its goal does not drop into a pit on the way.** When every cell the body can reach has been
+  searched and the goal is not among them, the part-way plan it commits no longer goes down two blocks or more in one
+  move. A driven piglin that could not cross a gap walked off its edge and stood in the pit under it; now it stays on
+  the near side.
 - **A driven mob leaps a one-block gap.** A mob walks slower than a player's sprint, so its plans had no leaps at all: at
   a one-block gap it planned the drop into the pit below, and got across only by overrunning that plan. A piglin at its
   own pace, a zombie's, and slower still cleared one from the lip, so a plan for any body now has that leap; the wider
