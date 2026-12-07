@@ -175,8 +175,12 @@ public final class DrivePhase {
      */
     private static final double PARKOUR_MIN_TAKEOFF_SPEED = 0.08;
 
-    /** Below this horizontal speed a bot on a leap's launch cell is not running at the lip, and jumps where it is. */
-    private static final double LIP_HOLD_MIN_SPEED = 0.1;
+    /**
+     * Below this horizontal speed a bot on a leap's launch cell is pinned rather than walking, and jumps where it is. A
+     * body slower than a player walks at its own pace well under a player's walk: a piglin slowed to 0.18 came to its
+     * takeoff at 0.065 a tick, jumped a block short of the lip, and fell into the gap.
+     */
+    private static final double LIP_HOLD_MIN_SPEED = 0.03;
 
     /**
      * Horizontal speed from which a body counts as running: a one-block drop across a one-block gap is run off rather
@@ -2489,8 +2493,9 @@ public final class DrivePhase {
      * A running bot on a straight leap's launch cell holds the jump until the next tick would carry it to the lip. It
      * jumped the moment it stood on the cell instead: on the parkour course the three-block jump left from 1018.02, 0.7
      * short of the lip at 1019, and came down 0.25 short of the far side. A bot too slow to be running keeps the jump,
-     * so a pinned one is never held down. A diagonal leap is held only from short of its launch cell, onto it
-     * ({@link ControlConfig#navigatorLeapFromCellEdge}).
+     * so a pinned one is never held down. A leap whose node comes up with the body still on the cell before its launch
+     * is held until the body stands on the launch cell; a straight one fired there a block short of its lip
+     * ({@link ControlConfig#navigatorLeapFromCellEdge} for a diagonal one).
      */
     private static boolean shortOfLip(Navigator nav, LivingEntity p, BlockPos foot, BlockPos wp) {
         if (!ControlConfig.navigatorLeapFromLip || !p.onGround() || nav.route.step() <= 0) {
@@ -2508,11 +2513,9 @@ public final class DrivePhase {
             double toLip = dx == 0 ? (lip - p.getZ()) * dz : (lip - p.getX()) * dx;
             return toLip > speed + LIP_HOLD_MARGIN;
         }
-        // A diagonal leap whose node came up with the body still on the cell before the launch: held until the body
-        // stands on the launch cell, so the take-off no longer falls wherever the tick the node came up did.
-        return ControlConfig.navigatorLeapFromCellEdge
-                && dx != 0
-                && dz != 0
+        // A leap whose node came up with the body still on the cell before the launch: held until the body stands on
+        // the launch cell, so the take-off no longer falls wherever the tick the node came up did.
+        return (dx == 0 || dz == 0 || ControlConfig.navigatorLeapFromCellEdge)
                 && !foot.equals(launch)
                 && foot.getY() == launch.getY()
                 && Math.abs(foot.getX() - launch.getX()) + Math.abs(foot.getZ() - launch.getZ()) == 1

@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once nothing near presses the body, after up to 100 ticks picking up what its kills dropped. A caller that decides
   when to hit back had only `defend`, which chases a mob across the map. For the client's own player only, as the
   combat chain that judges it is.
+- **A leap is jumped from its lip, at any walking pace.** A body slower than a player's walk counted as stuck and jumped
+  where it stood, and a straight leap whose node came up while the body was still on the cell before its launch jumped
+  from there. Either way the jump left a block short of the lip and could come down in the gap.
 - **`autoEat` eats food kept in the bag.** It only looked in the hotbar, so a bot with its cooked meat in the main
   inventory stayed hungry and stopped healing. With no food in the hotbar it now takes the first food from the bag into
   the hand and eats it.
