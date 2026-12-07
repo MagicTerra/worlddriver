@@ -35,6 +35,17 @@ public final class Hotbar {
         return -1;
     }
 
+    /** The first edible item in the main inventory, past the hotbar, or null. */
+    public static Item bagFood(Player p) {
+        Inventory inv = p.getInventory();
+        for (int s = Inventory.getSelectionSize(); s < inv.items.size(); s++) {
+            if (isFood(inv.items.get(s))) {
+                return inv.items.get(s).getItem();
+            }
+        }
+        return null;
+    }
+
     /** Whether the stack is a non-empty item with a food component; null reads as not food. */
     public static boolean isFood(ItemStack stk) {
         return stk != null && !stk.isEmpty() && stk.get(DataComponents.FOOD) != null;

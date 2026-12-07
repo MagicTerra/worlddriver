@@ -236,6 +236,29 @@ class ReflexTest {
         assertTrue(on[0] > 10, "with autoEat on the bot did not eat in 200 ticks: food=" + on[0] + " bread=" + on[1]);
     }
 
+    /** Hungry with the hotbar full of dirt and the bread in the bag: the bot takes the bread into its hand and eats. */
+    @Test
+    void autoEatEatsFoodFromTheBag(Game game, @Plot.Centered Plot plot, TestReporter reporter) {
+        Settings settings = Settings.pin(game);
+        SceneBot bot = onFloor(game, plot);
+        bot.give(Items.DIRT, 64 * 9).give(Items.BREAD, 4);
+        int breadSlot =
+                game.onServer(s -> bot.player().getInventory().findSlotMatchingItem(new ItemStack(Items.BREAD)));
+        game.runOnServer(s -> bot.player().getFoodData().setFoodLevel(10));
+        settings.set("autoEat", true);
+        int[] on = game.onServer(s -> {
+            int t = 0;
+            for (; t < 200 && bot.player().getFoodData().getFoodLevel() <= 10; t++) {
+                bot.tick();
+            }
+            return new int[] {bot.player().getFoodData().getFoodLevel(), bot.count(Items.BREAD), t};
+        });
+        reporter.publishEntry("bread.slot", String.valueOf(breadSlot));
+        reporter.publishEntry("on.food/bread/ticks", on[0] + SLASH + on[1] + SLASH + on[2]);
+        assertTrue(breadSlot >= 9, "the bread was not staged in the bag: slot " + breadSlot);
+        assertTrue(on[0] > 10, "with the bread in the bag the bot did not eat in 200 ticks: food=" + on[0]);
+    }
+
     // ---------------------------------------------------------------- autoEquip
 
     /**

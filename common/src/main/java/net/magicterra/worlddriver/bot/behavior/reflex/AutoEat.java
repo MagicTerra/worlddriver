@@ -5,6 +5,7 @@ import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.Hotbar;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -22,8 +23,9 @@ public final class AutoEat {
 
     /**
      * Hold the use intent on a food item until the player is full. Triggers below
-     * {@link BehaviorConfig#autoEatFoodThreshold}; releases at food=20. Looks for the food in the hotbar first; swaps
-     * to it if the held slot is not edible. Won't run while a process owns the use intent (the host gates the call).
+     * {@link BehaviorConfig#autoEatFoodThreshold}; releases at food=20. Looks for the food in the hotbar first, then in
+     * the rest of the bag; swaps to it if the held slot is not edible. Won't run while a process owns the use intent
+     * (the host gates the call).
      */
     public void tick(Body body) {
         Player p = body.asPlayer();
@@ -45,16 +47,21 @@ public final class AutoEat {
         ItemStack held = p.getMainHandItem();
         if (!Hotbar.isFood(held)) {
             int slot = Hotbar.foodSlot(p);
-            if (slot < 0) {
+            Item bag = slot < 0 ? Hotbar.bagFood(p) : null;
+            if (slot < 0 && bag == null) {
                 if (eating) {
                     hands.commandUseItem(false);
                     eating = false;
                 }
                 return;
             }
-            // Switch hotbar slot; defer the use hold until next tick so the held item
-            // change is visible to the integrated server first.
-            hands.setSelectedSlot(slot);
+            // Defer the use hold until next tick so the held item change is visible to the integrated server first.
+            if (slot >= 0) {
+                hands.setSelectedSlot(slot);
+            } else {
+                // Food kept only in the bag is still food: a bot carrying its meat there went hungry for a minute.
+                hands.holdItem(bag);
+            }
             return;
         }
         hands.commandUseItem(true);
