@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   needs a sprint, keeps the item in hand instead of swapping in a tool, and goes on once the hold ends (a guard that
   keeps the body out of the void or the water still takes a block into the hand, since staying alive beats a bite); its
   stall clocks run at a fifth of their rate meanwhile, as using an item slows a player to a fifth of its pace.
+- **A body starts no sprint while it uses an item**, which a player cannot do either; a sprint already running goes on.
 - **A task can be run over another instead of replacing it.** With `temporary: true` a body task on self pauses the
   running task, which resumes, replanned from where the body stands, once the temporary one ends however it ends. Tasks
   stack, the same kind too; cancelling the one on top resumes the one under it, and a task started without `temporary`

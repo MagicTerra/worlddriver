@@ -392,7 +392,10 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
      */
     @Override
     public void commandSprint(boolean v) {
-        fp.setSprinting(v);
+        // As on a client: no sprint starts while an item is in use, and one already running goes on.
+        if (!(v && !fp.isSprinting() && fp.isUsingItem())) {
+            fp.setSprinting(v);
+        }
     }
 
     @Override

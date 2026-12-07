@@ -135,7 +135,9 @@ public final class ClientPlayerBody implements Body, Equipment, Attack, BlockInt
 
     @Override
     public void commandSprint(boolean v) {
-        if (player != null) {
+        // Vanilla starts no sprint while an item is in use and keeps one already running; the flag set here skips
+        // that check, so it is made here.
+        if (player != null && !(v && !player.isSprinting() && player.isUsingItem())) {
             player.setSprinting(v);
         }
     }
