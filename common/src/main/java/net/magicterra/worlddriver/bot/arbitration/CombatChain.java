@@ -281,7 +281,7 @@ public final class CombatChain implements Chain {
                 dropProcess(body, "the autoFight anchor changed");
             }
             if (area == null) {
-                autoWanted = hitBackWanted(p);
+                autoWanted = hitBackWanted(p, hitBack);
                 return autoWanted ? Priorities.COMBAT : 0f;
             }
             area.update(p);
@@ -303,17 +303,29 @@ public final class CombatChain implements Chain {
     }
 
     /**
-     * Whether an {@code autoFight} with no anchor has a mob to answer: before the fight, one {@link HitBack#presses};
-     * during it, any not calm still allowed within the fight's area, so a zombie knocked a step back is not let go only
-     * to start the fight again a tick later.
+     * Whether an {@code autoFight} with no anchor has a mob to answer: until the fight takes a target, one
+     * {@link HitBack#presses}, which a {@code hitBack} order's fight, there from the order on, is held to too; after,
+     * any not calm still allowed within the fight's area, so a zombie knocked a step back is not let go only to start
+     * the fight again a tick later.
      */
-    private boolean hitBackWanted(LivingEntity p) {
-        boolean fighting = process != null && process.area() == hitBack;
+    private boolean hitBackWanted(LivingEntity p, FightArea area) {
+        boolean fighting = process != null && process.area() == area && process.engaged();
         return state.threats.current().threats().stream()
-                .anyMatch(t -> !hitBack.gaveUp(t.entity())
+                .anyMatch(t -> !area.gaveUp(t.entity())
                         && (fighting
-                                ? !HitBack.calm(p, t) && hitBack.allows(p, t.entity(), process.isWith(t.entity()))
+                                ? !HitBack.calm(p, t) && area.allows(p, t.entity(), process.isWith(t.entity()))
                                 : HitBack.presses(p, t)));
+    }
+
+    /**
+     * Whether this tick's fight may take a target: an order always may, except a {@code hitBack} order, which answers
+     * only what {@link #hitBackWanted} does, and ends once nothing does.
+     */
+    private boolean mayTakeTarget(LivingEntity p) {
+        if (intentMode == null) {
+            return autoWanted || process.area() == null;
+        }
+        return intentArea == null || intentArea.goesBack() || hitBackWanted(p, intentArea);
     }
 
     /** Where {@code autoFight} stays, or null for anywhere; kept while the settings are, for what it remembers. */
@@ -333,6 +345,9 @@ public final class CombatChain implements Chain {
     public void tick(Body body, WorldView w, BotState st) {
         if (process == null) {
             if (intentMode != null) {
+                if (intentArea != null && !intentArea.goesBack()) {
+                    intentArea.startAt(body.entity());
+                }
                 process = new CombatProcess(intentMode, intentId, intentType, intentArea);
             } else {
                 // Auto-fight: clear everything in range. Fresh engagement → reset stats.
@@ -349,7 +364,7 @@ public final class CombatChain implements Chain {
             }
             process.attach(st);
         }
-        process.fightOn(intentMode != null || process.area() == null || autoWanted);
+        process.fightOn(mayTakeTarget(body.entity()));
         boolean done = process.tick(body, w, st);
         if (done) {
             String failure = process.failure();

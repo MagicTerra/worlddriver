@@ -46,7 +46,8 @@ public final class CombatContracts {
                     "Fight hostiles until the target dies or the area is clear: close to weapon range and swing only "
                             + "at full attack strength, jumping for crits; with a bow or crossbow in hand keep the "
                             + "kiteDistance setting and fire at full draw. On self it outranks goto and mine, which "
-                            + "resume afterwards; the autoFight setting does this unasked.")
+                            + "resume afterwards; the autoFight setting does this unasked. hitBack is autoFight with no "
+                            + "anchor, as an order: it ends when nothing near is pressing the body.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.WORLD_WRITE)
             .mayWait();
 
@@ -60,11 +61,16 @@ public final class CombatContracts {
         /** Retaliate only against mobs targeting the body. */
         DEFEND,
         /** One target, named by {@code target}. */
-        KILL;
+        KILL,
+        /**
+         * Answer only a mob that hit the body or one close by that can see it, stay within six blocks of where the
+         * fight began, leave calm neutral mobs alone, and stay put afterwards. self only.
+         */
+        HIT_BACK;
 
         @Override
         public String wireName() {
-            return name().toLowerCase(Locale.ROOT);
+            return this == HIT_BACK ? "hitBack" : name().toLowerCase(Locale.ROOT);
         }
     }
 
@@ -117,6 +123,9 @@ public final class CombatContracts {
             }
             if (mode != Mode.KILL && target.isPresent()) {
                 at.field("target").fail(ApiIssue.Code.INVALID_VALUE, mode.wireName() + " picks its own targets");
+            }
+            if (mode == Mode.HIT_BACK && leash.isPresent()) {
+                at.field("leash").fail(ApiIssue.Code.INVALID_VALUE, "hitBack keeps to where its fight begins");
             }
         }
     }

@@ -329,6 +329,8 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private Integer lockedId;
 
+    private boolean engaged; // the fight has taken a target at least once
+
     private boolean lockWasAlive; // last-seen liveness of the locked target
 
     private int lostTicks; // consecutive ticks the locked target was unseen
@@ -437,6 +439,11 @@ public final class CombatProcess implements BotProcess, Navigating {
     /** Where the fight stays, or null for anywhere. */
     public FightArea area() {
         return area;
+    }
+
+    /** Whether the fight has taken a target yet; an order's fight exists before it has. */
+    public boolean engaged() {
+        return engaged;
     }
 
     /** Whether the fight is with {@code e} now. */
@@ -801,6 +808,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         Entity next = fightOn ? pick(p) : null;
         if (next != null) {
             lockedId = next.getId();
+            engaged = true;
             if (area != null) {
                 area.begin();
             }

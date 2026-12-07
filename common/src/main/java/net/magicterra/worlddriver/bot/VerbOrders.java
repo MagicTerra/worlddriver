@@ -46,6 +46,7 @@ import net.magicterra.worlddriver.bot.behavior.ExploreProcess;
 import net.magicterra.worlddriver.bot.behavior.FarmProcess;
 import net.magicterra.worlddriver.bot.behavior.FightArea;
 import net.magicterra.worlddriver.bot.behavior.FollowProcess;
+import net.magicterra.worlddriver.bot.behavior.HitBack;
 import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.LookProcess;
@@ -184,6 +185,10 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("combat");
         }
+        if (p.mode() == CombatContracts.Mode.HIT_BACK) {
+            // Which mob presses the body is the combat chain's question, and only the client's player has that chain.
+            return new Refuse<>(RefusalReason.UNSUPPORTED_CAPABILITY, "hitBack is for self only");
+        }
         return new Start<>(
                 new CombatProcess(mode(p.mode()), entityId(p), entityType(p), area(p)),
                 () -> new CombatContracts.Fought(p.mode(), p.target()));
@@ -191,6 +196,9 @@ public final class VerbOrders {
 
     /** Where a combat request keeps its fight, or null for anywhere. */
     public static FightArea area(CombatContracts.Params p) {
+        if (p.mode() == CombatContracts.Mode.HIT_BACK) {
+            return FightArea.hitBack(HitBack.RADIUS);
+        }
         if (p.leash().isEmpty()) {
             return null;
         }
@@ -206,7 +214,7 @@ public final class VerbOrders {
     /** The combat mode the request names. */
     public static CombatProcess.Mode mode(CombatContracts.Mode m) {
         return switch (m) {
-            case ENGAGE -> CombatProcess.Mode.ENGAGE;
+            case ENGAGE, HIT_BACK -> CombatProcess.Mode.ENGAGE;
             case DEFEND -> CombatProcess.Mode.DEFEND;
             case KILL -> CombatProcess.Mode.KILL;
         };
