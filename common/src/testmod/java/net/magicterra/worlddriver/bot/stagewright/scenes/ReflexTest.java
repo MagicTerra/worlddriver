@@ -314,7 +314,13 @@ class ReflexTest {
                     "look",
                     bot.interact()
                             .lookAt(new InteractContracts.LookParams(
-                                    bot.ref(), Optional.empty(), Optional.of(yaw), Optional.of(0.0), false, 0)));
+                                    bot.ref(),
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    Optional.of(yaw),
+                                    Optional.of(0.0),
+                                    Optional.empty(),
+                                    0)));
             double maxY = fp.getY();
             for (int t = 0; t < 40; t++) {
                 bot.tick();

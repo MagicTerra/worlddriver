@@ -22,7 +22,7 @@ import net.magicterra.worlddriver.game.body.Body;
 import org.junit.jupiter.api.Test;
 
 /** The hand runs one order at a time beside the task, and ends its action however the order ends. */
-class HandChannelTest {
+class SideChannelTest {
 
     /** A hand order that ends on its {@code after}-th tick with {@code failure}. */
     private static final class Hold implements BotProcess {
@@ -65,7 +65,7 @@ class HandChannelTest {
 
     private final BotState st = new BotState();
 
-    private final HandChannel hand = new HandChannel();
+    private final SideChannel hand = new SideChannel();
 
     private ActionHandle admit() {
         return ((ActionRegistry.Admitted)

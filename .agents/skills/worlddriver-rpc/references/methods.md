@@ -185,7 +185,7 @@ Put an item in the main hand: select its hotbar slot, or swap it up from anywher
 
 ### `mc.bot.lookAt`
 
-Aim the view at a block or at explicit angles. Answers done, already facing that way; with the smoothLook setting on it instead pans over the next ticks as an action, which replaces the body's task like any other. On self the server's copy of the player turns a tick later, so mc.observe.player reads the old look until then.
+Aim the view at a block, an entity or explicit angles. Answers done, already facing that way; with the smoothLook setting on it instead pans over the next ticks as an action, which replaces the body's task like any other. On self the server's copy of the player turns a tick later, so mc.observe.player reads the old look until then. With hold the view keeps on the target as an action on the view that runs beside the body's task; a new hold replaces the last one, and so does a fight. It ends at hold's ticks, when the entity dies, unloads or leaves tracking range, or when cancelled (process holdLook). While it holds, a walk steers with the movement keys alone on level ground, drops and one-block steps, without sprinting unless the view faces the way it goes; a step that digs, places, jumps a gap, swims or climbs takes the view back for itself, which mc.bot.status reports as view.yielded.
 
 - Params: `LookAtParams`; reply: `LookAtResponse`
 - Effects: body_task; may wait
@@ -1342,7 +1342,7 @@ type BunkerResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
-type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'dodge' | 'drownEscape';
+type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'holdLook' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'dodge' | 'drownEscape';
 interface CancelParams {
     /** Cancel this action, on whichever bot runs it. */
     actionId?: string;
@@ -1381,6 +1381,7 @@ type CombatMode = 'engage' | 'defend' | 'kill' | 'hitBack';
 type CombatTarget =
     | { kind: 'entity'; entityId: number; }
     | { kind: 'entityType'; type: string; };
+type LookHoldEnd = 'ticks' | 'targetGone';
 type UseHoldEnd = 'ticks' | 'consumed' | 'screen';
 type ActionResult =
     | { kind: 'clearArea';
@@ -1443,6 +1444,7 @@ type ActionResult =
     | { kind: 'elytraFly'; mode: FlightMode; fireworks: boolean; }
     | { kind: 'combat'; mode: CombatMode; target?: CombatTarget; }
     | { kind: 'lookAt'; yaw: number; pitch: number; }
+    | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; }
     | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
 type AnyAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
@@ -2044,21 +2046,28 @@ type HoldItemResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
+interface LookHold {
+    /** Let go after this many ticks. */
+    ticks?: number;
+}
 interface LookAtParams {
     bot?: BotRef;
     /** Face the middle of this block. */
     pos?: BlockPosition;
+    /** Face this entity's eyes, instead of pos. */
+    entityId?: number;
     /** With pitch, instead of pos. */
     yaw?: number;
     /** With yaw; positive looks down. */
     pitch?: number;
-    /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
-    temporary?: boolean;
-    /** A smooth look only: wait for it to settle. */
+    /** Keep looking there, as an action on the view that runs beside the body's task. */
+    hold?: LookHold;
+    /** A smooth look or a hold: wait for it to end. */
     awaitMs?: number;
 }
 type LookAtResult =
-    | { kind: 'lookAt'; yaw: number; pitch: number; };
+    | { kind: 'lookAt'; yaw: number; pitch: number; }
+    | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; };
 type LookAtAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: LookAtResult; }
@@ -3021,6 +3030,12 @@ interface BotSummary {
     busy: boolean;
 }
 interface HandOrder { kind: string; actionId: string; }
+interface ViewOrder {
+    kind: string;
+    actionId: string;
+    /** The walk faced its own way on the last tick: a step that digs, places, jumps a gap, swims or climbs. */
+    yielded: boolean;
+}
 interface ProcessEnd { kind: string; error?: string; }
 interface ProcessSlot {
     active: boolean;
@@ -3094,6 +3109,8 @@ interface BotStatus {
     activeProcess?: string;
     /** The hand's own order while one runs beside the task: a held use. Absent when the hand is free. */
     hand?: HandOrder;
+    /** The view's own order while one runs beside the task: a held look. Absent when the view is free. */
+    view?: ViewOrder;
     lastProcessEnd?: ProcessEnd;
     slots: ProcessSlots;
     /** self and the server's bots. */

@@ -27,9 +27,19 @@ That split is why "walk while holding a shield up" works without a concept for i
 everything bid for one slot would have required inventing one.
 
 A caller's own use of the hand takes the same side of the split. `mc.bot.useItem` with `hold`
-runs on the hand (`HandChannel`), beside whatever task holds the movement slot, so a bot eats
+runs on the hand (a `SideChannel`), beside whatever task holds the movement slot, so a bot eats
 while it walks. While a hand order runs, the shield and heal reflexes stand aside: the caller
 chose this use over theirs. A new hand order replaces the last one; there is only one hand.
+
+The view has a side channel of its own. `mc.bot.lookAt` with `hold` keeps the view on an entity,
+a block or fixed angles while the task walks (`HeldView`). The look is worked out before the task
+runs, and goes on the head after it, unless the task needed the head for work of its own: a dig, a
+placement, a shot. The navigator is the one task that shares the head. It decides each tick with
+its own heading on the body, then hands the head back and presses the keys that carry the body the
+same way from the held look (`ViewApart`). That only holds for a step taken by walking: level
+ground, a step down or a fall, one block up. A step that digs, places, leaps, swims or climbs takes
+the view back for that tick, and the status reports the view as yielded. A fight replaces a held
+look, as a new look does, because it aims at its own target.
 
 ### Chains bid a number every tick, and the number is a function of the situation
 
@@ -141,12 +151,15 @@ with a setting, not cancelled, because they have no episode to cancel.
 - `bot/arbitration/CancelRouting.java` — where a cancel is turned into the right chain's clear.
 - `bot/arbitration/UserTaskChain.java` — the foreground slot, the tasks paused under a temporary one,
   and the forced replan on resume.
-- `bot/arbitration/HandChannel.java` — a caller's order for the hand, run beside the movement channel.
+- `bot/arbitration/SideChannel.java` — a caller's order for the hand or the view, run beside the movement
+  channel; `HeldView.java` decides when the held look gets the head.
+- `bot/control/act/ViewApart.java` — the walk's own heading kept while a held look has the view.
 - `bot/behavior/reflex/` — the ambient behaviours and their channel gating.
 - `bot/control/Navigator.java` — the exit classification and the terminal report.
 
 The gate and chain-state matrices are JVM tests: `ChainGateMatrixTest` and `CancelRoutingTest` under
 `bot/arbitration/`, and `WalkVerdictArrivalTest` (the terminal labels) under
-`bot/control/`, with `UserTaskChainLayerTest` and `HandChannelTest` for the stacked tasks and the hand. In
-game, `SchedulerTest.aBunkerRestartedInItsHalfDugShaftSeals` covers a bunker restarted after a cancel, and
-`BodySkillTest` a hold eaten beside a walk and a walk that waits under a temporary one.
+`bot/control/`, with `UserTaskChainLayerTest` and `SideChannelTest` for the stacked tasks and the hand. In
+game, `SchedulerTest.aBunkerRestartedInItsHalfDugShaftSeals` covers a bunker restarted after a cancel,
+`BodySkillTest` a hold eaten beside a walk and a walk that waits under a temporary one, and `ViewHoldTest` a
+walk away from a zombie with the view held on it.

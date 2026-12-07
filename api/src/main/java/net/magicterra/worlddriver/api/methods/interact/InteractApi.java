@@ -16,9 +16,10 @@ public interface InteractApi {
         return InteractApiBinding.calls(registry);
     }
 
-    /** With smoothLook on, a pan that ends as its own action; otherwise a turn within the call. */
+    /** A hold, or with smoothLook on a pan, ends as its own action; otherwise a turn within the call. */
     @Spec(value = InteractContracts.class, spec = "LOOK_AT")
-    CompletionStage<ActionResponse<InteractContracts.Looked>> lookAt(InteractContracts.LookParams p, CallContext ctx);
+    CompletionStage<ActionResponse<InteractContracts.LookOutcome>> lookAt(
+            InteractContracts.LookParams p, CallContext ctx);
 
     /** Puts an item in the main hand, selecting its hotbar slot or swapping it up from the inventory. */
     @Spec(value = InteractContracts.class, spec = "HOLD_ITEM")

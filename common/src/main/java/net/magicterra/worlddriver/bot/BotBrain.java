@@ -31,14 +31,16 @@ import net.magicterra.worlddriver.bot.arbitration.Chain;
 import net.magicterra.worlddriver.bot.arbitration.CombatChain;
 import net.magicterra.worlddriver.bot.arbitration.DodgeChain;
 import net.magicterra.worlddriver.bot.arbitration.DrownEscapeChain;
-import net.magicterra.worlddriver.bot.arbitration.HandChannel;
+import net.magicterra.worlddriver.bot.arbitration.HeldView;
 import net.magicterra.worlddriver.bot.arbitration.PanicChain;
 import net.magicterra.worlddriver.bot.arbitration.ProcessScheduler;
+import net.magicterra.worlddriver.bot.arbitration.SideChannel;
 import net.magicterra.worlddriver.bot.arbitration.Ticket;
 import net.magicterra.worlddriver.bot.arbitration.UserTaskChain;
 import net.magicterra.worlddriver.bot.behavior.BotProcess;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.CombatProcess;
+import net.magicterra.worlddriver.bot.behavior.HoldLookProcess;
 import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.Readiness;
@@ -111,7 +113,10 @@ public final class BotBrain {
     private final ProcessScheduler scheduler = new ProcessScheduler();
 
     /** A caller's order for the hand alone, run beside the movement channel. */
-    private final HandChannel hand = new HandChannel();
+    private final SideChannel hand = new SideChannel();
+
+    /** A caller's held look, run beside the movement channel. */
+    private final HeldView view = new HeldView();
 
     /** This bot's water-bucket clutch, ticked before the scheduler. */
     private final ClutchController clutch = new ClutchController();
@@ -334,6 +339,7 @@ public final class BotBrain {
         arbitrateUse(body, world, c);
         // Said after the hand's tick, so an order that let go this tick no longer holds the walk.
         world.signals().handHeld = hand.process() != null;
+        view.before(body, world, state);
         // autoTotem owns the offhand slot (not the use key) — runs concurrently.
         if (BotConfig.autoTotem) {
             autoTotem.tick(body);
@@ -371,6 +377,7 @@ public final class BotBrain {
         // Immediately after the chain has had its turn, so a caller polling on the next server
         // tick sees the ending rather than one tick of stale "still busy".
         settleLeg();
+        view.after(body, world, schedulerDroveThisTick);
         if (schedulerDroveThisTick) {
             releaseGate.markDirtied();
         }
@@ -542,8 +549,13 @@ public final class BotBrain {
      * beside the task.
      */
     public void startAction(BotProcess next, ActionHandle action, boolean temporary) {
+        if (next instanceof CombatProcess) {
+            fightTakesTheView(action);
+        }
         if (next.handOnly()) {
             hand.start(next, ActionTickets.of(action));
+        } else if (next.viewOnly()) {
+            view.channel.start(next, ActionTickets.of(action));
         } else if (temporary) {
             userTask.pushProcess(next, ActionTickets.of(action));
         } else {
@@ -557,6 +569,7 @@ public final class BotBrain {
         Ticket ticket = ActionTickets.of(action);
         return userTask.cancelAction(ticket, reason)
                 || hand.cancelAction(ticket)
+                || view.channel.cancelAction(ticket)
                 || combatChain.cancelAction(body, ticket);
     }
 
@@ -565,8 +578,18 @@ public final class BotBrain {
         combatChain.cancelAction(body, ActionTickets.of(action));
     }
 
+    /**
+     * A fight aims the body at its target, and a held look it handed back afterwards would swing the view to a target
+     * the caller may have stopped caring about; so the fight replaces the look as a new look would.
+     */
+    private void fightTakesTheView(ActionHandle action) {
+        Ticket fight = ActionTickets.of(action);
+        view.channel.cancel(null, h -> h.supersede(fight.id()));
+    }
+
     /** {@code mc.bot.combat}: take up the fight {@code p} names, ending {@code action} with it. */
     public void engage(CombatContracts.Params p, ActionHandle action) {
+        fightTakesTheView(action);
         combatChain.engage(
                 VerbOrders.mode(p.mode()),
                 VerbOrders.entityId(p),
@@ -627,12 +650,14 @@ public final class BotBrain {
         // gap#68-⑦/⑫: "cancel all" stays a best-effort broadcast —
         // every chain episode + the user slot.
         // The hand's order answers to its kind, as a task does; it is never the task, so the routing below misses it.
-        BotProcess held = hand.process();
-        if (held != null && (ALL.equals(which) || held.kind().equals(which))) {
-            hand.cancel(body, h -> h.cancelled(Ticket.Stop.REQUESTED));
-            if (!ALL.equals(which)) {
-                hits.add(held.kind());
-                return List.copyOf(hits);
+        for (SideChannel side : List.of(hand, view.channel)) {
+            BotProcess held = side.process();
+            if (held != null && (ALL.equals(which) || held.kind().equals(which))) {
+                side.cancel(body, h -> h.cancelled(Ticket.Stop.REQUESTED));
+                if (!ALL.equals(which)) {
+                    hits.add(held.kind());
+                    return List.copyOf(hits);
+                }
             }
         }
         if (ALL.equals(which)) {
@@ -666,10 +691,12 @@ public final class BotBrain {
             userTask.cancel("mc.test.reset", h -> h.cancelled(Ticket.Stop.TEST_RESET));
             reset.add(held.kind());
         }
-        BotProcess inHand = hand.process();
-        if (inHand != null) {
-            hand.cancel(body, h -> h.cancelled(Ticket.Stop.TEST_RESET));
-            reset.add(inHand.kind());
+        for (SideChannel side : List.of(hand, view.channel)) {
+            BotProcess beside = side.process();
+            if (beside != null) {
+                side.cancel(body, h -> h.cancelled(Ticket.Stop.TEST_RESET));
+                reset.add(beside.kind());
+            }
         }
         if (combatChain.engaged()) {
             combatChain.standDown(body, h -> h.cancelled(Ticket.Stop.TEST_RESET));
@@ -682,15 +709,17 @@ public final class BotBrain {
     /** The body died: every task fails with it, and every chain episode resets. */
     public void onDeath(Body body) {
         String reason = "player-death";
+        String died = "the body died (" + reason + ")";
         if (combatChain.engaged()) {
-            combatChain.standDown(body, h -> h.fail("the body died (" + reason + ")"));
+            combatChain.standDown(body, h -> h.fail(died));
             state.combat.lastError = reason;
             state.combat.active = false;
         }
         // The task failed with its body, nobody cancelled it. The always-on clutch is
         // intentionally left running.
-        userTask.cancel(reason, h -> h.fail("the body died (" + reason + ")"));
-        hand.cancel(body, h -> h.fail("the body died (" + reason + ")"));
+        userTask.cancel(reason, h -> h.fail(died));
+        hand.cancel(body, h -> h.fail(died));
+        view.channel.cancel(body, h -> h.fail(died));
         scheduler.cancelAllEpisodes(body, reason); // reset every chain's episode state
     }
 
@@ -706,6 +735,7 @@ public final class BotBrain {
         }
         userTask.cancel(error, h -> h.fail(error));
         hand.cancel(body, h -> h.fail(error));
+        view.channel.cancel(body, h -> h.fail(error));
         scheduler.cancelAllEpisodes(body, error);
     }
 
@@ -729,6 +759,7 @@ public final class BotBrain {
         }
         userTask.cancel("disconnected", h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
         hand.cancel(body, h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
+        view.channel.cancel(body, h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
         scheduler.cancelAllEpisodes(body, "disconnected");
     }
 
@@ -940,6 +971,16 @@ public final class BotBrain {
                 : Optional.of(new ControlContracts.HandOrder(h.kind(), t.id()));
     }
 
+    /** The order the view runs beside the task, or empty when the view is free. Safe off the tick thread. */
+    public Optional<ControlContracts.ViewOrder> viewOrder() {
+        BotProcess v = view.channel.process();
+        Ticket t = view.channel.action();
+        return v == null || t == null
+                ? Optional.empty()
+                : Optional.of(new ControlContracts.ViewOrder(
+                        v.kind(), t.id(), v instanceof HoldLookProcess h && h.yielded()));
+    }
+
     /** This bot's status as the typed {@code mc.bot.status} view, with its process, chain and reflex state. */
     public ControlContracts.BotStatus botStatus(String id) {
         BotProcess c = userTask.process();
@@ -974,6 +1015,7 @@ public final class BotBrain {
                 c != null,
                 c == null ? Optional.empty() : Optional.of(c.kind()),
                 handOrder(),
+                viewOrder(),
                 StatusView.end(userTask.lastEnd()),
                 StatusView.slots(state),
                 Optional.of(reflexes));

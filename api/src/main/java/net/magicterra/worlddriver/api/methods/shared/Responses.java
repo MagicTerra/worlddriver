@@ -259,7 +259,7 @@ public final class Responses {
 
     /** {@code mc.bot.lookAt}'s instant look: the body already faces this way. */
     @Variant("done")
-    public record Turned(double yaw, double pitch) implements ActionResponse<InteractContracts.Looked> {}
+    public record Turned(double yaw, double pitch) implements ActionResponse<InteractContracts.LookOutcome> {}
 
     /** {@code mc.bot.holdItem}'s answer: the item now in the main hand. */
     @Variant("done")

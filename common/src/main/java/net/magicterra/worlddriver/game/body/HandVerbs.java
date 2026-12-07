@@ -35,6 +35,18 @@ public final class HandVerbs {
         return new float[] {yaw, pitch};
     }
 
+    /**
+     * Whether {@code self} can still watch {@code t}: alive, in the same level, and within the range at which a client
+     * is told where it is, past which a player would not see it either.
+     */
+    public static boolean watchable(LivingEntity self, Entity t) {
+        if (t == null || t.isRemoved() || !t.isAlive() || t.level() != self.level()) {
+            return false;
+        }
+        double range = t.getType().clientTrackingRange() * 16.0;
+        return self.distanceToSqr(t) <= range * range;
+    }
+
     /** Yaw and pitch from {@code eye} to a point. */
     public static float[] anglesTo(Vec3 eye, double x, double y, double z) {
         double dx = x - eye.x;

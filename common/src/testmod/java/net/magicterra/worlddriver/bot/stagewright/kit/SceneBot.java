@@ -540,7 +540,29 @@ public final class SceneBot implements Bot {
     public void lookAt(BlockPos cell) {
         game.runOnServer(s -> interact()
                 .lookAt(new InteractContracts.LookParams(
-                        ref(), Optional.of(Targets.pos(cell)), Optional.empty(), Optional.empty(), false, 0)));
+                        ref(),
+                        Optional.of(Targets.pos(cell)),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        0)));
+    }
+
+    /** Keep the view on {@code entityId} beside whatever task runs, for at most {@code ticks} (0 for good). */
+    public Responses.ActionSnapshot<InteractContracts.LookOutcome> holdLook(int entityId, int ticks) {
+        return started(
+                "hold the look on " + entityId,
+                () -> interact()
+                        .lookAt(new InteractContracts.LookParams(
+                                ref(),
+                                Optional.empty(),
+                                Optional.of(entityId),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.of(new InteractContracts.LookHold(
+                                        ticks > 0 ? Optional.of(ticks) : Optional.empty())),
+                                0)));
     }
 
     /**

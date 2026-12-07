@@ -193,6 +193,11 @@ public abstract class ServerBot implements Bot {
         return brain.handOrder();
     }
 
+    /** The order the view runs beside the task, or empty when the view is free. */
+    public Optional<ControlContracts.ViewOrder> viewOrder() {
+        return brain.viewOrder();
+    }
+
     /** The velocities the bot's threat scan last saw on each projectile, by entity id. */
     public Map<Integer, Vec3> threatVelocities() {
         return brain.threatVelocities();

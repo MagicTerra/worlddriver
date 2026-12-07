@@ -48,6 +48,7 @@ import net.magicterra.worlddriver.bot.behavior.FarmProcess;
 import net.magicterra.worlddriver.bot.behavior.FightArea;
 import net.magicterra.worlddriver.bot.behavior.FollowProcess;
 import net.magicterra.worlddriver.bot.behavior.HitBack;
+import net.magicterra.worlddriver.bot.behavior.HoldLookProcess;
 import net.magicterra.worlddriver.bot.behavior.HoldUseProcess;
 import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
@@ -61,6 +62,7 @@ import net.magicterra.worlddriver.bot.behavior.SmeltProcess;
 import net.magicterra.worlddriver.bot.behavior.TowerProcess;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
+import net.magicterra.worlddriver.game.body.HandVerbs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -416,6 +418,28 @@ public final class VerbOrders {
     /** Turn smoothly toward {@code track}, or to {@code yaw}/{@code pitch} when it is null. */
     public static BotProcess look(BlockPos track, float yaw, float pitch) {
         return new LookProcess(track, yaw, pitch);
+    }
+
+    /** The order to keep the view on what {@code p} names; an entity that cannot be watched is refused. */
+    public static Order<InteractContracts.LookOutcome> holdLook(InteractContracts.LookParams p, LivingEntity self) {
+        Integer id = p.entityId().orElse(null);
+        if (id != null && !HandVerbs.watchable(self, self.level().getEntity(id))) {
+            return new Refuse<>(
+                    RefusalReason.INVALID_WORLD_TARGET, "no entity " + id + " alive within sight range to look at");
+        }
+        HoldLookProcess h = new HoldLookProcess(
+                id,
+                p.pos().map(Positions::blockPos).orElse(null),
+                p.yaw().map(Double::floatValue).orElse(0f),
+                p.pitch().map(Double::floatValue).orElse(0f),
+                p.hold().flatMap(InteractContracts.LookHold::ticks).orElse(0));
+        return new Start<>(
+                h,
+                () -> new InteractContracts.HeldLook(
+                        Optional.ofNullable(h.entityId()),
+                        Optional.ofNullable(h.pos()).map(Positions::position),
+                        h.heldTicks(),
+                        InteractContracts.LookEnd.valueOf(h.end().name())));
     }
 
     /**

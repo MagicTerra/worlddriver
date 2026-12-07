@@ -94,6 +94,7 @@ class ControlContractsTest {
                                 Optional.of("goto"),
                                 Optional.empty(),
                                 Optional.empty(),
+                                Optional.empty(),
                                 slots,
                                 Optional.empty())))));
         assertTrue(

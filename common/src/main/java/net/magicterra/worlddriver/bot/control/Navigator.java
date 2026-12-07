@@ -9,6 +9,7 @@ import java.util.Set;
 import net.magicterra.worlddriver.bot.control.act.Actuate;
 import net.magicterra.worlddriver.bot.control.act.Keys;
 import net.magicterra.worlddriver.bot.control.act.Safety;
+import net.magicterra.worlddriver.bot.control.act.ViewApart;
 import net.magicterra.worlddriver.bot.control.controller.Arbiter;
 import net.magicterra.worlddriver.bot.control.controller.Channel;
 import net.magicterra.worlddriver.bot.control.controller.Digging;
@@ -213,6 +214,12 @@ public final class Navigator implements Locomotor {
     /** The body the tick drives, recording movement into this tick's frame; see {@link Actuate}. */
     private final Actuate.FrameBody frameBody = new Actuate.FrameBody();
 
+    /** The walk's own heading while a held look has the view. */
+    private final ViewApart viewApart = new ViewApart();
+
+    /** A controller took the look or the move this tick, so the walk aimed the body for it. */
+    private boolean controllerAimed;
+
     /**
      * Which branch commanded THIS tick's jump (null = no jump commanded). Pure telemetry, reset each tick in the
      * prelude: fall post-mortems keep needing "who launched the fatal arc?" (bridge battery: three different launchers
@@ -353,6 +360,7 @@ public final class Navigator implements Locomotor {
         this.goalSnapChecked = false;
         this.goalSnapped = false;
         this.result = WalkResult.NONE;
+        viewApart.reset();
         reset(ResetScope.GOAL, g == null ? "cancelled" : "new goal");
         if (medium != null) {
             medium.start(g);
@@ -618,11 +626,32 @@ public final class Navigator implements Locomotor {
     @Override
     public Status tick(Body body, WorldView world) {
         Actuate.FrameBody a = frameBody.begin(body);
+        float[] held = world.signals().heldLook;
+        viewApart.resume(body.entity());
+        controllerAimed = false;
         try {
             return decide(a, world);
         } finally {
+            if (held != null && mayGiveView(body.entity())) {
+                viewApart.handBack(a.frame, body, held[0], held[1]);
+                world.signals().viewGiven = true;
+            }
             Actuate.apply(a.frame, body);
         }
+    }
+
+    /** Whether this tick's step keeps its bearing with the head turned elsewhere; see {@link ViewApart}. */
+    private boolean mayGiveView(LivingEntity e) {
+        if (e == null
+                || medium != null
+                || controllerAimed
+                || e.isInWater()
+                || e.isInLava()
+                || e.onClimbable()
+                || e.isFallFlying()) {
+            return false;
+        }
+        return route.path() == null || ViewApart.walked(route.edgeAt(route.step()));
     }
 
     private Status decide(Body a, WorldView world) {
@@ -737,6 +766,7 @@ public final class Navigator implements Locomotor {
         }
         // The route is settled for this tick; now the controllers.
         Set<Channel> taken = arbiter.tick(this, c, a, world);
+        controllerAimed = taken.contains(Channel.LOOK) || taken.contains(Channel.MOVE);
         if (!taken.contains(Channel.HANDS)) {
             blocks.breakHold(false); // nothing is breaking or placing this tick
             actionTicks = 0;

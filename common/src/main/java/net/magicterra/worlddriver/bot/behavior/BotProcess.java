@@ -103,6 +103,14 @@ public interface BotProcess {
     }
 
     /**
+     * Whether this process drives the view alone, so that it runs on the view beside the body's task instead of taking
+     * the task's place.
+     */
+    default boolean viewOnly() {
+        return false;
+    }
+
+    /**
      * Optional sub-state string for {@code mc.bot.status} (key {@code activeProcessDetail}). Default {@code null} = no
      * detail. Multi-phase processes override this so the agent can tell e.g. a bunker that is still
      * DIG_DOWN/CARVE/STEP_IN/PLUG (working) apart from one that is SEALED (safe — wait for dawn then cancel) or DONE

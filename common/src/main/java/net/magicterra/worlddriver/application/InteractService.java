@@ -9,6 +9,7 @@ import net.magicterra.worlddriver.api.game.Positions;
 import net.magicterra.worlddriver.api.methods.interact.InteractApi;
 import net.magicterra.worlddriver.api.methods.interact.InteractApiBinding;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
+import net.magicterra.worlddriver.api.methods.interact.InteractContracts.LookOutcome;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.LookParams;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.Looked;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.OnEntity;
@@ -82,16 +83,24 @@ final class InteractService implements InteractApi {
     }
 
     @Override
-    public CompletionStage<ActionResponse<Looked>> lookAt(LookParams p, CallContext ctx) {
+    public CompletionStage<ActionResponse<LookOutcome>> lookAt(LookParams p, CallContext ctx) {
+        if (p.hold().isPresent()) {
+            return actions.start(
+                    p.bot(), p.awaitMs(), false, ctx, body -> BotTaskService.plan(VerbOrders.holdLook(p, body)));
+        }
         if (GameConfig.smoothLook) {
-            return actions.start(p.bot(), p.awaitMs(), p.temporary(), ctx, body -> {
+            return actions.start(p.bot(), p.awaitMs(), false, ctx, body -> {
                 float[] aim = BodyInteractions.aim(body, p);
+                if (aim.length == 0) {
+                    return new BodyTaskStarter.Refuse<>(
+                            RefusalReason.INVALID_WORLD_TARGET, BodyInteractions.noEntity(p));
+                }
                 BlockPos track = p.pos().map(Positions::blockPos).orElse(null);
-                return BodyTaskStarter.Start.reporting(
+                return BodyTaskStarter.Start.<LookOutcome>reporting(
                         VerbOrders.look(track, aim[0], aim[1]), new Looked(aim[0], aim[1]));
             });
         }
-        return actions.<ActionResponse<Looked>, Looked>within(
+        return actions.<ActionResponse<LookOutcome>, LookOutcome>within(
                 p.bot(),
                 ctx,
                 r -> r,

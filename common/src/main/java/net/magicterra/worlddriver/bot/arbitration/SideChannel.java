@@ -7,11 +7,10 @@ import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.game.body.Body;
 
 /**
- * The hand's own order, run beside the movement channel rather than in it: a caller's held use goes on while the body
- * walks. One order at a time; a new one replaces the last. While it holds, the ambient use-key reflexes stand aside,
- * because the caller chose this use over theirs.
+ * A part of the body's own order, run beside the movement channel rather than in it: a caller's held use goes on in the
+ * hand, or a held look in the view, while the body walks. One order at a time; a new one replaces the last.
  */
-public final class HandChannel {
+public final class SideChannel {
 
     private volatile BotProcess process;
 

@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-08
+
+- **The view can stay on something while the body walks.** `mc.bot.lookAt` with `hold` keeps the view on an entity,
+  a block or fixed angles as an action beside the body's task, so a bot fleeing with `mc.bot.runAway` keeps watching
+  what follows it. The walk steers with the movement keys alone on level ground, drops and one-block steps, and takes
+  the view back for a step that digs, places, leaps, swims or climbs, which `mc.bot.status` reports as `view.yielded`.
+  It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
+  out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
+  also takes an `entityId` now.
+- **`mc.bot.lookAt` no longer takes `temporary`.** A smooth look that paused the task under it was a second way to
+  look while a task waits; a held look runs beside the task instead of pausing it.
+
 ## 2026-12-07
 
 - **A bow or crossbow fight shoots where the target will be, and backs off without falling.** The aim follows the

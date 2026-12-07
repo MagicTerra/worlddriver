@@ -107,6 +107,7 @@ public final class ControlContracts {
         SMELT("smelt"),
         SLEEP("sleep"),
         HOLD_USE("holdUse"),
+        HOLD_LOOK("holdLook"),
         FOLLOW("follow"),
         EXPLORE("explore"),
         ESCAPE("escape"),
@@ -304,6 +305,9 @@ public final class ControlContracts {
             @Doc("The hand's own order while one runs beside the task: a held use. Absent when the hand is free.")
             Optional<HandOrder> hand,
 
+            @Doc("The view's own order while one runs beside the task: a held look. Absent when the view is free.")
+            Optional<ViewOrder> view,
+
             Optional<ProcessEnd> lastProcessEnd,
             Slots slots,
             @Doc("self and the server's bots.") Optional<Reflexes> reflexes) {}
@@ -311,6 +315,15 @@ public final class ControlContracts {
     /** The order the hand runs beside the body's task: its kind and the action it carries out. */
     @Named("HandOrder")
     public record HandOrder(String kind, @ActionId String actionId) {}
+
+    /** The order the view runs beside the body's task, and whether the task took the view back on the last tick. */
+    @Named("ViewOrder")
+    public record ViewOrder(
+            String kind,
+            @ActionId String actionId,
+
+            @Doc("The walk faced its own way on the last tick: a step that digs, places, jumps a gap, swims or climbs.")
+            boolean yielded) {}
 
     /** One entry of the addressable bots list: its id, kind, entity and position, and whether it is busy. */
     @Named("BotSummary")

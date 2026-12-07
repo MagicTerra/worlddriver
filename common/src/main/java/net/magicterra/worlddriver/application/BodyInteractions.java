@@ -7,6 +7,7 @@ import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.Face;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
+import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
@@ -53,6 +54,14 @@ final class BodyInteractions {
 
     /** Yaw and pitch from {@code self}'s eyes to {@code p}'s block or angles. */
     static float[] aim(LivingEntity self, InteractContracts.LookParams p) {
+        if (p.entityId().isPresent()) {
+            Entity t = self.level().getEntity(p.entityId().get());
+            if (!HandVerbs.watchable(self, t)) {
+                return new float[0];
+            }
+            Vec3 eye = t.getEyePosition();
+            return HandVerbs.anglesTo(self.getEyePosition(), eye.x, eye.y, eye.z);
+        }
         if (p.pos().isEmpty()) {
             return new float[] {
                 p.yaw().orElseThrow().floatValue(), p.pitch().orElseThrow().floatValue()
@@ -62,9 +71,17 @@ final class BodyInteractions {
         return HandVerbs.anglesTo(self.getEyePosition(), at.x() + 0.5, at.y() + 0.5, at.z() + 0.5);
     }
 
+    /** Why a look at {@code p}'s entity was refused. */
+    static String noEntity(InteractContracts.LookParams p) {
+        return "no entity " + p.entityId().orElseThrow() + " alive within sight range to look at";
+    }
+
     /** An instant look, on whichever body's thread {@code self} belongs to. */
-    static Responses.Turned turn(LivingEntity self, InteractContracts.LookParams p) {
+    static ActionResponse<InteractContracts.LookOutcome> turn(LivingEntity self, InteractContracts.LookParams p) {
         float[] aim = aim(self, p);
+        if (aim.length == 0) {
+            return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, noEntity(p));
+        }
         HandVerbs.turn(self, aim);
         return new Responses.Turned(aim[0], aim[1]);
     }

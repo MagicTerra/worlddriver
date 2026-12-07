@@ -89,6 +89,14 @@ after *every* decision path rather than only the paths that reach the end of the
 the earlier arrangement appended an invariant to the tail of a method with dozens of early
 returns, and a fatal step came from a branch that never reached it.
 
+The wrapper is also where a held look (`mc.bot.lookAt` with `hold`) shares the head with the walk.
+The phases always decide with the walk's own heading on the body: `ViewApart` puts it back at the
+start of the tick, so the heading smoothing and the step-up's heading check read the walk's yaw
+across ticks, never the look's. At the end of a tick whose step is taken by walking and on which no
+controller took the look or the move, it keeps that heading, turns the frame's move into a push
+from the held look, and faces the look; `Actuate` then lands the push along the same bearing. Any
+other tick keeps the walk's heading on the head.
+
 ## What crosses a phase boundary
 
 `TickCtx` is the per-tick handoff. A fresh instance is built every tick and nothing

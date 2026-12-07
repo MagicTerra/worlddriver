@@ -35,6 +35,15 @@ public final class MoveSignals {
      */
     public boolean handHeld;
 
+    /**
+     * A caller's held look for this tick, {yaw, pitch}, or null. The navigator walks with the head turned there on the
+     * steps it can, and says so in {@link #viewGiven}.
+     */
+    public float[] heldLook;
+
+    /** The navigator walked this tick with the head on {@link #heldLook}. */
+    public boolean viewGiven;
+
     private boolean clutchPlanned;
 
     private int clutchX;
@@ -72,6 +81,8 @@ public final class MoveSignals {
         digging = false;
         cruising = false;
         handHeld = false;
+        heldLook = null;
+        viewGiven = false;
         clutchPlanned = false;
     }
 }

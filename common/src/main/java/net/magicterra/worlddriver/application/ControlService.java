@@ -139,6 +139,7 @@ final class ControlService implements ControlApi {
                             host.busy(),
                             Optional.ofNullable(host.botState().activeName()),
                             host instanceof ServerBot server ? server.handOrder() : Optional.empty(),
+                            host instanceof ServerBot server ? server.viewOrder() : Optional.empty(),
                             StatusView.end(host.lastProcessEnd()),
                             StatusView.slots(host.botState()),
                             host instanceof ServerBot server ? Optional.of(server.reflexes()) : Optional.empty());

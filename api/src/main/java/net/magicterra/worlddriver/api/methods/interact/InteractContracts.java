@@ -49,17 +49,24 @@ public final class InteractContracts {
 
     public static final ApiType<LookParams> LOOK_PARAMS = ApiTypes.record(LookParams.class);
 
-    public static final UnionType<Looked> LOOK_RESULT =
-            ApiTypes.union("LookAtResult", "kind", ApiTypes.record(Looked.class));
+    public static final UnionType<LookOutcome> LOOK_RESULT =
+            ApiTypes.union("LookAtResult", "kind", ApiTypes.record(Looked.class), ApiTypes.record(HeldLook.class));
 
-    public static final MethodSpec<LookParams, ActionResponse<Looked>> LOOK_AT = MethodSpec.of(
+    public static final MethodSpec<LookParams, ActionResponse<LookOutcome>> LOOK_AT = MethodSpec.of(
                     "mc.bot.lookAt",
                     LOOK_PARAMS,
                     Responses.response("LookAt", LOOK_RESULT, Turned.class),
-                    "Aim the view at a block or at explicit angles. Answers done, already facing that way; with the "
-                            + "smoothLook setting on it instead pans over the next ticks as an action, which replaces the "
-                            + "body's task like any other. On self the server's copy of the player turns a tick later, so "
-                            + "mc.observe.player reads the old look until then.")
+                    "Aim the view at a block, an entity or explicit angles. Answers done, already facing that way; "
+                            + "with the smoothLook setting on it instead pans over the next ticks as an action, which "
+                            + "replaces the body's task like any other. On self the server's copy of the player turns a "
+                            + "tick later, so mc.observe.player reads the old look until then. With hold the view keeps "
+                            + "on the target as an action on the view that runs beside the body's task; a new hold "
+                            + "replaces the last one, and so does a fight. It ends at hold's ticks, when the entity "
+                            + "dies, unloads or leaves tracking range, or when cancelled (process holdLook). While it "
+                            + "holds, a walk steers with the movement keys alone on level ground, drops and one-block "
+                            + "steps, without sprinting unless the view faces the way it goes; a step that digs, "
+                            + "places, jumps a gap, swims or climbs takes the view back for itself, which "
+                            + "mc.bot.status reports as view.yielded.")
             .effects(MethodSpec.Effect.BODY_TASK)
             .mayWait();
 
@@ -179,31 +186,36 @@ public final class InteractContracts {
 
     // ------------------------------------------------------------------ lookAt
 
-    /** The parameters of {@code mc.bot.lookAt}: a block to face, or both yaw and pitch. */
+    /** The parameters of {@code mc.bot.lookAt}: a block or an entity to face, or both yaw and pitch. */
     @Named("LookAtParams")
     public record LookParams(
             @Default("self") @BotRef String bot,
             @Doc("Face the middle of this block.") Optional<BlockPosition> pos,
+            @Doc("Face this entity's eyes, instead of pos.") Optional<@EntityId Integer> entityId,
             @Doc("With pitch, instead of pos.") Optional<@Range(min = -360, max = 360) Double> yaw,
             @Doc("With yaw; positive looks down.") Optional<@Range(min = -90, max = 90) Double> pitch,
 
-            @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
+            @Doc("Keep looking there, as an action on the view that runs beside the body's task.")
+            Optional<LookHold> hold,
 
-            @Doc("A smooth look only: wait for it to settle.") @Default("0") @AwaitMs
+            @Doc("A smooth look or a hold: wait for it to end.") @Default("0") @AwaitMs
             int awaitMs)
             implements SelfChecked {
         @Override
         public void check(DecodeContext at) {
-            if (pos.isPresent()) {
+            if (pos.isPresent() && entityId.isPresent()) {
+                at.field("entityId").fail(ApiIssue.Code.INVALID_VALUE, "aim at pos or at an entity, not both");
+            }
+            if (pos.isPresent() || entityId.isPresent()) {
                 if (yaw.isPresent()) {
-                    at.field("yaw").fail(ApiIssue.Code.INVALID_VALUE, "aim at pos or at angles, not both");
+                    at.field("yaw").fail(ApiIssue.Code.INVALID_VALUE, "aim at a target or at angles, not both");
                 }
                 if (pitch.isPresent()) {
-                    at.field("pitch").fail(ApiIssue.Code.INVALID_VALUE, "aim at pos or at angles, not both");
+                    at.field("pitch").fail(ApiIssue.Code.INVALID_VALUE, "aim at a target or at angles, not both");
                 }
             } else if (yaw.isEmpty()) {
                 at.field(pitch.isPresent() ? "yaw" : "pos")
-                        .fail(ApiIssue.Code.REQUIRED, "a pos, or both yaw and pitch");
+                        .fail(ApiIssue.Code.REQUIRED, "a pos, an entityId, or both yaw and pitch");
             } else if (pitch.isEmpty()) {
                 at.field("pitch").fail(ApiIssue.Code.REQUIRED, "yaw needs a pitch");
             }
@@ -252,9 +264,43 @@ public final class InteractContracts {
             @Range(min = 0) int ticks,
             HoldEnd ended) {}
 
+    /** What a look that ran as an action came to: a smooth look's settled aim, or a hold's end. */
+    public sealed interface LookOutcome permits Looked, HeldLook {}
+
     /** The aim a smooth look reached, as its action's result. */
     @Variant("lookAt")
-    public record Looked(double yaw, double pitch) {}
+    public record Looked(double yaw, double pitch) implements LookOutcome {}
+
+    /** When a held look lets go by itself; with no ticks it holds until cancelled, replaced or its target is gone. */
+    @Named("LookHold")
+    public record LookHold(
+            @Doc("Let go after this many ticks.") Optional<@Range(min = 1, max = 72_000) Integer> ticks) {}
+
+    /** The result of a held look: what it watched, how long, and why it let go. */
+    @Variant("holdLook")
+    public record HeldLook(
+            Optional<@EntityId Integer> entityId,
+            Optional<BlockPosition> pos,
+            @Range(min = 0) int ticks,
+            LookEnd ended) implements LookOutcome {}
+
+    /** Which condition ended a held look. */
+    @Named("LookHoldEnd")
+    public enum LookEnd implements WireName {
+        TICKS("ticks"),
+        TARGET_GONE("targetGone");
+
+        private final String wire;
+
+        LookEnd(String wire) {
+            this.wire = wire;
+        }
+
+        @Override
+        public String wireName() {
+            return wire;
+        }
+    }
 
     // ------------------------------------------------------------------ holdItem
 
