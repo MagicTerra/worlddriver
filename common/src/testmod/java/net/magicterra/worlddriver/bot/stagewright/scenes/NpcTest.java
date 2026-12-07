@@ -30,6 +30,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,9 @@ class NpcTest {
 
     /** Ticks with no order before the walk starts: after a spawn the first move finds no floor. */
     private static final int SETTLE_STEPS = 5;
+
+    /** A zombie's movement speed attribute, which the piglin is slowed to where a course is about a slower body. */
+    private static final double ZOMBIE_SPEED = 0.23;
 
     /** Six treads, each one block along +x and one block down, onto a landing. */
     @Test
@@ -97,6 +101,66 @@ class NpcTest {
                 goal,
                 300,
                 e -> e.blockPosition().getX() >= o.getX() + 2 && e.onGround() && e.getY() >= goal.getY() - 0.01);
+    }
+
+    /**
+     * The gap of {@link #npcJumpsOneBlockGap} for the piglin at its own speed, a zombie's, and two slower: each clears
+     * the one cell from the lip without dropping into it. A slow body that jumped where its step came up, a block short
+     * of the lip, fell in.
+     */
+    @Test
+    void npcClearsOneGapAtEachWalkingPace(Game game, @Plot.Centered @Plot.Size(32) Plot plot, TestReporter reporter) {
+        stage(game);
+        plot.fill(-3, -4, -1, 5, -4, 1, Blocks.STONE);
+        plot.fill(-3, 0, -1, 0, 0, 1, Blocks.STONE);
+        plot.fill(2, 0, -1, 5, 0, 1, Blocks.STONE);
+        BlockPos o = plot.at(0, 0, 0);
+        BlockPos goal = plot.at(4, 1, 0);
+        StringBuilder out = new StringBuilder();
+        boolean allClear = true;
+        for (double speed : new double[] {0.35, ZOMBIE_SPEED, 0.18, 0.13}) {
+            Npc npc = Staging.drivenPiglin(game, plot.at(-2, 1, 0));
+            npc.runOnServer(m -> m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed));
+            game.ticks(SETTLE_STEPS);
+            game.runOnServer(s -> Calls.started(
+                    "goto",
+                    game.api(BotTaskBlockingApi::of)
+                            .goTo(new GotoContracts.Params(
+                                    npc.ref(),
+                                    Optional.of(Targets.block(goal)),
+                                    false,
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    false,
+                                    Optional.empty(),
+                                    false,
+                                    0))));
+            int[] t = {0};
+            boolean[] across = {false};
+            double[] lowest = {npc.onServer(Mob::getY)};
+            game.await().within(220).as("speed " + speed).until(() -> {
+                Mob e = npc.onServer(m -> m);
+                t[0]++;
+                lowest[0] = Math.min(lowest[0], e.getY());
+                across[0] = e.blockPosition().getX() >= o.getX() + 2 && e.onGround() && e.getY() >= goal.getY() - 0.01;
+                return across[0] || t[0] >= 200;
+            });
+            allClear &= across[0] && lowest[0] >= goal.getY() - 0.01;
+            out.append(String.format(
+                    Locale.ROOT,
+                    "speed %.2f: %s in %d ticks, lowest y %.1f; ",
+                    speed,
+                    across[0] ? "across" : "not across",
+                    t[0],
+                    lowest[0] - goal.getY()));
+            game.runOnServer(s -> {
+                Mob e = npc.onServer(m -> m);
+                game.api(ControlBlockingApi::of).roster(new ControlContracts.Remove(npc.ref()));
+                e.discard();
+            });
+        }
+        reporter.publishEntry("gap.bySpeed", out.toString());
+        game.check(allClear, "the NPC clears a one-block gap at every walking pace: " + out);
     }
 
     /** Eight cells of water three deep between two banks; the course ends in the last water cell. */

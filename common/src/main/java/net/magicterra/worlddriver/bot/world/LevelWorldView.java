@@ -88,7 +88,7 @@ public final class LevelWorldView implements StateWorldView {
 
     /**
      * {@link #forBody} for a driven mob, which moves at its own walking pace: a zombie at about half a walking
-     * player's, too slow for any parkour gap, so a search plans none.
+     * player's, too slow for a parkour gap wider than one cell, so a search plans none of them.
      */
     public static LevelWorldView forMob(Level level, LivingEntity mob) {
         return forMob(level, mob, null);

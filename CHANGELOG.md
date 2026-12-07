@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once nothing near presses the body, after up to 100 ticks picking up what its kills dropped. A caller that decides
   when to hit back had only `defend`, which chases a mob across the map. For the client's own player only, as the
   combat chain that judges it is.
+- **A driven mob leaps a one-block gap.** A mob walks slower than a player's sprint, so its plans had no leaps at all: at
+  a one-block gap it planned the drop into the pit below, and got across only by overrunning that plan. A piglin at its
+  own pace, a zombie's, and slower still cleared one from the lip, so a plan for any body now has that leap; the wider
+  ones still need a sprint.
 - **A leap is jumped from its lip, at any walking pace.** A body slower than a player's walk counted as stuck and jumped
   where it stood, and a straight leap whose node came up while the body was still on the cell before its launch jumped
   from there. Either way the jump left a block short of the lip and could come down in the gap.

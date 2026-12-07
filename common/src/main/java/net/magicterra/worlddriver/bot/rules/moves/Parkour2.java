@@ -83,6 +83,11 @@ public final class Parkour2 extends Move {
     }
 
     @Override
+    public boolean needsSprint() {
+        return false; // a piglin walking at 0.13, 0.18, 0.23 and 0.35 cleared one cell from the lip each time
+    }
+
+    @Override
     public String name() {
         return "parkour2";
     }

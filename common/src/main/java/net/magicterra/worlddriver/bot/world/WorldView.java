@@ -331,8 +331,8 @@ public interface WorldView {
     }
 
     /**
-     * Whether the entity runs at a player's sprint, which every parkour gap is measured for. A driven mob walks at its
-     * own pace, a zombie's about half a walking player's, and falls short of them.
+     * Whether the entity runs at a player's sprint, which every parkour gap wider than one cell is measured for. A
+     * driven mob walks at its own pace, a zombie's about half a walking player's, and falls short of them.
      */
     default boolean sprintJumps() {
         return true;

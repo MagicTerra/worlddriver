@@ -697,7 +697,7 @@ public final class PathFinder {
                 if (!capability.allows(m.requiredCapability())) {
                     continue; // A2a: per-intent move-type gate
                 }
-                if (m.requiredCapability() == Capability.PARKOUR && !world.sprintJumps()) {
+                if (m.needsSprint() && !world.sprintJumps()) {
                     continue;
                 }
                 if (m.optInCapability() != Capability.NONE && !capability.allowsOptIn(m.optInCapability())) {

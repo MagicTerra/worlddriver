@@ -176,6 +176,14 @@ public abstract class Move {
     }
 
     /**
+     * Whether only a body that runs at a player's sprint makes this move: every parkour leap by default. A body that
+     * walks at its own pace plans none of them ({@code WorldView.sprintJumps}).
+     */
+    public boolean needsSprint() {
+        return requiredCapability() == Capability.PARKOUR;
+    }
+
+    /**
      * The OPT-IN {@link Capability} this move requires (A5: DIVE is the first). Unlike {@link #requiredCapability} (a
      * forbid-set gate — allowed unless the profile forbids it), an opt-in move is PRUNED FROM EVERY SEARCH unless the
      * profile explicitly opts into its category ({@link CapabilityProfile#allowsOptIn}). Default
