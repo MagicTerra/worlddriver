@@ -408,7 +408,7 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
         // no exception, and no projectile. RELEASE_USE_ITEM from a real client lands on
         // releaseUsingItem() too.
         if (hold && !useHeld) {
-            fp.startUsingItem(useHand());
+            pressUse();
         } else if (!hold && useHeld) {
             fp.releaseUsingItem();
         }
@@ -416,17 +416,18 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
     }
 
     /**
-     * The hand the client's use key ends up using: the main hand, unless it holds nothing that can be used and the
-     * offhand does. Always the main hand left an offhand shield down behind an empty hand or a sword.
+     * The press of a client's use key in the air: each hand's {@code Item.use} in turn, main first, until one takes it.
+     * Starting the use directly skipped what {@code use} decides: a charged crossbow fires there, a bow with no arrow
+     * refuses to draw, and a full player does not eat.
      */
-    private InteractionHand useHand() {
-        return !usable(fp.getMainHandItem()) && usable(fp.getOffhandItem())
-                ? InteractionHand.OFF_HAND
-                : InteractionHand.MAIN_HAND;
-    }
-
-    private boolean usable(ItemStack stack) {
-        return !stack.isEmpty() && stack.getUseDuration(fp) > 0;
+    private void pressUse() {
+        for (InteractionHand hand : InteractionHand.values()) {
+            if (fp.gameMode
+                    .useItem(fp, fp.level(), fp.getItemInHand(hand), hand)
+                    .consumesAction()) {
+                return;
+            }
+        }
     }
 
     @Override

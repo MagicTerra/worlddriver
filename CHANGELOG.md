@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **A server bot's use key goes through the item's own use, as a player's does.** It used to start using whatever was
+  in hand directly, so a charged crossbow never fired, a bow with no arrow drew, and a full player ate.
 - **The bot no longer starts a fight on its own.** The `autoFight`, `autoFightThreatThreshold`, `autoFightAnchor`,
   `autoFightRadius` and `respawnGraceTicks` settings are removed, and with them the ten seconds a cancelled fight kept
   another from starting. When to fight is the caller's: `mc.bot.combat` with `mode: "hitBack"` answers only what
