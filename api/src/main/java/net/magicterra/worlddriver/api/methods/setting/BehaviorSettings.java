@@ -1,7 +1,6 @@
 package net.magicterra.worlddriver.api.methods.setting;
 
 import com.google.gson.JsonObject;
-import net.magicterra.worlddriver.api.methods.setting.SettingsContracts.BlockId;
 import net.magicterra.worlddriver.api.schema.ApiTypes;
 import net.magicterra.worlddriver.api.schema.annotation.Default;
 import net.magicterra.worlddriver.api.schema.annotation.Doc;
@@ -209,12 +208,6 @@ public record BehaviorSettings(
         @Default("8")
         @Range(min = 0, max = 16)
         int lavaEscapeWaterRadius,
-
-        @Doc("Block placed by autoBackfill.") @Default("minecraft:cobblestone") @BlockId
-        String autoBackfillBlock,
-
-        @Doc("Chebyshev radius around player considered for backfill.") @Default("6") @Range(min = 1, max = 16)
-        int autoBackfillRadius,
 
         @Doc("Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it "
                 + "the table is abandoned where it stood: 4 planks burned at every craft site and the world "

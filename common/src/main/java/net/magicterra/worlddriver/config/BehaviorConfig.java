@@ -515,18 +515,6 @@ public final class BehaviorConfig {
     public static volatile int manualSlotGraceTicks = BehaviorSettings.DEFAULTS.manualSlotGraceTicks();
 
     /**
-     * Block id used when {@link BotConfig#autoBackfill} fires. Must be a vanilla block the player has in their
-     * inventory (creative skips the inventory check via auto-pickItem).
-     */
-    public static volatile String autoBackfillBlock = BehaviorSettings.DEFAULTS.autoBackfillBlock();
-
-    /**
-     * Chebyshev radius around the player within which {@link BotConfig#autoBackfill} considers tracked-air cells for
-     * filling. Larger = more aggressive but more pathing per tick.
-     */
-    public static volatile int autoBackfillRadius = BehaviorSettings.DEFAULTS.autoBackfillRadius();
-
-    /**
      * Diagnostic — when on, the elytra flight process validates the
      * {@link net.magicterra.worlddriver.bot.rules.ElytraPhysics} simulator tick-by-tick against the live client
      * (predicted vs observed {@code deltaMovement}) and logs per-tick error plus a summary on stop. Used to prove the

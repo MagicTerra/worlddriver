@@ -1,6 +1,5 @@
 package net.magicterra.worlddriver.bot.control.act;
 
-import java.util.List;
 import java.util.Optional;
 import net.magicterra.worlddriver.game.body.Attack;
 import net.magicterra.worlddriver.game.body.Bag;
@@ -139,11 +138,6 @@ public final class Actuate {
         @Override
         public void requestLookSnap() {
             real.requestLookSnap();
-        }
-
-        @Override
-        public List<BlockPos> takeOwnBreaks() {
-            return real.takeOwnBreaks();
         }
 
         @Override

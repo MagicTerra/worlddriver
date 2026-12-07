@@ -46,7 +46,7 @@ class SettingsRangeTest {
     static void patch(String key, Object value) {
         SettingsContracts.Patch p =
                 (SettingsContracts.Patch) SettingsContracts.PARAMS.decode(TestJson.json(patchOf(key, value)));
-        SettingsCommand.commit(null, p.values());
+        SettingsCommand.commit(p.values());
     }
 
     private static void assertRejectedAndUnchanged(String key, Object value, String field)

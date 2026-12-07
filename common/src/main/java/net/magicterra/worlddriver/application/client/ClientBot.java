@@ -238,11 +238,6 @@ public final class ClientBot implements BotApi {
         p.onUpdateAbilities();
     }
 
-    @Override
-    public void forgetBackfill() {
-        brain.forgetBackfill();
-    }
-
     /**
      * {@code mc.test.reset} client-pool entry reset — see {@link BotApi#resetClientEntry()}. Reuses the existing client
      * primitives (no new behaviour): {@link net.magicterra.worlddriver.game.body.BotInteract#releaseKeys()}, the

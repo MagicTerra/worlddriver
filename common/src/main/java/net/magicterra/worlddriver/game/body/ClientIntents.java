@@ -1,7 +1,5 @@
 package net.magicterra.worlddriver.game.body;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -62,8 +60,6 @@ public final class ClientIntents {
 
     private static boolean useHeld;
 
-    private static final List<BlockPos> ownBreaks = new ArrayList<>();
-
     private ClientIntents() {}
 
     /**
@@ -111,25 +107,5 @@ public final class ClientIntents {
     /** Whether the use latch is held. */
     public static boolean useHeld() {
         return useHeld;
-    }
-
-    /**
-     * A destroy drive on {@code pos} just returned. It broke the block only if it found the cell not air and left it
-     * air; a human's break never runs a drive, so this is the bot's alone.
-     */
-    public static void noteDrive(BlockPos pos, boolean airBefore, boolean airAfter) {
-        if (!airBefore && airAfter) {
-            ownBreaks.add(pos.immutable());
-        }
-    }
-
-    /** The cells the bot's drives have broken since the last call, each handed over once. */
-    public static List<BlockPos> takeOwnBreaks() {
-        if (ownBreaks.isEmpty()) {
-            return List.of();
-        }
-        List<BlockPos> taken = List.copyOf(ownBreaks);
-        ownBreaks.clear();
-        return taken;
     }
 }

@@ -79,11 +79,6 @@ public final class SettingsCommand {
         for (Entry u : updates) {
             String at = path + "/" + u.key();
             switch (u.key()) {
-                case "autoBackfillBlock" -> {
-                    if (!isBlock((String) u.value())) {
-                        issues.add(unknownBlock(at, (String) u.value()));
-                    }
-                }
                 case "autoFightAnchor" -> {
                     if (FightArea.parse((String) u.value(), 1) == null) {
                         issues.add(new ApiIssue(
@@ -127,12 +122,9 @@ public final class SettingsCommand {
         return new ApiIssue(path, ApiIssue.Code.INVALID_VALUE, "no block is registered as " + id);
     }
 
-    /**
-     * Write every update; {@link #check} has passed. Turning {@code autoBackfill} off also drops the queue of cells
-     * {@code bot} was going to refill, so a later on does not refill stale ones.
-     */
+    /** Write every update; {@link #check} has passed. */
     @SuppressWarnings("unchecked")
-    public static void commit(BotApi bot, List<Entry> updates) {
+    public static void commit(List<Entry> updates) {
         for (Entry u : updates) {
             Object v = u.value();
             switch (SettingsRegistry.readOf(u.key())) {
@@ -154,10 +146,6 @@ public final class SettingsCommand {
                 default ->
                     throw new IllegalStateException("no write for setting kind " + SettingsRegistry.readOf(u.key()));
             }
-        }
-        if (bot != null
-                && updates.stream().anyMatch(u -> "autoBackfill".equals(u.key()) && Boolean.FALSE.equals(u.value()))) {
-            bot.forgetBackfill();
         }
     }
 

@@ -250,7 +250,7 @@ Key families:
 | debugging and recording: `navigatorDebug`, `pathDebug*`, `pathArchive`, `pathChartAutoDump`, `elytraDebug`, `navigatorExpectAlarm` | must be on **before** the goto you want to inspect |
 | route events: `detourAlarmRatio`, `routeEventCooldownTicks`, `mutedEvents` | when `route.*` events fire and which event types are not pushed |
 | sharing the window with a human: `smoothLook*`, `cameraSlew*`, `mouseYield*`, `keepTickingUnfocused`, `manualSlotGraceTicks` | how the camera moves, who owns the mouse while the bot drives, and whether losing focus pauses the game |
-| lists: `buildBlockWhitelist`, `autoBackfillBlock`, `undrivableMobs` | which blocks building may use, what backfill places, which mob types cannot be taken over |
+| lists: `buildBlockWhitelist`, `undrivableMobs` | which blocks building may use, which mob types cannot be taken over |
 
 ## Scripts (`mc.script.eval`, `mc.skill`, playbooks)
 

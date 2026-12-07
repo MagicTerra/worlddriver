@@ -38,8 +38,6 @@ import net.magicterra.worlddriver.bot.arbitration.ProcessScheduler;
 import net.magicterra.worlddriver.bot.arbitration.RetreatChain;
 import net.magicterra.worlddriver.bot.arbitration.Ticket;
 import net.magicterra.worlddriver.bot.arbitration.UserTaskChain;
-import net.magicterra.worlddriver.bot.behavior.BackfillProcess;
-import net.magicterra.worlddriver.bot.behavior.BackfillTracker;
 import net.magicterra.worlddriver.bot.behavior.BotProcess;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.CombatProcess;
@@ -167,19 +165,6 @@ public final class BotBrain {
     private final ContactDamageEscape contactEscape = new ContactDamageEscape();
 
     private final LavaProximityEscape lavaEscape = new LavaProximityEscape();
-
-    /**
-     * Records cells the bot's own digs broke while {@link BotConfig#autoBackfill} is on. BackfillProcess consumes from
-     * this when no main process is active. Bounded so the bot doesn't carry an unbounded queue across a long session.
-     */
-    final BackfillTracker backfillTracker = new BackfillTracker();
-
-    /**
-     * Post-respawn grace countdown gating autoBackfill's auto-start (mirrors {@link CombatChain#autoSuppressed()} for
-     * autoFight). Armed to {@link BotConfig#respawnGraceTicks} by {@link #onDeath}; decremented once per tick
-     * regardless of process state.
-     */
-    private int respawnGraceLeft;
 
     /**
      * Route previews ({@code plan: true}) and the cache {@code planId} adopts from; advanced by {@link #perceive},
@@ -399,24 +384,6 @@ public final class BotBrain {
         if (BotConfig.autoTool && AutoTool.mayRun(c, scheduler.current() != null)) {
             autoTool.tick(body);
         }
-        // autoBackfill puts back only what the bot broke — every process's digs, taken here
-        // whoever drove them — never the natural air it walked through.
-        backfillTracker.onClientTick(BotConfig.autoBackfill, body.takeOwnBreaks());
-        BlockPos foot = p.blockPosition();
-        // Auto-start BackfillProcess when idle + setting on + a cell is waiting.
-        // Matches Baritone's BackfillProcess.isActive() trigger pattern: it
-        // only runs when no higher-priority process wants the slot. The
-        // process self-terminates once its work is done.
-        if (respawnGraceLeft > 0) {
-            respawnGraceLeft--;
-        }
-        if (c == null
-                && respawnGraceLeft == 0
-                && BotConfig.autoBackfill
-                && BackfillProcess.autoStartWanted(backfillTracker, foot, p.level())) {
-            userTask.setAmbientProcess(new BackfillProcess(backfillTracker));
-            paused = false;
-        }
         // Movement channel: run the highest-priority chain (user task, or a
         // survival/combat chain preempting it). When every chain sits out, the
         // bot is idle — release the keys, matching the old single-process path.
@@ -511,10 +478,10 @@ public final class BotBrain {
     /**
      * Whether a foreground builder process should silence the ambient use-key reflexes.
      *
-     * <p><b>Not intent ownership</b>, despite how it reads. Six process kinds answer {@code "builder"}
-     * (Build/Bridge/Tower/Backfill/BboxFill/Farm) and NONE of them holds the use intent — they place through the body's
-     * block interaction directly. What this suppresses is an ambient's held use firing a SECOND use-action on the tick
-     * a builder places, which is why it gates the reflexes instead of handing the intent over. (Its previous name,
+     * <p><b>Not intent ownership</b>, despite how it reads. Five process kinds answer {@code "builder"}
+     * (Build/Bridge/Tower/BboxFill/Farm) and NONE of them holds the use intent — they place through the body's block
+     * interaction directly. What this suppresses is an ambient's held use firing a SECOND use-action on the tick a
+     * builder places, which is why it gates the reflexes instead of handing the intent over. (Its previous name,
      * {@code processOwnsUseKey}, claimed an ownership that never existed.)
      *
      * <p>The use intent is the one shared input {@link Body#releaseControls()} deliberately omits — the idle release
@@ -675,11 +642,6 @@ public final class BotBrain {
         return Optional.ofNullable(Readiness.refusal(body, ui)).map(Readiness.Refusal::result);
     }
 
-    /** Forgets every backfill target the tracker holds. */
-    public void forgetBackfill() {
-        backfillTracker.clear();
-    }
-
     /** {@code mc.bot.cancel}: what was cancelled, by name. */
     public List<String> cancel(Body body, String which) {
         List<String> hits = new ArrayList<>();
@@ -693,7 +655,7 @@ public final class BotBrain {
             hits.add("combat");
         }
         // gap#68-⑦/⑫: "cancel all" stays a best-effort broadcast —
-        // every chain episode + the user slot + the orphan backfill queue.
+        // every chain episode + the user slot.
         // The hand's order answers to its kind, as a task does; it is never the task, so the routing below misses it.
         BotProcess held = hand.process();
         if (held != null && (ALL.equals(which) || held.kind().equals(which))) {
@@ -706,7 +668,6 @@ public final class BotBrain {
         if (ALL.equals(which)) {
             userTask.cancel(USER_CANCEL);
             scheduler.cancelAllEpisodes(body, USER_CANCEL);
-            backfillTracker.clear();
             return List.of(ALL);
         }
         // gap#72-②: a NAMED cancel routes through the shared resolver — user slot
@@ -749,8 +710,7 @@ public final class BotBrain {
     }
 
     /**
-     * The body died: every task fails with it, every chain episode resets, the backfill queue is dropped, and autoFight
-     * and the backfill auto-start sit out the respawn grace.
+     * The body died: every task fails with it, every chain episode resets, and autoFight sits out the respawn grace.
      */
     public void onDeath(Body body) {
         String reason = "player-death";
@@ -764,9 +724,7 @@ public final class BotBrain {
         userTask.cancel(reason, h -> h.fail("the body died (" + reason + ")"));
         hand.cancel(body, h -> h.fail("the body died (" + reason + ")"));
         scheduler.cancelAllEpisodes(body, reason); // reset every chain's episode state
-        backfillTracker.clear(); // drop the orphaned backfill queue
         combatChain.suppressAutoFor(BotConfig.respawnGraceTicks);
-        respawnGraceLeft = BotConfig.respawnGraceTicks;
     }
 
     /**
@@ -805,7 +763,6 @@ public final class BotBrain {
         userTask.cancel("disconnected", h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
         hand.cancel(body, h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
         scheduler.cancelAllEpisodes(body, "disconnected");
-        backfillTracker.clear();
     }
 
     // === goto and waypoints =================================================

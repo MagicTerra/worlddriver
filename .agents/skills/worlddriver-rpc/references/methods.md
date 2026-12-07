@@ -643,7 +643,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `equipDurabilityThreshold` | number 0–1 | `0.1` | Remaining-durability fraction below which mc.bot.equip reports an item in lowDurability. |
 | `autoSwim` | `boolean` | `false` | Hold jump while submerged so the bot rises to the surface. |
 | `autoTool` | `boolean` | `false` | Swap to best hotbar tool when crosshair on a breakable block. |
-| `autoBackfill` | `boolean` | `false` | Baritone BackfillProcess analogue; when idle, refills the cells the bot's own digs broke (never air it only walked through) |
 | `tunnelWidthBias` | `TunnelWidthBias` | `"left"` | Side of the travel direction an even-width clearArea tunnel puts its extra column on. |
 | `sceneQueryMaxRadius` | integer 4–48 | `32` | Mc.observe.scene radius clamp; requests larger than this are truncated (truncated:true in the response) |
 | `avoidMobs` | `boolean` | `false` | Every goto/follow gets a default route.mobs berth (radius/rangedRadius/penalty from the three settings below, no cluster) unless its route gives mobs or risk itself. Changes pathing noticeably. |
@@ -723,8 +722,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `contactDamageEscape` | `boolean` | `false` | Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma). |
 | `lavaProximityEscape` | `boolean` | `false` | Walk away from flowing lava close by, and into water when still burning. |
 | `lavaEscapeWaterRadius` | integer 0–16 | `8` | Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. |
-| `autoBackfillBlock` | `string` | `"minecraft:cobblestone"` | Block placed by autoBackfill. |
-| `autoBackfillRadius` | integer 1–16 | `6` | Chebyshev radius around player considered for backfill. |
 | `craftReclaimTable` | `boolean` | `true` | Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it the table is abandoned where it stood: 4 planks burned at every craft site and the world littered with tables. Reclaims ONLY a table this craft placed — one found already standing (village, player base) is borrowed and left untouched. Best-effort: a reclaim that can't finish never changes the craft's own result. Runs on failure too (a craft that died after placing still littered a table). |
 | `elytraDebug` | `boolean` | `false` | Log per-tick elytra flight controller decisions. |
 | `elytraViaLinesUp` | `boolean` | `true` | An elytra flight through via points steers onto the line through each point that halves the turn between the legs before and after it, so it crosses a ring square to its opening, and the last one up to 1.5 blocks toward pos's height, instead of flying straight at the point. |
@@ -2239,8 +2236,6 @@ interface SettingValues {
     autoSwim?: boolean;
     /** Swap to best hotbar tool when crosshair on a breakable block. @default false */
     autoTool?: boolean;
-    /** Baritone BackfillProcess analogue; when idle, refills the cells the bot's own digs broke (never air it only walked through) @default false */
-    autoBackfill?: boolean;
     /** Side of the travel direction an even-width clearArea tunnel puts its extra column on. @default "left" */
     tunnelWidthBias?: TunnelWidthBias;
     /** Mc.observe.scene radius clamp; requests larger than this are truncated (truncated:true in the response) @default 32 */
@@ -2398,10 +2393,6 @@ interface SettingValues {
     lavaProximityEscape?: boolean;
     /** Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. @default 8 */
     lavaEscapeWaterRadius?: number;
-    /** Block placed by autoBackfill. @default "minecraft:cobblestone" */
-    autoBackfillBlock?: string;
-    /** Chebyshev radius around player considered for backfill. @default 6 */
-    autoBackfillRadius?: number;
     /** Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it the table is abandoned where it stood: 4 planks burned at every craft site and the world littered with tables. Reclaims ONLY a table this craft placed — one found already standing (village, player base) is borrowed and left untouched. Best-effort: a reclaim that can't finish never changes the craft's own result. Runs on failure too (a craft that died after placing still littered a table). @default true */
     craftReclaimTable?: boolean;
     /** Log per-tick elytra flight controller decisions. @default false */

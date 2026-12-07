@@ -98,9 +98,6 @@ public final class BotInteract {
         if (face == null) {
             return false;
         }
-        // The finishing tick predicts the break inside this call, so the cell turning air across it
-        // is a break by this drive: autoBackfill's only record of what the bot itself opened.
-        final boolean airBefore = mc.level.getBlockState(cell).isAir();
         // A new dig starts the way a click does (Minecraft.startAttack → startDestroyBlock), not the
         // way a held button does. Only once the 5-tick destroyDelay the LAST break left behind is
         // burned: startDestroyBlock never reads it, so an instant-break block (and every block in
@@ -111,7 +108,6 @@ public final class BotInteract {
                 ? mc.gameMode.continueDestroyBlock(cell, face)
                 : mc.gameMode.startDestroyBlock(cell, face);
         drivenAtTick = p.tickCount;
-        ClientIntents.noteDrive(cell, airBefore, mc.level.getBlockState(cell).isAir());
         if (ok) {
             p.swing(InteractionHand.MAIN_HAND);
         }

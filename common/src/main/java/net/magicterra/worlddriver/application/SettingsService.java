@@ -104,7 +104,7 @@ final class SettingsService implements SettingsApi {
         if (!issues.isEmpty()) {
             throw ApiException.invalidParams(issues);
         }
-        SettingsCommand.commit(bot, p.values());
+        SettingsCommand.commit(p.values());
         String saveError = BotConfigFile.save();
         List<Entry> values = new ArrayList<>();
         for (Entry u : p.values()) {

@@ -45,7 +45,7 @@ public final class BboxFillProcess implements BotProcess, Navigating {
      * purpose: it picks a cell to WALK TO, and the bot will not be standing exactly on that centre when it gets there.
      * Choosing a stand the actuator can only just reach is how a fill reports a cell placed from a stand it then cannot
      * place from. (Sneaking would cost another 0.35 of eye height — this process does not sneak, but
-     * {@code BuildProcess} and {@code BackfillProcess} do, and they have no reach gate at all.)
+     * {@code BuildProcess} does, and it has no reach gate at all.)
      */
     private static final double FILL_STAND_REACH = 4.0;
 
@@ -501,7 +501,7 @@ public final class BboxFillProcess implements BotProcess, Navigating {
         // click and never refreshed, so it could not fire: had it been true, control had
         // already returned above. Deleting it changed nothing and stopped this arm from
         // looking like it verifies its own placement. It does not, and it also clicks only
-        // once (placeTicks == 0) where Build/Backfill re-fire every 5 ticks for a dropped
+        // once (placeTicks == 0) where Build re-fires every 5 ticks for a dropped
         // packet — so the remaining ~59 ticks here are spent doing nothing at all.
         if (placeTicks > PLACE_TIMEOUT_TICKS) {
             skipped++;

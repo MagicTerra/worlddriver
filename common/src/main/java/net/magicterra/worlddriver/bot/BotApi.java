@@ -85,9 +85,6 @@ public interface BotApi {
     /** The {@code debugFly} control: creative flight on or off for this client's player. Client thread. */
     void debugFly(boolean flying);
 
-    /** Drop the cells the auto-backfill was going to refill. */
-    void forgetBackfill();
-
     /**
      * {@code mc.test.reset} client-pool entry reset (testkit P2b). Runs on the client thread and brings the entry back
      * to a neutral state between pooled reuse runs: releases held movement keys, closes any open screen

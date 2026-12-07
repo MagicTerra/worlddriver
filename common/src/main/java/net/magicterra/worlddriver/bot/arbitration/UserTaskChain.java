@@ -54,9 +54,6 @@ public final class UserTaskChain implements Chain {
     /** The accepted action the held process carries out, or null (none held, or one nobody can name). */
     private volatile Ticket action;
 
-    /** Whether the held process was started by a caller, so that its ending is theirs to read. */
-    private boolean asked;
-
     /**
      * Whether the held process has been left running across a tick boundary, i.e. has driven the bot. One that ends on
      * its first tick never did, and the keybinds it would release are the human's.
@@ -77,7 +74,7 @@ public final class UserTaskChain implements Chain {
     private boolean interrupted;
 
     /** One task paused under another, with everything the chain held for it. */
-    private record Layer(BotProcess process, SlotClaim.Paused claim, Ticket action, boolean asked, boolean drove) {}
+    private record Layer(BotProcess process, SlotClaim.Paused claim, Ticket action, boolean drove) {}
 
     /** The tasks paused under {@link #process}, the most recently paused first. */
     private final Deque<Layer> below = new ArrayDeque<>();
@@ -101,7 +98,7 @@ public final class UserTaskChain implements Chain {
      * {@code BotBrain.startProcess}.
      */
     public void setProcess(BotProcess next) {
-        install(next, true, null);
+        install(next, null);
     }
 
     /**
@@ -109,15 +106,7 @@ public final class UserTaskChain implements Chain {
      * ends as superseded by this one; this one ends with the process.
      */
     public void setProcess(BotProcess next, Ticket action) {
-        install(next, true, action);
-    }
-
-    /**
-     * Start a process nobody asked for (the auto-backfill). It runs like a user task, but its ending is not recorded:
-     * {@link #lastEnd} answers for the last task a caller started.
-     */
-    public void setAmbientProcess(BotProcess next) {
-        install(next, false, null);
+        install(next, action);
     }
 
     /**
@@ -131,34 +120,30 @@ public final class UserTaskChain implements Chain {
             if (driven != null) {
                 c.letGo(driven);
             }
-            below.push(new Layer(c, claim.pause(), this.action, asked, drove));
+            below.push(new Layer(c, claim.pause(), this.action, drove));
             process = null;
             this.action = null;
             claim = SlotClaim.NONE;
         }
-        hold(next, true, action);
+        hold(next, action);
     }
 
-    private void install(BotProcess next, boolean asked, Ticket nextAction) {
-        // An ambient process never replaces a caller's task (the backfill starts only when idle), so a
-        // held action without a successor is replaced by a process no caller can name.
+    private void install(BotProcess next, Ticket nextAction) {
+        // A process started without an action replaces the held action with one no caller can name.
         Consumer<Ticket> replaced = nextAction != null
                 ? h -> h.supersede(nextAction.id())
                 : h -> h.fail("replaced by a process started without an action");
         dropBelow("superseded", replaced);
         stop("superseded", replaced, false);
-        hold(next, asked, nextAction);
+        hold(next, nextAction);
     }
 
-    private void hold(BotProcess next, boolean asked, Ticket nextAction) {
+    private void hold(BotProcess next, Ticket nextAction) {
         claim = SlotClaim.attach(next, state);
         drove = false;
-        this.asked = asked;
         action = nextAction;
         process = next;
-        if (asked) {
-            lastAsked = next;
-        }
+        lastAsked = next;
     }
 
     /** The held process if a caller started it, else the last one a caller started; null if none ever was. */
@@ -230,9 +215,7 @@ public final class UserTaskChain implements Chain {
     private void endPaused(Layer l, String reason, Consumer<Ticket> ending) {
         l.process().onCancelled(reason);
         l.claim().release(reason);
-        if (l.asked()) {
-            end = new End(l.process().kind(), reason);
-        }
+        end = new End(l.process().kind(), reason);
         if (l.action() != null) {
             ending.accept(l.action());
         }
@@ -249,7 +232,6 @@ public final class UserTaskChain implements Chain {
         }
         claim = l.claim().resume();
         action = l.action();
-        asked = l.asked();
         drove = l.drove();
         process = l.process();
         process.onResume();
@@ -288,9 +270,7 @@ public final class UserTaskChain implements Chain {
     private record End(String kind, String error) {}
 
     private void recordEnd(String kind, String error) {
-        if (asked) {
-            end = new End(kind, error);
-        }
+        end = new End(kind, error);
     }
 
     /**

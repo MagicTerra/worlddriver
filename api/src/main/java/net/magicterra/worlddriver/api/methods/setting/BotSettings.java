@@ -50,11 +50,6 @@ public record BotSettings(
         @Doc("Swap to best hotbar tool when crosshair on a breakable block.") @Default("false")
         boolean autoTool,
 
-        @Doc("Baritone BackfillProcess analogue; when idle, refills the cells the bot's own digs broke (never air "
-                + "it only walked through)")
-        @Default("false")
-        boolean autoBackfill,
-
         @Doc("Side of the travel direction an even-width clearArea tunnel puts its extra column on.")
         @Default("left")
         @OneOf(

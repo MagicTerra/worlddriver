@@ -152,10 +152,10 @@ The water anti-spin in `SearchPhase` ends best-effort with `TickStep.ARRIVED` /
 Only the `AutoEat` reflex exists; nothing interrupts the current task when food runs low and none is
 carried. Wanted: a food chain that bids above the user task, like AltoClef's `FoodChain`.
 
-### The backfill stance picker has no reach test
+### The build stance picker has no reach test
 
-`BackfillProcess` returns a stand with no reach test, and so does `BuildProcess` with
-`buildPlansStands` off; `BboxFillProcess` gates its own on `FILL_STAND_REACH`.
+`BuildProcess` with `buildPlansStands` off returns a stand with no reach test;
+`BboxFillProcess` gates its own on `FILL_STAND_REACH`.
 
 ### A continuation search is discarded and re-issued, and the loop does not terminate
 
@@ -396,10 +396,9 @@ each split wants an in-game run of its own.
 
 ### Two things in this area that must not be tidied
 
-The private stance checks in the build and backfill processes are byte-identical to each other but
-stricter than the shared helper — they lack two water clauses, so a waterlogged cell is standable to
-the shared version and refused by them. Merging would loosen two placement paths, and wants a
-measurement first.
+The build process's private stance check is stricter than the shared helper — it lacks two water
+clauses, so a waterlogged cell is standable to the shared version and refused by it. Merging would
+loosen a placement path, and wants a measurement first.
 
 "No Java callers" does not mean dead here. The script class filter is a denylist that is off by
 default and does not deny this project's own packages; and `Java.type(name)`

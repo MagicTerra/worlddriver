@@ -51,11 +51,11 @@ public interface BotProcess {
      * (panic/retreat/combat), so it can force a repath from the current position rather than reuse a path that went
      * stale during suspension.
      *
-     * <p><b>Exactly one process actually does that</b> ({@code IntentProcess}). The other nine that own a
-     * {@code Navigator} and run under {@code UserTaskChain} — Mine, Follow, Explore, Build, Backfill, BboxFill, Farm,
-     * RunAway, Sleep — inherit this no-op and resume on a path computed from a position the bot may have been dragged
-     * out of. {@code UserTaskChain} calls the hook faithfully; there is simply nothing on the other end. Written down
-     * rather than fixed because "pathing processes override" read as a description and was a wish.
+     * <p><b>Exactly one process actually does that</b> ({@code IntentProcess}). The other eight that own a
+     * {@code Navigator} and run under {@code UserTaskChain} — Mine, Follow, Explore, Build, BboxFill, Farm, RunAway,
+     * Sleep — inherit this no-op and resume on a path computed from a position the bot may have been dragged out of.
+     * {@code UserTaskChain} calls the hook faithfully; there is simply nothing on the other end. Written down rather
+     * than fixed because "pathing processes override" read as a description and was a wish.
      *
      * <p>The membership of that list is measured off {@code new Navigator(} and off who hands the process to
      * {@code UserTaskChain.setProcess}, not off which verbs feel path-shaped — it read "…Farm, Bridge, Tower" for a

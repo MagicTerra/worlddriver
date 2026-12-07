@@ -158,11 +158,6 @@ public final class ClientPlayerBody implements Body, Equipment, Attack, BlockInt
     }
 
     @Override
-    public java.util.List<BlockPos> takeOwnBreaks() {
-        return ClientIntents.takeOwnBreaks();
-    }
-
-    @Override
     public boolean holdPlaceable() {
         return BotInteract.ensureHoldingPlaceableAny(mc);
     }

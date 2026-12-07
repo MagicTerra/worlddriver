@@ -12,12 +12,11 @@ import net.minecraft.world.item.Items;
 /**
  * The ONE "hold the item with THIS registry id" scan for the process family.
  *
- * <p>Five classes carried their own copy: {@code BuildProcess.ensureHoldingBlock},
- * {@code BackfillProcess.ensureHoldingBlock}, {@code BboxFillProcess.ensureHoldingBlock},
- * {@code FarmProcess.ensureHoldingItem} and the {@code preferred != null} half of
- * {@code TowerProcess.ensureHoldingPlaceable} (which {@code BridgeProcess} also calls). Two of them said so in a
- * comment — "copy to keep that class minimal", "reuses the same logic as BboxFillProcess" — which is the same admission
- * {@link PlaceNearby} was extracted after, one divergence later. The copies differed only in where the
+ * <p>Four classes carried their own copy: {@code BuildProcess.ensureHoldingBlock},
+ * {@code BboxFillProcess.ensureHoldingBlock}, {@code FarmProcess.ensureHoldingItem} and the {@code preferred != null}
+ * half of {@code TowerProcess.ensureHoldingPlaceable} (which {@code BridgeProcess} also calls). Two of them said so in
+ * a comment — "copy to keep that class minimal", "reuses the same logic as BboxFillProcess" — which is the same
+ * admission {@link PlaceNearby} was extracted after, one divergence later. The copies differed only in where the
  * {@code isCreative()} test sat (inside the bag loop, or wrapped around it); both spellings return false in survival
  * and pick the first matching bag slot in creative, so collapsing them changed nothing.
  *
@@ -39,8 +38,8 @@ import net.minecraft.world.item.Items;
  * cheapest way to turn its siblings green.
  *
  * <p>So a widening has to be per-caller, with a per-caller argument, and it needs a second method beside this one
- * rather than an edit to it — Tower and Bridge keep this reach. The other four (Build, Backfill, BboxFill, Farm) have
- * no scene defending the limit and a decent case for the other answer, since for them the id is a REQUIREMENT from a
+ * rather than an edit to it — Tower and Bridge keep this reach. The other three (Build, BboxFill, Farm) have no scene
+ * defending the limit and a decent case for the other answer, since for them the id is a REQUIREMENT from a
  * schematic/fill/replant rather than a preference; that case still has to be made and gated, not assumed.
  *
  * <p><b>{@link #holdByIdFromAnywhere} is that second method</b>, added 2026-08-22 for the ladder's shaft-exit tower. It

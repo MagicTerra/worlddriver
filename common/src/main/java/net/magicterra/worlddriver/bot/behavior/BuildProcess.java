@@ -163,8 +163,8 @@ public final class BuildProcess implements BotProcess, Navigating {
     @Override
     public boolean tick(Body a, WorldView w, BotState st) {
         LivingEntity p = a.entity();
-        // Stamped for the same reason as BackfillProcess: `BotState.toMap` drops a null lastError,
-        // so staying silent here reports "finished, no error" rather than nothing at all.
+        // Stamped because `BotState.toMap` drops a null lastError, so staying silent here
+        // reports "finished, no error" rather than nothing at all.
         if (p == null) {
             failure = st.builder.lastError = "player vanished";
             st.builder.reset();
@@ -441,7 +441,7 @@ public final class BuildProcess implements BotProcess, Navigating {
         a.commandSneak(true);
         p.setShiftKeyDown(true);
         aimAtSupportFace(p, currentBlock, currentFace);
-        // The approach gate — see BotUtil.stepToStandCentre, which BackfillProcess asks too.
+        // The approach gate — see BotUtil.stepToStandCentre.
         if (stepToStandCentre(p, a, currentStand)) {
             return false;
         }
@@ -519,13 +519,13 @@ public final class BuildProcess implements BotProcess, Navigating {
      *
      * <p>1. <b>No reach test on the stand it returns.</b> {@code BboxFillProcess} gates its equivalent on
      * {@code withinReach}/{@code FILL_STAND_REACH}, and its javadoc gives the reason — a stand the actuator can only
-     * just reach is how a fill "reports a cell placed from a stand it then cannot place from" — and names this class
-     * and {@code BackfillProcess} as having no such gate at all. It also notes both of these sneak, costing another
-     * 0.35 of eye height that the reach budget would have to carry.
+     * just reach is how a fill "reports a cell placed from a stand it then cannot place from" — and names this class as
+     * having no such gate at all. It also notes that this class sneaks, costing another 0.35 of eye height that the
+     * reach budget would have to carry.
      *
-     * <p>2. <b>The support rule is {@link PlaceSupport#holds}</b>, shared with {@code BackfillProcess},
-     * {@code BboxFillProcess} and {@code PlaceNearby}. It accepts the leaves and dirt path that the
-     * {@code isFaceSturdy} rule of gap#62 wrongly refused; its javadoc has the measured table.
+     * <p>2. <b>The support rule is {@link PlaceSupport#holds}</b>, shared with {@code BboxFillProcess} and
+     * {@code PlaceNearby}. It accepts the leaves and dirt path that the {@code isFaceSturdy} rule of gap#62 wrongly
+     * refused; its javadoc has the measured table.
      */
     private Placement findPlacement(Level lvl, BlockPos block) {
         // Each candidate: a SOLID neighbor we can click. The face is THAT neighbor's

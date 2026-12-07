@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **Backfill is gone.** The `autoBackfill`, `autoBackfillBlock` and `autoBackfillRadius` settings, and the refill they
+  started on their own once the bot was idle, are removed; setting one is now an unknown-setting error. Whether to put
+  back what a dig opened, and with what, depends on what the player asked for, so it belongs to the caller.
 - **A held use runs on the hand, beside the body's task.** `mc.bot.useItem` with `hold` replaced the running walk, so
   a bot could not eat on the move. It now runs beside whatever task the body runs; a new hold replaces the last one,
   `mc.bot.cancel` with `holdUse` stops it, and while it holds the shield, heal and eat reflexes stand aside.

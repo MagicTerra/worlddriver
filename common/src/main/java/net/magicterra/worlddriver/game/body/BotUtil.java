@@ -59,9 +59,9 @@ public final class BotUtil {
      * The cell an entity's position floors into — the bot's answer to "which cell is the bot in".
      *
      * <p>This exact expression was written out inline in a dozen places (BotApiImpl, ClutchController ×2, PreludePhase,
-     * Backfill/Bridge/Farm/Mine ×3/Sleep, RetreatChain) while this helper already existed — a dozen hand-written floors
-     * is a dozen chances for the next one to be written differently, and "the cell the bot is in" is precisely the
-     * quantity this repo has been bitten by having two answers to.
+     * Bridge/Farm/Mine ×3/Sleep, RetreatChain) while this helper already existed — a dozen hand-written floors is a
+     * dozen chances for the next one to be written differently, and "the cell the bot is in" is precisely the quantity
+     * this repo has been bitten by having two answers to.
      *
      * <p><b>⛔ A caller holding a CLIENT-ONLY reference must take the three-double overload.</b> This paragraph used to
      * say the copies were byte-identical and folding them in therefore changed nothing. The dedicated-server gate of
@@ -238,13 +238,12 @@ public final class BotUtil {
      * and that is written there as {@code canStandHereStatic(...) && no lava}, so the extra clause is visibly extra
      * rather than a second opinion about the same question.
      *
-     * <p><b>Two members never joined, and their copy has since diverged.</b> {@code BuildProcess.canStand} and
-     * {@code BackfillProcess.canStand} are still private, still byte-identical to each other, and are missing BOTH
-     * water clauses below — so a WATERLOGGED cell (a waterlogged slab/stairs/fence: {@code blocksMotion()} true, fluid
-     * WATER) is standable here and refused there. Those two are therefore STRICTER than the rest of the family, and a
-     * build over a waterlogged surface reports {@code skipped} for a cell the goto selector would happily walk to. Left
-     * as-is deliberately: adopting this method there LOOSENS two placement paths, which is the direction that needs a
-     * measurement, not a tidy-up.
+     * <p><b>One member never joined, and its copy has since diverged.</b> {@code BuildProcess.canStand} is still
+     * private and is missing BOTH water clauses below — so a WATERLOGGED cell (a waterlogged slab/stairs/fence:
+     * {@code blocksMotion()} true, fluid WATER) is standable here and refused there. It is therefore STRICTER than the
+     * rest of the family, and a build over a waterlogged surface reports {@code skipped} for a cell the goto selector
+     * would happily walk to. Left as-is deliberately: adopting this method there LOOSENS a placement path, which is the
+     * direction that needs a measurement, not a tidy-up.
      *
      * <p>Cell-shaped, deliberately: this decides where to SEND a bot, before it is there. Whether a bot already
      * standing somewhere is actually supported is a different question with a different answer — the bot is 0.6 wide
@@ -545,11 +544,6 @@ public final class BotUtil {
      * adjacent to it, and vanilla's {@code Level.isUnobstructed} refuses. So the last quarter of a block is walked
      * here, by the placer, rather than asked of the pathfinder: hold forward until within 0.25 of the centre on X/Z,
      * then release and click.
-     *
-     * <p>Both placement verbs need this and both carried their own copy — identical down to the 0.25 threshold, the yaw
-     * formula and the three rotation writes, differing only in the comments around them ({@code BackfillProcess}'s said
-     * "mirror of BuildProcess fix", which is how a copy announces itself). An approach gate is exactly the kind that
-     * gets tuned once: move the threshold for one verb and the other goes on refusing placements nobody can explain.
      *
      * @return true while still closing in — the caller must yield the tick; false once centred, in which case forward
      *     has already been released and the placement may proceed.

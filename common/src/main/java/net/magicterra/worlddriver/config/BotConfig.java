@@ -102,20 +102,12 @@ public final class BotConfig {
      */
     public static volatile boolean autoTool = BotSettings.DEFAULTS.autoTool();
 
-    /**
-     * Baritone {@code BackfillProcess} analogue — when on, the bot tracks the cells its own digs broke (never air it
-     * only walked through) and refills them with {@link BehaviorConfig#autoBackfillBlock} whenever no other process
-     * owns the keys. Seals mine tunnels behind a {@code mc.bot.mine} pass. Off by default.
-     */
-    public static volatile boolean autoBackfill = BotSettings.DEFAULTS.autoBackfill();
-
     /** Side of the travel direction an even-width tunnel puts its extra column on: left or right. */
     public static volatile String tunnelWidthBias = BotSettings.DEFAULTS.tunnelWidthBias();
 
     /**
-     * Gap#68-⑧: ticks after a respawn during which autoFight does NOT re-engage and autoBackfill does NOT auto-start —
-     * a freshly-respawned naked bot must not resume lethal intents (combat kept hunting / orphan digging executed
-     * post-respawn).
+     * Gap#68-⑧: ticks after a respawn during which autoFight does NOT re-engage — a freshly-respawned naked bot must
+     * not resume lethal intents (combat kept hunting post-respawn).
      */
     public static volatile int respawnGraceTicks = BotSettings.DEFAULTS.respawnGraceTicks();
 

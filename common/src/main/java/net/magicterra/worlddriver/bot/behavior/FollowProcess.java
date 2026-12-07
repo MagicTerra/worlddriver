@@ -88,7 +88,7 @@ public final class FollowProcess implements BotProcess, Navigating {
     @Override
     public boolean tick(Body a, WorldView w, BotState st) {
         LivingEntity p = a.entity();
-        // Stamped for the same reason BackfillProcess/BuildProcess stamp theirs: `ProcessSlot
+        // Stamped for the same reason BuildProcess stamps its own: `ProcessSlot
         // .snapshot()` emits lastError only `if (lastError != null)` and `attach` cleared it, so an
         // unstamped exit is not silence — it is the POSITIVE report "finished, no error". Every
         // other exit in this file already stamps; this one was the hole.
