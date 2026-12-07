@@ -28,6 +28,12 @@ Planned in `ROADMAP.md`.
 `check_baseline_coverage.py` read settings in a form the code no longer has and was deleted. The remaining guard,
 `GameTestBaselineManifestTest`, covers what the baseline sets, not that some test exercises the shipped value.
 
+### `MobFightTest` runs its fighters' brains twice a tick
+
+Its fights call `bot.tick()` while the order has put the bot on the world's tick list, so a bow draws in half the
+time and a swing's cooldown runs at double speed. Park after the order, as `RangedFightTest.kill` does, and re-read
+the scenes' tick budgets.
+
 ## Engine and mod code
 
 ### The ranged kite sometimes barely backs off
