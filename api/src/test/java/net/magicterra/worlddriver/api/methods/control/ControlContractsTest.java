@@ -83,8 +83,7 @@ class ControlContractsTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty());
-        Slots slots =
-                new Slots(walking, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle);
+        Slots slots = new Slots(walking, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle, idle);
         String json = String.valueOf(ControlContracts.STATUS
                 .output()
                 .encode(new Responses.Status(

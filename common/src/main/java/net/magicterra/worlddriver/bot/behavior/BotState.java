@@ -26,14 +26,6 @@ public final class BotState {
 
     public final ProcessSlot runAway = new ProcessSlot("runAway");
 
-    /**
-     * Dedicated slot for the AUTO-retreat reflex (RetreatChain), kept SEPARATE from {@link #runAway} (the user-invoked
-     * mc.bot.runAway verb). They used to share one slot, so the reflex's flee status stomped a user flee's status and —
-     * because the reflex never reset the slot when it stopped — left it stuck active:true forever (the "stale runAway"
-     * the agent saw survive every cancel). One owner per slot; the reflex clears this when it deactivates.
-     */
-    public final ProcessSlot retreat = new ProcessSlot("retreat");
-
     public final ProcessSlot look = new ProcessSlot("look");
 
     public final ProcessSlot elytra = new ProcessSlot("elytra");
@@ -106,7 +98,6 @@ public final class BotState {
         out.put("follow", follow.snapshot());
         out.put("explore", explore.snapshot());
         out.put("runAway", runAway.snapshot());
-        out.put("retreat", retreat.snapshot());
         out.put("look", look.snapshot());
         out.put("elytra", elytra.snapshot());
         out.put("craft", craft.snapshot());
@@ -159,9 +150,6 @@ public final class BotState {
         if (runAway.active) {
             return runAway.name;
         }
-        if (retreat.active) {
-            return retreat.name;
-        }
         if (escape.active) {
             return escape.name;
         }
@@ -194,8 +182,7 @@ public final class BotState {
     /** Every process slot, for a caller that has to find out which ones something switched on. */
     public ProcessSlot[] processSlots() {
         return new ProcessSlot[] {
-            mc_goto, mine, builder, follow, explore, runAway, retreat, look, elytra, craft, smelt, combat, escape,
-            bunker, plan
+            mc_goto, mine, builder, follow, explore, runAway, look, elytra, craft, smelt, combat, escape, bunker, plan
         };
     }
 

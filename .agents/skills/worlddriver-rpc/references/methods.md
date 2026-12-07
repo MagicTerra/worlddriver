@@ -87,7 +87,7 @@ Place a schematic's blocks bottom-up: walk beside each, take the block in hand (
 
 ### `mc.bot.bunker`
 
-Dig three, fill one: dig straight down where the body stands and seal the roof with a dug block, a 1x1 pocket no mob reaches. Needs hand-mineable dirt, sand or gravel below for the cap; water, lava or bedrock below fails it. It outranks the combat and retreat reflexes.
+Dig three, fill one: dig straight down where the body stands and seal the roof with a dug block, a 1x1 pocket no mob reaches. Needs hand-mineable dirt, sand or gravel below for the cap; water, lava or bedrock below fails it. It outranks a fight.
 
 - Params: `BunkerParams` (may be omitted); reply: `BunkerResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -658,8 +658,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `undrivableMobs` | `string[]` | `[]` | Entity type ids the bot stack never takes over: an order naming entity:<uuid> of one, or /worlddriver mob on one, is refused. Whole-list replace; [] clears. |
 | `respawnGraceTicks` | `number` | `60` |  |
 | `debugFly` | `boolean` |  |  |
-| `autoRetreat` | `boolean` | `false` | Flee to safety when HP drops below retreatHpThreshold (in-engine reflex; the only reliable mob defense — an MCP round-trip is too slow to react to a swarm) |
-| `retreatHpThreshold` | number 0–20 | `6.0` | HP at/below which autoRetreat flees. |
 | `bunkerDepth` | integer 1–5 | `2` | Blocks to dig straight down before sealing. |
 | `autoDodge` | `boolean` | `false` | Sidestep creeper detonations and incoming projectiles. |
 | `creeperKeepDistance` | number 1–16 | `3.5` | A swelling creeper this close makes the bot sprint away. |
@@ -1349,7 +1347,7 @@ type BunkerResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
-type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'dodge' | 'retreat' | 'drownEscape';
+type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'dodge' | 'drownEscape';
 interface CancelParams {
     /** Cancel this action, on whichever bot runs it. */
     actionId?: string;
@@ -2260,10 +2258,6 @@ interface SettingValues {
     /** @default 60 */
     respawnGraceTicks?: number;
     debugFly?: boolean;
-    /** Flee to safety when HP drops below retreatHpThreshold (in-engine reflex; the only reliable mob defense — an MCP round-trip is too slow to react to a swarm) @default false */
-    autoRetreat?: boolean;
-    /** HP at/below which autoRetreat flees. @default 6.0 */
-    retreatHpThreshold?: number;
     /** Blocks to dig straight down before sealing. @default 2 */
     bunkerDepth?: number;
     /** Sidestep creeper detonations and incoming projectiles. @default false */
@@ -3065,8 +3059,6 @@ interface ProcessSlots {
     follow: ProcessSlot;
     explore: ProcessSlot;
     runAway: ProcessSlot;
-    /** The retreat reflex. */
-    retreat: ProcessSlot;
     look: ProcessSlot;
     elytra: ProcessSlot;
     craft: ProcessSlot;
@@ -3083,8 +3075,6 @@ interface ChainState {
     priority: number;
     episode?: string;
     bail?: ChainBail;
-    /** The phase of the process the chain holds, e.g. bunker DIG_DOWN. */
-    detail?: string;
 }
 interface PathStats { expanded: number; ms: number; goalReached: boolean; finalCost: number; pathLen: number; sightBudgetExhausted: boolean; snapshotTruncated: boolean; }
 type ClutchPhase = 'idle' | 'lip' | 'falling';

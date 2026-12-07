@@ -49,8 +49,8 @@ asserted on a dedicated server with no client at all.
 > Does it require judgement, a goal, world knowledge, or disambiguation? Then it belongs to the
 > caller, driven by events, and never inside a tick.
 
-Dodging a blast, not stepping into a lethal cell while fleeing, escaping suffocation, swimming for
-shore, and retreating at low health are all reflexes. Walking, mining, crafting and bunkering are
+Dodging a blast, not stepping into a lethal cell while fleeing, escaping suffocation and swimming for
+shore are all reflexes. Walking, mining, crafting and bunkering are
 processes. What to build, where to make a base, whether to fight or withdraw, and how to read chat
 are the caller's.
 

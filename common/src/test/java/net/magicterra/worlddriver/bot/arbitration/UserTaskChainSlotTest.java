@@ -124,13 +124,13 @@ class UserTaskChainSlotTest {
 
     @Test
     void slotAnotherOwnerAlreadyHeldIsNotTheProcesssToRelease() {
-        st.retreat.active = true; // the retreat reflex's slot, live before the user task starts
+        st.combat.active = true; // the combat chain's slot, live before the user task starts
         chain.setProcess(new SlotBorrower("runAway", s -> {
             s.runAway.active = true;
-            s.retreat.active = true;
+            s.combat.active = true;
         }));
         chain.cancel("user-cancel");
         assertFalse(st.runAway.active);
-        assertTrue(st.retreat.active, "one owner per slot: the reflex's slot is the reflex's to clear");
+        assertTrue(st.combat.active, "one owner per slot: the chain's slot is the chain's to clear");
     }
 }

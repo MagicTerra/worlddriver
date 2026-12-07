@@ -123,7 +123,6 @@ public final class ControlContracts {
         USER("user"),
         PANIC("panic"),
         DODGE("dodge"),
-        RETREAT("retreat"),
         DROWN_ESCAPE("drownEscape");
 
         private final String wire;
@@ -227,7 +226,6 @@ public final class ControlContracts {
             Slot follow,
             Slot explore,
             Slot runAway,
-            @Doc("The retreat reflex.") Slot retreat,
             Slot look,
             Slot elytra,
             Slot craft,
@@ -263,10 +261,7 @@ public final class ControlContracts {
             double priority,
 
             Optional<String> episode,
-            Optional<Bail> bail,
-
-            @Doc("The phase of the process the chain holds, e.g. bunker DIG_DOWN.")
-            Optional<String> detail) {}
+            Optional<Bail> bail) {}
 
     /** Counts of swings, well-timed swings, critical hits, kills and shield blocks in the current engagement. */
     @Named("CombatTally")

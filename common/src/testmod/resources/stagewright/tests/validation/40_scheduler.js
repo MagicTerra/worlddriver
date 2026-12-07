@@ -7,24 +7,10 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
             Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
             Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
 
-            // Client-only — ROADMAP Phase A (priority-chain scheduler). The preempt/resume
-            // loop needs the bot impl + a LocalPlayer + a level; on dedicated-server /
-            // GameTest CI the bot impl isn't bound, so the script runs no checks. The live
-            // exercise (RetreatChain taking the movement channel from a goto and handing it
-            // back) runs under fabric runClient.
-            //
-            // Deterministic trick: instead of scripting damage (flaky in CI), we force the
-            // RetreatChain permanently active by setting retreatHpThreshold to max HP (20) —
-            // then `hp > threshold` is always false, so retreat bids every tick regardless
-            // of health. Turning autoRetreat off drops its bid to 0 and the user task
-            // resumes. That exercises the exact same scheduler path as a real low-HP flee.
-
-            function read(keys) {
-                return Driver.bot.setting({ op: "read", keys: keys }).values;
-            }
-            function patch(values) {
-                return Driver.bot.setting({ op: "patch", values: values }).values;
-            }
+            // Client-only: the preempt/resume loop needs the client's own bot, a LocalPlayer and a level; on a
+            // dedicated server the script runs no checks. The chain that takes the movement channel from a goto here
+            // is the fight: an ordered mc.bot.combat runs in its own chain, which bids above the user task. Its foe is
+            // an invulnerable zombie that cannot move, so the fight holds the channel until it is cancelled.
 
             function clientAvailable() {
                 try {
@@ -37,32 +23,34 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
 
             function resetScheduler() {
                 Driver.invoke("mc.bot.cancel", { process: "all" });
-                patch({ autoRetreat: false, retreatHpThreshold: 6 });
-                // task#92: clear any hostile summoned by a preempt/outbid check so the next
-                // check sees a clean channel (idle-defaults asserts retreat bids 0).
                 Driver.invoke("mc.action.runCommand", { cmd: "kill @e[type=!minecraft:player]" });
             }
 
-            // task#92: RetreatChain only bids when there is an actual hostile to flee FROM —
-            // the gap#65/#68 threat gate. The old comment's premise (threshold == max HP ⇒
-            // retreat bids "every tick regardless of health") is stale: on a clean world with
-            // no ambient mobs there is nothing to retreat from, so the reflex correctly stays
-            // idle. Summon a stationary hostile near the player — exactly like 41_defense — so
-            // the forced-retreat/preempt checks exercise the real scheduler path deterministically.
-            function summonRetreatThreat() {
+            function summonFoe() {
                 var me = Driver.invoke("mc.observe.player", {}).player;
                 if (!me) return false;
                 var x = Math.round(me.pos.x),
                     y = Math.round(me.pos.y),
                     z = Math.round(me.pos.z);
                 Driver.invoke("mc.action.runCommand", {
-                    cmd: "summon zombie " + x + " " + y + " " + (z + 3) + " {NoAI:1b,PersistenceRequired:1b}",
+                    cmd:
+                        "summon zombie " +
+                        x +
+                        " " +
+                        y +
+                        " " +
+                        (z + 3) +
+                        " {NoAI:1b,PersistenceRequired:1b,Invulnerable:1b}",
                 });
                 Driver.system.waitTicks({ ticks: 4 });
                 return true;
             }
 
-            /** This client's player's status: its slots, activeProcess, and the reflexes that bid against its task. */
+            function startFight() {
+                Driver.bot.combat({ mode: "kill", target: { kind: "entityType", type: "minecraft:zombie" } });
+            }
+
+            /** This client's player's status: its slots, activeProcess, and the chains that bid against its task. */
             function status() {
                 return Driver.bot.status({}).status;
             }
@@ -73,31 +61,16 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     Driver.system.waitTicks({ ticks: 2 });
                     var r = status().reflexes;
                     t.assertTrue(typeof r.chains === "object" && r.chains !== null, "chains is an object");
-                    // Idle + retreat off: nobody bids, channel empty, user task not suspended.
                     t.assertEqual(r.userTaskSuspended, false, "no user task → not suspended");
                     t.assertTrue("user" in r.chains, "user chain registered");
-                    t.assertTrue("retreat" in r.chains, "retreat chain registered");
+                    t.assertTrue("combat" in r.chains, "combat chain registered");
                     t.assertEqual(r.chains.user.priority, 0, "idle user task bids 0");
-                    t.assertEqual(r.chains.retreat.priority, 0, "retreat off bids 0");
+                    t.assertEqual(r.chains.combat.priority, 0, "no fight bids 0");
                 });
 
-                ScriptTest.run("40_scheduler: forced retreat outbids and holds the movement channel", function (t) {
+                ScriptTest.run("40_scheduler: a fight preempts a running goto, then it resumes", function (t) {
                     resetScheduler();
-                    summonRetreatThreat(); // task#92: a hostile to flee, so RetreatChain bids
-                    // Force retreat permanently active (threshold == max HP) with a threat present.
-                    patch({ autoRetreat: true, retreatHpThreshold: 20 });
-                    Driver.system.waitTicks({ ticks: 3 });
-                    var r = status().reflexes;
-                    t.assertEqual(r.activeChain, "retreat", "retreat chain holds the channel");
-                    t.assertTrue(r.chains.retreat.priority >= 100, "retreat bid is in the survival band");
-                    t.assertTrue(r.chains.retreat.priority > r.chains.user.priority, "retreat outbids the user task");
-                    resetScheduler();
-                });
-
-                ScriptTest.run("40_scheduler: retreat preempts a running goto, then it resumes", function (t) {
-                    resetScheduler();
-                    // Aim a goto at a reachable point ~24 blocks away so the user task stays
-                    // WALKING through the test rather than completing immediately.
+                    // A reachable point ~24 blocks away keeps the user task walking through the test.
                     var me = Driver.invoke("mc.observe.player", {}).player;
                     if (me) {
                         Driver.invoke("mc.bot.goto", {
@@ -110,32 +83,31 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     }
                     var running = status();
                     if (running.activeProcess !== "goto") {
-                        // Goto didn't stay active (geometry-dependent) — preempt assertion is
-                        // best-effort; the forced-retreat test above already proved the bid.
+                        // The goto did not stay active (geometry-dependent): nothing to preempt.
                         resetScheduler();
                         return;
                     }
-                    // While the goto runs, force retreat — it must take the channel and the
-                    // user task must report suspended (but still held as activeProcess).
-                    summonRetreatThreat(); // task#92: a hostile to flee, so RetreatChain bids
-                    patch({ autoRetreat: true, retreatHpThreshold: 20 });
+                    summonFoe();
+                    startFight();
                     Driver.system.waitTicks({ ticks: 3 });
                     var preempted = status();
-                    t.assertEqual(preempted.reflexes.activeChain, "retreat", "retreat preempts the goto");
+                    t.assertEqual(preempted.reflexes.activeChain, "combat", "the fight preempts the goto");
+                    t.assertTrue(
+                        preempted.reflexes.chains.combat.priority > preempted.reflexes.chains.user.priority,
+                        "the fight outbids the user task"
+                    );
                     t.assertEqual(preempted.reflexes.userTaskSuspended, true, "user task reports suspended");
                     t.assertEqual(preempted.activeProcess, "goto", "suspended goto is still held");
 
-                    // Drop retreat's bid — the suspended goto must regain the channel.
-                    patch({ autoRetreat: false });
+                    Driver.invoke("mc.bot.cancel", { process: "combat" });
                     Driver.system.waitTicks({ ticks: 3 });
                     var resumed = status();
                     if (resumed.activeProcess === "goto") {
                         t.assertEqual(resumed.reflexes.activeChain, "user", "user task resumes the channel");
                         t.assertEqual(resumed.reflexes.userTaskSuspended, false, "no longer suspended");
                     } else {
-                        // Goto finished while suspended/after resume — acceptable; the channel
-                        // must at least no longer be held by retreat.
-                        t.assertTrue(resumed.reflexes.activeChain !== "retreat", "retreat released the channel");
+                        // The goto finished after it resumed: the fight must at least have let go.
+                        t.assertTrue(resumed.reflexes.activeChain !== "combat", "the fight released the channel");
                     }
                     resetScheduler();
                 });
@@ -144,7 +116,8 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     "40_scheduler: status scheduler fields agree across in-JVM, RPC, MCP transports",
                     function (t) {
                         resetScheduler();
-                        patch({ autoRetreat: true, retreatHpThreshold: 20 });
+                        summonFoe();
+                        startFight();
                         Driver.system.waitTicks({ ticks: 3 });
                         var args = {};
                         var direct = Driver.invoke("mc.bot.status", args);

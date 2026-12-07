@@ -63,9 +63,9 @@ import net.minecraft.world.phys.AABB;
  * vertical motion.
  *
  * <p>gap#72 lifecycle: the latch is the episode ({@link #episodePhase} = {@code "FLOATING"}), reachable by
- * {@code mc.bot.cancel} and the player-death hook via {@link #cancelEpisode}; it holds no {@code BotProcess}, so
- * {@link #heldProcessKind} keeps the default null. Note a cancel while still underwater+critical re-arms next tick by
- * design: {@link Chain#cancelEpisode} restores "fresh instance" state, not immunity.
+ * {@code mc.bot.cancel} and the player-death hook via {@link #cancelEpisode}; it holds no {@code BotProcess}. Note a
+ * cancel while still underwater+critical re-arms next tick by design: {@link Chain#cancelEpisode} restores "fresh
+ * instance" state, not immunity.
  */
 public final class DrownEscapeChain implements Chain {
 

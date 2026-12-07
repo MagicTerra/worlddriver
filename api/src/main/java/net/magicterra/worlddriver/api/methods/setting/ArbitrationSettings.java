@@ -12,14 +12,6 @@ import net.magicterra.worlddriver.api.schema.annotation.Range;
  * field starts from it; a key with no field of its own is optional and has none.
  */
 public record ArbitrationSettings(
-        @Doc("Flee to safety when HP drops below retreatHpThreshold (in-engine reflex; the only reliable mob "
-                + "defense — an MCP round-trip is too slow to react to a swarm)")
-        @Default("false")
-        boolean autoRetreat,
-
-        @Doc("HP at/below which autoRetreat flees.") @Default("6.0") @Range(min = 0, max = 20)
-        double retreatHpThreshold,
-
         @Doc("Blocks to dig straight down before sealing.") @Default("2") @Range(min = 1, max = 5)
         int bunkerDepth,
 

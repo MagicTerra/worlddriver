@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **The bot no longer flees on its own at low health.** The `autoRetreat` and `retreatHpThreshold` settings and the
+  chain they drove are removed, and so are the `retreat` status slot and cancel name and the `detail` field of a
+  chain's status, which only that chain filled. A caller that wants the bot away pushes `mc.bot.runAway` with
+  `temporary: true`, which pauses the running task and resumes it once the flee ends.
 - **The bot no longer digs in at dusk on its own.** The `autoSecureAtDusk` and `duskUrgent` settings, the chain they
   drove and its `duskSecure.triggered` event are removed, and `duskSecure` is no longer a name `mc.bot.cancel` or the
   status knows. `mc.bot.bunker` digs the same shelter when a caller asks; the `duskExposed` event still says when the

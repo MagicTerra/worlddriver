@@ -26,9 +26,8 @@ import net.minecraft.world.entity.LivingEntity;
  *       quiet. {@link ArbitrationConfig#autoFightAnchor} keeps it near something.
  * </ul>
  *
- * <p>Like {@link RetreatChain}, this self-activates and self-deactivates via {@link #priority}; a higher chain
- * (retreat/dodge/panic) can preempt it mid-fight, and on resume it re-acquires its target and repaths from the new
- * position.
+ * <p>This self-activates and self-deactivates via {@link #priority}; a higher chain (dodge/panic/drownEscape) can
+ * preempt it mid-fight, and on resume it re-acquires its target and repaths from the new position.
  */
 public final class CombatChain implements Chain {
     private final BotState state;
@@ -225,7 +224,7 @@ public final class CombatChain implements Chain {
         float bid = bid(body);
         // Keep the status slot truthful EVERY tick (not just on engage). Without
         // this an explicit fight left combat.active stuck true after it finished
-        // (the same stale-slot bug as the retreat reflex), and an AUTO fight never
+        // (a stale-slot bug the chains shared), and an AUTO fight never
         // set active at all (under-report) — both gave the agent a false read of
         // who owns movement. active == engaged() == "has a live fight".
         state.combat.active = engaged();

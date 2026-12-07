@@ -23,7 +23,6 @@ public final class StatusView {
                 slot(s.follow),
                 slot(s.explore),
                 slot(s.runAway),
-                slot(s.retreat),
                 slot(s.look),
                 slot(s.elytra),
                 slot(s.craft),
@@ -65,8 +64,7 @@ public final class StatusView {
                             Optional.ofNullable(ch.episodePhase()),
                             bail == null
                                     ? Optional.empty()
-                                    : Optional.of(new ControlContracts.Bail(bail.reason(), bail.ticksLeft())),
-                            Optional.ofNullable(ch.heldProcessDetail())));
+                                    : Optional.of(new ControlContracts.Bail(bail.reason(), bail.ticksLeft()))));
         }
         return chains;
     }

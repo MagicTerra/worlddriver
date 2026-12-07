@@ -9,8 +9,8 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
             // unavailable. The behavioural checks run in
             // fabric runClient sessions where the ScriptTest world (superflat CREATIVE) lets
             // us summon mobs and watch the bot fight them. CREATIVE = the bot is invulnerable,
-            // so combat never gets preempted by autoRetreat and the assertions are about the
-            // bot's OFFENCE (kiting, the combat telemetry), not its survival.
+            // so the assertions are about the bot's OFFENCE (kiting, the combat telemetry), not
+            // its survival.
 
             function clientAvailable() {
                 try {
@@ -40,7 +40,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
             function cleanup() {
                 Driver.invoke("mc.bot.cancel", { process: "all" });
                 Driver.invoke("mc.action.runCommand", { cmd: "kill @e[type=!minecraft:player]" });
-                patch({ autoFight: false, autoRetreat: false });
+                patch({ autoFight: false });
                 asSelf("clear @s");
                 Driver.system.waitTicks({ ticks: 3 });
             }

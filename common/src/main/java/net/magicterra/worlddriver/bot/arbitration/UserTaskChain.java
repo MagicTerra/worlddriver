@@ -307,7 +307,7 @@ public final class UserTaskChain implements Chain {
             return 0f;
         }
         // An Agent-invoked bunker (mc.bot.bunker) is a deliberate survival commitment:
-        // it must outrank the combat/retreat reflexes, or the combat chain (60) suspends
+        // it must outrank the combat chain, or the combat chain (60) suspends
         // it exactly when mobs are near — the ONLY time it's wanted — so it never digs
         // (observed: at night the bot stayed combat-engaged, swings=0, while the bunker
         // sat suspended → no shelter → death). BUNKER (300) sits below DODGE/PANIC, so a

@@ -290,10 +290,8 @@ public final class BunkerProcess implements BotProcess {
     }
 
     /**
-     * Position-keyed enclosure check — public single source (gap#72-③): also the "am I in a sealed pocket" signal for
-     * {@code RetreatChain}'s sealed-pocket exemption, so the reflex and the bunker agree on what "sealed" means. Being
-     * a live block read it self-verifies that the pocket is still intact: a stale SEALED slot over a since-breached
-     * pocket reads {@code false} here.
+     * Position-keyed enclosure check. Being a live block read it self-verifies that the pocket is still intact: a stale
+     * SEALED slot over a since-breached pocket reads {@code false} here.
      */
     public static boolean enclosed(WorldView w, BlockPos foot) {
         BlockPos head = foot.above();

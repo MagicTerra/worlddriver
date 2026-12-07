@@ -20,7 +20,7 @@ class ProcessSchedulerTest {
 
     private static final String BUNKER_TEXT = "bunker";
 
-    private static final String RETREAT = "retreat";
+    private static final String COMBAT_TEXT = "combat";
 
     /** A chain that bids a fixed band and records what the scheduler did with it. */
     private static final class FakeChain implements Chain {
@@ -81,9 +81,9 @@ class ProcessSchedulerTest {
     void bailedChainIsNotReselectedDuringItsCooldownAndTheLowerChainWins() {
         ProcessScheduler sched = new ProcessScheduler();
         FakeChain bunker = new FakeChain(BUNKER_TEXT, Priorities.BUNKER);
-        FakeChain retreat = new FakeChain(RETREAT, Priorities.SURVIVAL);
+        FakeChain combat = new FakeChain(COMBAT_TEXT, Priorities.COMBAT);
         sched.register(bunker);
-        sched.register(retreat);
+        sched.register(combat);
 
         bunker.bailFor = 5;
         sched.tick(null, null, st);
@@ -92,28 +92,28 @@ class ProcessSchedulerTest {
 
         for (int t = 1; t <= 5; t++) {
             sched.tick(null, null, st);
-            assertEquals(RETREAT, sched.currentName(), "cooldown tick " + t + ": the bailed chain must sit out");
+            assertEquals(COMBAT_TEXT, sched.currentName(), "cooldown tick " + t + ": the bailed chain must sit out");
             assertEquals(0f, sched.lastPriorities().get(BUNKER_TEXT), "cooldown tick " + t + ": its bid reads 0");
         }
         assertEquals(1, bunker.ticks, "the bailed chain never ran during its cooldown");
-        assertEquals(5, retreat.ticks);
-        assertEquals(List.of(RETREAT), bunker.interruptedBy, "the handover interrupts the chain that bailed");
+        assertEquals(5, combat.ticks);
+        assertEquals(List.of(COMBAT_TEXT), bunker.interruptedBy, "the handover interrupts the chain that bailed");
     }
 
     @Test
     void theBidComesBackTheTickAfterTheCooldownEnds() {
         ProcessScheduler sched = new ProcessScheduler();
         FakeChain bunker = new FakeChain(BUNKER_TEXT, Priorities.BUNKER);
-        FakeChain retreat = new FakeChain(RETREAT, Priorities.SURVIVAL);
+        FakeChain combat = new FakeChain(COMBAT_TEXT, Priorities.COMBAT);
         sched.register(bunker);
-        sched.register(retreat);
+        sched.register(combat);
 
         bunker.bailFor = 3;
         sched.tick(null, null, st);
         for (int t = 0; t < 3; t++) {
             sched.tick(null, null, st);
         }
-        assertEquals(RETREAT, sched.currentName());
+        assertEquals(COMBAT_TEXT, sched.currentName());
         sched.tick(null, null, st);
         assertEquals(BUNKER_TEXT, sched.currentName(), "cooldown of 3 ticks: back in the bid on the 4th");
         assertEquals(Priorities.BUNKER, sched.lastPriorities().get(BUNKER_TEXT));

@@ -1,7 +1,6 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -11,22 +10,19 @@ import net.magicterra.worlddriver.game.body.Body;
 import org.junit.jupiter.api.Test;
 
 /**
- * A named cancel resolves, in order: the user slot by kind, then a chain's episode by NAME (only a LIVE one counts),
- * then any chain-HELD process of that kind; and its labels say what was actually cancelled, empty on zero hits. A name
- * can be both a chain's and a process kind's, so an idle chain of that name must not be counted while another chain's
- * process of that kind runs on.
+ * A named cancel resolves, in order: the user slot by kind, then a chain's episode by NAME, and only a LIVE episode
+ * counts; its labels say what was actually cancelled, empty on zero hits. A name can be both a chain's and a process
+ * kind's, so an idle chain of that name must not be reported as cancelled.
  */
 class CancelRoutingTest {
 
     private static final String BUNKER = "bunker";
 
-    /** A chain that is only a name, an episode phase and the kind of the process it holds. */
+    /** A chain that is only a name and an episode phase. */
     private static final class StubChain implements Chain {
         private final String name;
 
         String phase;
-
-        String heldKind;
 
         StubChain(String name) {
             this.name = name;
@@ -49,36 +45,28 @@ class CancelRoutingTest {
         public String episodePhase() {
             return phase;
         }
-
-        @Override
-        public String heldProcessKind() {
-            return heldKind;
-        }
     }
 
     private final StubChain bunkerChain = new StubChain(BUNKER);
 
-    private final StubChain holder = new StubChain("holder");
-
-    private final List<Chain> chains = List.of(bunkerChain, holder);
+    private final List<Chain> chains = List.of(new StubChain("other"), bunkerChain);
 
     @Test
-    void aHeldProcessIsReachedByItsKindNotThroughAnIdleChainOfThatName() {
-        holder.heldKind = BUNKER;
-        CancelRouting.Plan plan = CancelRouting.resolve(BUNKER, null, chains);
-        assertFalse(plan.cancelUserProcess(), "nothing in the user slot to cancel");
-        assertEquals(List.of(holder), plan.episodeTargets(), "the one target is the chain holding the process");
-        assertEquals(List.of("holder/bunker-process"), plan.labels());
-    }
-
-    @Test
-    void nothingRunningIsAnHonestMiss() {
+    void anIdleChainOfThatNameIsAnHonestMiss() {
         CancelRouting.Plan miss = CancelRouting.resolve(BUNKER, null, chains);
         assertTrue(
                 !miss.cancelUserProcess()
                         && miss.episodeTargets().isEmpty()
                         && miss.labels().isEmpty(),
                 "no targets — got " + miss.labels());
+    }
+
+    @Test
+    void aLiveEpisodeIsReachedByTheChainsName() {
+        bunkerChain.phase = "DIGGING";
+        CancelRouting.Plan plan = CancelRouting.resolve(BUNKER, null, chains);
+        assertEquals(List.of(bunkerChain), plan.episodeTargets());
+        assertEquals(List.of("bunker-episode"), plan.labels());
     }
 
     @Test
@@ -90,12 +78,11 @@ class CancelRoutingTest {
     }
 
     @Test
-    void everyMatchIsHitAndLabelledApart() {
+    void bothMatchesAreHitAndLabelledApart() {
         bunkerChain.phase = "DIGGING";
-        holder.heldKind = BUNKER;
-        CancelRouting.Plan all = CancelRouting.resolve(BUNKER, BUNKER, chains);
-        assertTrue(all.cancelUserProcess(), "the user slot is hit too");
-        assertEquals(List.of(bunkerChain, holder), all.episodeTargets(), "the named episode first, then the holder");
-        assertEquals(List.of("user/bunker-process", "bunker-episode", "holder/bunker-process"), all.labels());
+        CancelRouting.Plan both = CancelRouting.resolve(BUNKER, BUNKER, chains);
+        assertTrue(both.cancelUserProcess(), "the user slot is hit too");
+        assertEquals(List.of(bunkerChain), both.episodeTargets());
+        assertEquals(List.of("user/bunker-process", "bunker-episode"), both.labels());
     }
 }

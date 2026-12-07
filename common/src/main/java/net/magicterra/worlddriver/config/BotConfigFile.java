@@ -17,7 +17,7 @@ import java.util.TreeSet;
  * {@link BotConfig} persisted across a restart.
  *
  * <p>Without persistence every relaunch resets the volatiles to their defaults, so survival toggles (autoSwim,
- * autoRetreat, …) would have to be re-applied by hand after each restart — and a default-off autoSwim can drown the bot
+ * autoTotem, …) would have to be re-applied by hand after each restart — and a default-off autoSwim can drown the bot
  * on reload before it is set. A successful mc.bot.setting apply writes every scalar (+ the hazard-block Set) to a
  * properties file via reflection, and the file is reloaded at startup. Reflection means new tunables persist
  * automatically with no per-field code. Opt-in via -Dworlddriver.persistConfig=true (set by the dev runClient/runServer

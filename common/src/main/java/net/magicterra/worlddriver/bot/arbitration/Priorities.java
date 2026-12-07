@@ -3,8 +3,7 @@ package net.magicterra.worlddriver.bot.arbitration;
 /**
  * Priority bands for movement-channel {@link Chain}s. A chain returns one of these (optionally with a small situational
  * bonus) from {@code priority()}; the {@link ProcessScheduler} runs the highest bidder. Gaps between bands leave room
- * for per-chain ramping (e.g. RetreatChain adds {@code threshold - hp}) without a lower band ever overtaking a higher
- * one.
+ * for per-chain ramping without a lower band ever overtaking a higher one.
  *
  * <p>Note: hand/equipment ambient behaviours (autoShield/autoTotem/autoHeal) are NOT in this table — they run
  * concurrently in {@code bot/auto/}, not as chains. See design doc 00 §6.
@@ -26,13 +25,10 @@ public final class Priorities {
 
     /**
      * An ordered "dig three, fill one" dig-in ({@code mc.bot.bunker}, bid by UserTaskChain for a BunkerProcess) —
-     * outranks a plain low-HP retreat, because fleeing into more mobs is worse than finishing a sealed hole. Below
-     * DODGE so a creeper/projectile reflex still wins.
+     * outranks a fight, because a half-dug hole is worse than a sealed one. Below DODGE so a creeper/projectile reflex
+     * still wins.
      */
     public static final float BUNKER = 300f;
-
-    /** Low-HP disengage (RetreatChain). Ramps up as HP falls below threshold. */
-    public static final float SURVIVAL = 100f;
 
     /** Active combat (CombatChain — Phase C). */
     public static final float COMBAT = 60f;

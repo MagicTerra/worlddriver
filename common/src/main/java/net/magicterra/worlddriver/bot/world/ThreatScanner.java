@@ -73,28 +73,6 @@ public final class ThreatScanner {
         public Threat top() {
             return threats.isEmpty() ? null : threats.get(0);
         }
-
-        /**
-         * A ranged attacker whose shot actually CONNECTED — {@link Threat#attackedMe} is the vanilla last-damager over
-         * a ~2s window.
-         *
-         * <p>It lives on the scan rather than in a reflex chain because it asks nothing of the bot's policy: no radius,
-         * no HP, no line-of-sight. That is the line between this and its neighbours in {@code RetreatChain} —
-         * {@code rangedThreatAiming} compares against {@code RANGED_RADIUS}, {@code visibleRangedThreatWithin} takes a
-         * radius, and a threshold is a policy the chain owns.
-         *
-         * <p>{@code RetreatChain} flees on it because it is the only trigger that survives when both the distance
-         * yardstick and the LoS-based aim signal fail — sniped through a stair shaft where the eye-ray is blocked but
-         * the arrow arcs in (death #6).
-         */
-        public boolean underRangedFire() {
-            for (Threat t : threats) {
-                if (t.attackedMe() && t.entity() instanceof RangedAttackMob) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 
     /** Convenience overload at the default radius — the server combat loop path. */

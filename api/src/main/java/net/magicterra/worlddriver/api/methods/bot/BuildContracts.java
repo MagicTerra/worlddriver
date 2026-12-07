@@ -84,7 +84,7 @@ public final class BuildContracts {
                     Responses.response("Bunker", BUNKER_RESULT),
                     "Dig three, fill one: dig straight down where the body stands and seal the roof with a dug block, "
                             + "a 1x1 pocket no mob reaches. Needs hand-mineable dirt, sand or gravel below for the cap; "
-                            + "water, lava or bedrock below fails it. It outranks the combat and retreat reflexes.")
+                            + "water, lava or bedrock below fails it. It outranks a fight.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.WORLD_WRITE, MethodSpec.Effect.INVENTORY_WRITE)
             .mayWait();
 

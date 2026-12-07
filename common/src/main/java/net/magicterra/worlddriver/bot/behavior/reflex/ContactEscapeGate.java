@@ -21,7 +21,7 @@ public final class ContactEscapeGate {
      * Deliberately excludes: "onFire" (the burn persists after leaving the fire block — movement does not help, and
      * shoving a burning bot mid-fight would fight the combat chain), "freeze" (powder snow rescue is a climb-out, not a
      * step-away), "lava" (DrownEscape/navigator lava handling owns fluids), and every entity-attributed id
-     * (mob/arrow/player — those belong to the retreat reflexes' entity attribution, gap#65/#68).
+     * (mob/arrow/player — answering those is the caller's call, gap#65/#68).
      */
     public static final Set<String> CONTACT_MSG_IDS =
             Set.of("cactus", "sweetBerryBush", "inFire", "hotFloor", "stalagmite");

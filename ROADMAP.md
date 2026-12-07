@@ -31,8 +31,8 @@ These are done, and are listed because later items depend on them rather than as
 record of activity.
 
 - **The scheduler and the reflex chains.** `ProcessScheduler`, the user-task chain,
-  and the movement reflexes: panic, dodge, retreat, drown escape, an emergency bunker
-  when cornered, and a proactive dusk shelter.
+  and the movement reflexes: panic, dodge, drown escape, and an emergency bunker
+  when cornered.
 - **Recipe knowledge and goal-directed acquisition.** The bot reads the game's own
   recipe table instead of carrying hardcoded recipes, resolves a sub-recipe tree from
   what is in the inventory, and `mc.plan.acquire` plans the chain for "get me N of X".

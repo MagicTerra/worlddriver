@@ -9,21 +9,6 @@ import net.magicterra.worlddriver.api.methods.setting.ArbitrationSettings;
 public final class ArbitrationConfig {
 
     /**
-     * Survival reflex (ROADMAP Phase B, scheduler RetreatChain) — when on, the bot disengages and flees once its health
-     * drops to {@link #retreatHpThreshold}, preempting whatever user task is running and resuming it once HP recovers.
-     * Off by default so a quiet bot stays quiet (a scripted scenario that wants the bot to hold ground isn't
-     * overridden).
-     */
-    public static volatile boolean autoRetreat = ArbitrationSettings.DEFAULTS.autoRetreat();
-
-    /**
-     * Health (half-hearts, 0–20) at or below which {@link #autoRetreat} triggers a flee. Default 6 (3 hearts) — enough
-     * margin to escape most mobs before a follow-up hit is lethal. The chain's priority ramps as HP falls further below
-     * this, so a near-death bot flees harder.
-     */
-    public static volatile float retreatHpThreshold = (float) ArbitrationSettings.DEFAULTS.retreatHpThreshold();
-
-    /**
      * Phase B movement-channel reflex: dodge incoming projectiles / creeper blast / dragon-breath clouds (PanicChain +
      * DodgeChain). Off by default.
      */

@@ -43,10 +43,8 @@ may have been knocked back and the terrain may have changed, and reusing a stale
 a wall.
 
 The bands, in `Priorities`, are: panic at 1000, dodging at 900, drowning escape at 500, an ordered
-bunker at 300, retreat at 100, urgent shelter at 90, combat at 60, the user task at 50, and idle
-shelter-seeking at 40. Reading them in order is reading the design: a reflex outranks deliberation,
-and the foreground user task sits near the bottom, above only the behaviour that exists to fill
-idle time.
+bunker at 300, combat at 60, and the user task at 50. Reading them in order is reading the design: a
+reflex outranks deliberation, and the foreground user task sits at the bottom.
 
 A challenger must beat the incumbent by `Priorities.HYSTERESIS` (5) rather than merely exceed it,
 so two chains with near-equal bids do not trade control of the bot every tick.
@@ -118,11 +116,6 @@ not classify produced no reaction at all. It became a pure function over a singl
 with an unconditional branch for having been hurt. That branch was then narrowed by live evidence: firing at
 any health meant a healthy bot fled from one hit, which is its own way to die.
 
-**Shelter-seeking needed a tier that can preempt.** It was priced below any user task, so a bot walking
-somewhere at nightfall would never stop to save itself. A second, escalated tier sits above the user
-task and combat. That deliberately breaks the original promise that shelter-seeking would never preempt
-an active task — the promise was wrong, and the earlier document that made it is in the archive.
-
 **An externally chosen tool needs a grace window.** The idle tool-picker re-selected the best tool every
 tick, so a slot chosen from outside could not survive a single tick. Any external write now buys a grace
 period during which the picker stands aside.
@@ -152,8 +145,8 @@ with a setting, not cancelled, because they have no episode to cancel.
 - `bot/behavior/reflex/` — the ambient behaviours and their channel gating.
 - `bot/control/Navigator.java` — the exit classification and the terminal report.
 
-The gate and chain-state matrices are JVM tests: `RetreatGateMatrixTest`, `ChainGateMatrixTest` and
-`CancelRoutingTest` under `bot/arbitration/`, and `WalkVerdictArrivalTest` (the terminal labels) under
+The gate and chain-state matrices are JVM tests: `ChainGateMatrixTest` and `CancelRoutingTest` under
+`bot/arbitration/`, and `WalkVerdictArrivalTest` (the terminal labels) under
 `bot/control/`, with `UserTaskChainLayerTest` and `HandChannelTest` for the stacked tasks and the hand. In
 game, `SchedulerTest.aBunkerRestartedInItsHalfDugShaftSeals` covers a bunker restarted after a cancel, and
 `BodySkillTest` a hold eaten beside a walk and a walk that waits under a temporary one.

@@ -21,7 +21,6 @@ import net.magicterra.worlddriver.bot.stagewright.kit.SceneArena;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Staging;
-import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.magicterra.worlddriver.testcontent.TestMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -1179,66 +1178,6 @@ class MobFightTest {
         assertTrue(held.furthest() <= 10.0, "the bot went on out of the area: " + held);
     }
 
-    /** A retreat that interrupts {@code autoFight} does not end the guard: healed, the bot walks back to its anchor. */
-    @Test
-    void autoFightComesBackAfterRetreating(
-            Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        leashedArena(game, plot);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.WOODEN_SWORD);
-        Zombie zombie = still(game, plot, plot.at(2, 1, 0));
-        settings.set("autoFightAnchor", MARKER).set("autoFightRadius", 8.0).set("autoFight", true);
-        game.runOnServer(s -> {
-            zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
-            zombie.setHealth(1000f);
-        });
-        ticked(game, bot, plot, 20, zombie);
-        settings.set("autoRetreat", true);
-        bot.onServer(p -> {
-            p.setHealth(2f);
-            return null;
-        });
-        LeashedFight fled = ticked(game, bot, plot, 60, zombie);
-        game.runOnServer(s -> zombie.discard());
-        bot.onServer(p -> {
-            p.setHealth(20f);
-            return null;
-        });
-        LeashedFight back = ticked(game, bot, plot, 400);
-        reporter.publishEntry("fled/back", fled + SLASH + back);
-        assertTrue(fled.end() > 5.0, "the bot did not retreat, so there was nothing to come back from: " + fled);
-        assertTrue(back.end() <= 4.5, "the bot did not come back to its anchor: " + back);
-    }
-
-    /**
-     * A bot healed on a retreat, with the zombie still beside it: with nothing to do it keeps going until it is clear,
-     * and with a walk waiting it goes back to the walk.
-     */
-    @Test
-    void retreatGoesOnUntilClearUnlessTaskWaits(
-            Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        leashedArena(game, plot);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.WOODEN_SWORD);
-        Zombie zombie = still(game, plot, plot.at(2, 1, 0));
-        settings.set("autoRetreat", true);
-
-        double idle = healedOnRetreat(game, bot, plot, zombie);
-        reporter.publishEntry("idle", String.format(Locale.ROOT, ONE_DECIMAL, idle));
-        assertTrue(idle > 12.0, "the idle bot stopped " + idle + " blocks from the zombie");
-
-        bot.moveTo(plot.at(0, 1, 0));
-        BlockPos goal = plot.at(5, 1, 4);
-        bot.goTo(Targets.block(goal));
-        double waiting = healedOnRetreat(game, bot, plot, zombie);
-        reporter.publishEntry("taskWaiting", String.format(Locale.ROOT, ONE_DECIMAL, waiting));
-        assertTrue(waiting < 8.0, "the bot did not go back to its walk: " + waiting + " blocks from the zombie");
-    }
-
     /**
      * The pit a player was held in: the bot at its foot, two zombies on a ledge two blocks up and three across, reached
      * only by a two-step stair round the side. Read block by block off the live world, the {@code s} cells solid and
@@ -1393,57 +1332,6 @@ class MobFightTest {
         reporter.publishEntry("cancel", after + " health " + hit + " -> " + left);
         assertEquals(hit, left, "the bot went on hitting the zombie after the cancel");
         assertTrue(active.isEmpty() || !"combat".equals(active.get()), "the fight took over again: " + active);
-    }
-
-    /**
-     * A healed idle bot penned in glass with a zombie outside it, near but unable to reach it: the retreat ends once
-     * ten seconds pass without a hit instead of running the bot round its pen.
-     */
-    @Test
-    void healedRetreatEndsWhenTheMobCannotReach(
-            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot, TestReporter reporter) {
-        Settings settings =
-                Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
-        plot.fill(-12, 0, -12, 12, 0, 12, Blocks.STONE);
-        plot.fill(-12, 1, -12, 12, 6, 12, Blocks.AIR);
-        plot.fill(-3, 1, -3, 3, 4, 3, Blocks.GLASS);
-        plot.fill(-2, 1, -2, 2, 4, 2, Blocks.AIR);
-        BlockPos o = plot.at(0, 0, 0);
-        SceneBot bot = fighter(game, plot, o.getX(), o.getY(), o.getZ(), Items.WOODEN_SWORD);
-        Zombie zombie = still(game, plot, plot.at(5, 1, 0));
-        settings.set("autoRetreat", true);
-
-        health(bot, 2f);
-        ticked(game, bot, plot, 10, zombie);
-        assertEquals(
-                Optional.of("retreat"),
-                bot.status().reflexes().flatMap(r -> r.activeChain()),
-                "the bot did not retreat");
-        health(bot, 20f);
-        ticked(game, bot, plot, 240, zombie);
-        Optional<String> active = bot.status().reflexes().flatMap(r -> r.activeChain());
-        reporter.publishEntry("active", active.orElse("none"));
-        assertTrue(active.isEmpty() || !"retreat".equals(active.get()), "the bot is still retreating in its pen");
-    }
-
-    /** Start a retreat from {@code zombie}, heal the bot on it, and let it go on: its distance from the zombie then. */
-    private static double healedOnRetreat(Game game, SceneBot bot, Plot plot, Zombie zombie) {
-        health(bot, 2f);
-        ticked(game, bot, plot, 10, zombie);
-        assertEquals(
-                Optional.of("retreat"),
-                bot.status().reflexes().flatMap(r -> r.activeChain()),
-                "the bot did not retreat");
-        health(bot, 20f);
-        ticked(game, bot, plot, 200, zombie);
-        return bot.onServer(p -> (double) p.distanceTo(zombie));
-    }
-
-    private static void health(SceneBot bot, float health) {
-        bot.onServer(p -> {
-            p.setHealth(health);
-            return null;
-        });
     }
 
     /** How a fight went: whether it ended, the bot's furthest from the anchor, and where it was at the end. */

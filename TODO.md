@@ -170,8 +170,8 @@ firing on an ordinary detour around a tree.
 
 ### Every reflex is off by default
 
-The six reflexes default off by design. A survival driver (now Journeyman) wants them on, healing
-before retreat; arming them needs a health-loss distribution, and the in-mod ladder that produced
+The reflexes default off by design. A survival driver wants them on; arming them needs a
+health-loss distribution, and the in-mod ladder that produced
 one is deleted.
 
 ### `commandForward` is a strictly weaker channel than `commandMove`

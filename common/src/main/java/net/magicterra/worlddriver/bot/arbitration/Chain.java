@@ -82,27 +82,4 @@ public interface Chain {
     default void cancelEpisode(Body body, String reason) {
         // No episode state by default, so there is nothing to cancel.
     }
-
-    /**
-     * The {@link net.magicterra.worlddriver.bot.behavior.BotProcess#kind()} of the process this chain is currently
-     * HOLDING and driving, or {@code null} when it holds none (gap#72-②). This is the seam that lets
-     * {@code mc.bot.cancel} resolve a process by KIND across chain owners: "bunker" was both a chain's name AND
-     * {@link net.magicterra.worlddriver.bot.behavior.BunkerProcess}'s kind, so {@code cancel{process:"bunker"}} used to
-     * hit only that idle chain while another chain's live BunkerProcess sat untouched — and still returned ok:true. A
-     * chain that owns a process (retreat) overrides this; a chain whose held state is not a BotProcess keeps the
-     * default and is reached by chain NAME via {@link #episodePhase}/ {@link #cancelEpisode} instead.
-     * {@code UserTaskChain} also keeps the default: the user slot is cancel's own first routing step. A hit is
-     * cancelled through {@link #cancelEpisode}, i.e. the unified {@link ChainProcessLifecycle} drop.
-     */
-    default String heldProcessKind() {
-        return null;
-    }
-
-    /**
-     * {@code statusDetail()} of the process this chain holds, or null. The user task's own phase is
-     * {@code activeProcessDetail}; this is the one a chain's process reports beside the chain's episode.
-     */
-    default String heldProcessDetail() {
-        return null;
-    }
 }

@@ -8,7 +8,7 @@ that kept steering, because the in-process jump backstop in `AutoSwim` shares th
 channel with the process and the process's own per-tick steering suppressed it.
 
 So the fix had to be a scheduling one: drowning under an active process must preempt the
-movement channel outright, the way the retreat and panic reflexes do. That is
+movement channel outright, the way the panic reflex does. That is
 `bot/arbitration/DrownEscapeChain`.
 
 Everything after that is arithmetic. Once the reflex holds the channel it has a fixed budget,

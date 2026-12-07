@@ -160,14 +160,14 @@ class HeldProcessTest {
 
     @Test
     void slotAnotherOwnerHeldIsNotReleased() {
-        st.retreat.active = true;
+        st.combat.active = true;
         held.start(new SlotBorrower("runAway", s -> {
             s.runAway.active = true;
-            s.retreat.active = true;
+            s.combat.active = true;
         }));
         held.cancel(USER_CANCEL);
         assertFalse(st.runAway.active);
-        assertTrue(st.retreat.active, "one owner per slot");
+        assertTrue(st.combat.active, "one owner per slot");
     }
 
     @Test

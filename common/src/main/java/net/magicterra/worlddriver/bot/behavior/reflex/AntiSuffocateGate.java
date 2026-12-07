@@ -9,10 +9,7 @@ import net.minecraft.world.level.BlockGetter;
  * {@code LocalPlayer}/{@code Minecraft}, and NeoForge's dedicated-server dist cleaner rejects loading a class whose
  * verification needs to resolve a client-only type (e.g. {@code LocalPlayer}) on the server side — even when the only
  * method actually invoked from a server-side gametest is this pure gate. Keeping the gate dependency-free lets it run
- * in a {@code @GameTest} matrix with no client and no {@code Minecraft} instance, exactly like
- * {@code RetreatChain.shouldEnter}/{@code shouldRelease} (gap#65's precedent — those stayed inside {@code RetreatChain}
- * because that class never mentions {@code LocalPlayer}, only {@code Minecraft}, which the dist cleaner does not block
- * the same way).
+ * in a {@code @GameTest} matrix with no client and no {@code Minecraft} instance.
  */
 public final class AntiSuffocateGate {
     private AntiSuffocateGate() {}

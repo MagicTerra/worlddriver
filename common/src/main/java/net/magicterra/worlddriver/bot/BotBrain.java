@@ -34,7 +34,6 @@ import net.magicterra.worlddriver.bot.arbitration.DrownEscapeChain;
 import net.magicterra.worlddriver.bot.arbitration.HandChannel;
 import net.magicterra.worlddriver.bot.arbitration.PanicChain;
 import net.magicterra.worlddriver.bot.arbitration.ProcessScheduler;
-import net.magicterra.worlddriver.bot.arbitration.RetreatChain;
 import net.magicterra.worlddriver.bot.arbitration.Ticket;
 import net.magicterra.worlddriver.bot.arbitration.UserTaskChain;
 import net.magicterra.worlddriver.bot.behavior.BotProcess;
@@ -208,7 +207,6 @@ public final class BotBrain {
         // PREEMPT, like every other lethal-now reflex. Above bunker (digging DOWN
         // while drowning is precisely lethal), below panic/dodge.
         scheduler.register(new DrownEscapeChain()); // 500 — drowning under an active process (autoDrownEscape)
-        scheduler.register(new RetreatChain(state)); // 100 — low-HP flee
         scheduler.register(combatChain); // 60  — active combat
         scheduler.register(userTask); // 50  — foreground task
     }
@@ -308,10 +306,7 @@ public final class BotBrain {
             autoHeal.release(body);
         } else {
             ThreatScanner.Scan scan = state.threats.current();
-            // A retreat leaves the hand free for the shield. A dodge does not: it is over in a few ticks, and the fight
-            // then takes its weapon back.
-            boolean retreating = scheduler.current() instanceof RetreatChain;
-            if (BotConfig.autoShield && autoShield.wants(body, scan, fighting(c) && !retreating)) {
+            if (BotConfig.autoShield && autoShield.wants(body, scan, fighting(c))) {
                 autoHeal.release(body);
                 autoShield.engage(body, scan);
             } else if (BotConfig.autoHeal && autoHeal.wants(body)) {
@@ -501,7 +496,6 @@ public final class BotBrain {
                         || state.follow.active
                         || state.explore.active
                         || state.runAway.active
-                        || state.retreat.active
                         || state.escape.active
                         || state.combat.active);
     }
@@ -935,10 +929,6 @@ public final class BotBrain {
             ProcessScheduler.Bail bail = scheduler.bailOf(ch);
             if (bail != null) {
                 one.put("bail", Map.of("reason", bail.reason(), "ticksLeft", bail.ticksLeft()));
-            }
-            String detail = ch.heldProcessDetail();
-            if (detail != null) {
-                one.put("detail", detail);
             }
             chains.put(ch.name(), one);
         }
