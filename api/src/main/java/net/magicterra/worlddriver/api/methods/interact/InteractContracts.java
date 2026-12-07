@@ -1,9 +1,12 @@
 package net.magicterra.worlddriver.api.methods.interact;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.EntityId;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.ResourceId;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
@@ -13,6 +16,7 @@ import net.magicterra.worlddriver.api.methods.shared.Responses.BotRef;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Equipped;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Held;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse;
+import net.magicterra.worlddriver.api.methods.shared.Responses.Respawned;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Turned;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Used;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
@@ -25,6 +29,7 @@ import net.magicterra.worlddriver.api.schema.UnionType;
 import net.magicterra.worlddriver.api.schema.WireName;
 import net.magicterra.worlddriver.api.schema.annotation.Default;
 import net.magicterra.worlddriver.api.schema.annotation.Doc;
+import net.magicterra.worlddriver.api.schema.annotation.Length;
 import net.magicterra.worlddriver.api.schema.annotation.Named;
 import net.magicterra.worlddriver.api.schema.annotation.Range;
 import net.magicterra.worlddriver.api.schema.annotation.Tag;
@@ -73,15 +78,22 @@ public final class InteractContracts {
 
     public static final UnionType<UsedOn> USED_ON = ApiTypes.union(UsedOn.class);
 
-    public static final MethodSpec<UseParams, ImmediateResponse> USE_ITEM = MethodSpec.of(
+    public static final UnionType<HeldUse> USE_RESULT =
+            ApiTypes.union("UseItemResult", "kind", ApiTypes.record(HeldUse.class));
+
+    public static final MethodSpec<UseParams, ActionResponse<HeldUse>> USE_ITEM = MethodSpec.of(
                     "mc.bot.useItem",
                     USE_PARAMS,
-                    Responses.immediate("UseItem", ApiTypes.record(Used.class)),
+                    Responses.response("UseItem", USE_RESULT, Used.class),
                     "Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, "
                             + "pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot "
                             + "refuses a target out of reach as invalid_world_target; self clicks anyway and the server "
-                            + "ignores one out of reach, so read distance in the reply.")
-            .effects(MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE);
+                            + "ignores one out of reach, so read distance in the reply. With hold the use key is held "
+                            + "in the air instead, as an action that replaces the body's task: eating to the end, a "
+                            + "drawn bow, an item that opens its menu on a long press. It ends at what hold names, or "
+                            + "when cancelled.")
+            .effects(MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE, MethodSpec.Effect.BODY_TASK)
+            .mayWait();
 
     public static final ApiType<AttackParams> ATTACK_PARAMS = ApiTypes.record(AttackParams.class);
 
@@ -104,9 +116,18 @@ public final class InteractContracts {
                     Responses.immediate("Equip", ApiTypes.record(Equipped.class)),
                     "Put on the best armour in every slot and, unless armour only, the best weapon in hand (a sword "
                             + "over an axe) and a shield in an empty offhand, scoring material tier and then "
-                            + "enchantments. lowDurability and missing are what is left to repair or craft. This "
+                            + "enchantments. slots first puts a named item in a named slot, such as a totem in the "
+                            + "offhand. lowDurability and missing are what is left to repair or craft. This "
                             + "client's own player only.")
             .effects(MethodSpec.Effect.INVENTORY_WRITE);
+
+    public static final MethodSpec<NoParams, ImmediateResponse> RESPAWN = MethodSpec.of(
+                    "mc.bot.respawn",
+                    CommonTypes.NO_PARAMS,
+                    Responses.immediate("Respawn", ApiTypes.record(Respawned.class)),
+                    "Respawn this client's dead player, as the death screen's Respawn button does. Refused as "
+                            + "invalid_world_target when no death screen is open.")
+            .effects(MethodSpec.Effect.CLIENT_INPUT);
 
     private InteractContracts() {}
 
@@ -185,6 +206,44 @@ public final class InteractContracts {
         }
     }
 
+    /**
+     * When a held use ends: each set condition ends it with success, the first to happen wins; with none set it is held
+     * until cancelled.
+     */
+    @Named("UseHold")
+    public record Hold(
+            @Doc("Let go after this many ticks; 32 eats most food.")
+            Optional<@Range(min = 1, max = 72_000) Integer> ticks,
+
+            @Doc("Let go once the inventory holds fewer of the item that was in hand: eaten, drunk, thrown.")
+            @Default("false")
+            boolean untilConsumed,
+
+            @Doc("Let go once a screen or another menu opens.") @Default("false")
+            boolean untilScreen) {}
+
+    /** Which condition ended a held use. */
+    @Named("UseHoldEnd")
+    public enum HoldEnd implements WireName {
+        TICKS,
+        CONSUMED,
+        SCREEN;
+
+        @Override
+        public String wireName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
+     * The result of a held {@code mc.bot.useItem}: the item that was in hand, how long it was held, and why it ended.
+     */
+    @Variant("useItem")
+    public record HeldUse(
+            Optional<@ResourceId String> item,
+            @Range(min = 0) int ticks,
+            HoldEnd ended) {}
+
     /** The aim a smooth look reached, as its action's result. */
     @Variant("lookAt")
     public record Looked(double yaw, double pitch) {}
@@ -218,10 +277,21 @@ public final class InteractContracts {
             boolean lookAt,
 
             @Doc("With entityId: hold sneak for this click.") @Default("false")
-            boolean sneak)
+            boolean sneak,
+
+            @Doc("Hold the use key in the air instead of one click: the main hand's item first, then the offhand's, "
+                    + "as the key does.")
+            Optional<Hold> hold,
+
+            @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {
+
         @Override
         public void check(DecodeContext at) {
+            if (hold.isPresent() && (pos.isPresent() || entityId.isPresent() || hand != Hand.MAIN)) {
+                at.field("hold")
+                        .fail(ApiIssue.Code.INVALID_VALUE, "a hold is the use key in the air, with no hand named");
+            }
             if (pos.isPresent() && entityId.isPresent()) {
                 at.field("entityId").fail(ApiIssue.Code.INVALID_VALUE, "use on a block or on an entity, not both");
             }
@@ -306,7 +376,25 @@ public final class InteractContracts {
             @Default("best") Profile profile,
 
             @Doc("The same as profile armor.") @Default("false")
-            boolean armorOnly) {}
+            boolean armorOnly,
+
+            @Doc("Slot id → item to put there first, from anywhere in the inventory; what it displaces takes the "
+                    + "item's old slot. Slots: offhand.")
+            Optional<@Length(max = 8) Map<String, @ResourceId String>> slots)
+            implements SelfChecked {
+
+        /** The slots {@code slots} may name. */
+        public static final java.util.Set<String> SLOTS = java.util.Set.of("offhand");
+
+        @Override
+        public void check(DecodeContext at) {
+            for (String slot : slots.orElse(Map.of()).keySet()) {
+                if (!SLOTS.contains(slot)) {
+                    at.field("slots").fail(ApiIssue.Code.INVALID_VALUE, "no slot " + slot + "; slots: " + SLOTS);
+                }
+            }
+        }
+    }
 
     /** What each slot holds afterwards; an empty slot is absent. */
     @Named("Loadout")

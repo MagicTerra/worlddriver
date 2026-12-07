@@ -86,6 +86,15 @@ public interface BotProcess {
     }
 
     /**
+     * Lets go of what this process holds on {@code body} beyond the movement keys, which its chain releases itself: the
+     * use intent above all, which no release of the controls touches. Called as the process is suspended and as it is
+     * stopped.
+     */
+    default void letGo(Body body) {
+        // Holds nothing beyond the movement keys.
+    }
+
+    /**
      * Optional sub-state string for {@code mc.bot.status} (key {@code activeProcessDetail}). Default {@code null} = no
      * detail. Multi-phase processes override this so the agent can tell e.g. a bunker that is still
      * DIG_DOWN/CARVE/STEP_IN/PLUG (working) apart from one that is SEALED (safe — wait for dawn then cancel) or DONE

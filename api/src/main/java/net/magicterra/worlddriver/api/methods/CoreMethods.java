@@ -55,6 +55,7 @@ public final class CoreMethods {
                 InteractContracts.USE_ITEM,
                 InteractContracts.ATTACK_ENTITY,
                 InteractContracts.EQUIP,
+                InteractContracts.RESPAWN,
                 ControlContracts.STATUS,
                 ControlContracts.CANCEL,
                 ControlContracts.WAYPOINT_SPEC,

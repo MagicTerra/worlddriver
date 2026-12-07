@@ -8,7 +8,7 @@ Every method, `mc.bot.setting` key and event type the driver itself publishes, f
 
 - [`mc`](#mc) — events, query, skill
 - [`mc.action`](#mcaction) — fill, placeMany, runCommand
-- [`mc.bot`](#mcbot) — attackEntity, build, bunker, cancel, clearArea, combat, construct, craft, elytraFly, equip, escape, explore, farm, follow, goto, holdItem, lookAt, mine, playbook, roster, runAway, setting, sleep, smelt, status, useItem, waypoint
+- [`mc.bot`](#mcbot) — attackEntity, build, bunker, cancel, clearArea, combat, construct, craft, elytraFly, equip, escape, explore, farm, follow, goto, holdItem, lookAt, mine, playbook, respawn, roster, runAway, setting, sleep, smelt, status, useItem, waypoint
 - [`mc.client`](#mcclient) — blocks, overlays, player, scene, screenshot
 - [`mc.client.chat`](#mcclientchat) — history, send
 - [`mc.client.input`](#mcclientinput) — click, key, keybind, mouseMove, replaceText, setHotbarSlot, slider, slotClick, typeText
@@ -136,7 +136,7 @@ Glide with the elytra worn in the chest slot; the body must already be airborne.
 
 ### `mc.bot.equip`
 
-Put on the best armour in every slot and, unless armour only, the best weapon in hand (a sword over an axe) and a shield in an empty offhand, scoring material tier and then enchantments. lowDurability and missing are what is left to repair or craft. This client's own player only.
+Put on the best armour in every slot and, unless armour only, the best weapon in hand (a sword over an axe) and a shield in an empty offhand, scoring material tier and then enchantments. slots first puts a named item in a named slot, such as a totem in the offhand. lowDurability and missing are what is left to repair or craft. This client's own player only.
 
 - Params: `EquipParams` (may be omitted); reply: `EquipResponse`
 - Effects: inventory_write
@@ -204,6 +204,13 @@ A boss fight run by a script on a background thread, so it outlives mc.script.ev
 - Params: `PlaybookParams`; reply: `PlaybookReply`
 - Effects: script_run
 
+### `mc.bot.respawn`
+
+Respawn this client's dead player, as the death screen's Respawn button does. Refused as invalid_world_target when no death screen is open.
+
+- Params: `NoParams` (may be omitted); reply: `RespawnResponse`
+- Effects: client_input
+
 ### `mc.bot.roster`
 
 Which bots exist. spawn joins a server-side player; adopt takes a mob over, its own AI off until it is removed; remove ends the bot's running action as bot_removed, gives a mob its AI back and takes a player out of the world. done names the bot. A taken name, or an entity that is not a mob, a player or already a bot, is invalid_world_target.
@@ -248,10 +255,10 @@ Every process slot of one bot, with how its last task ended, plus the list of ad
 
 ### `mc.bot.useItem`
 
-Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply.
+Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action that replaces the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. It ends at what hold names, or when cancelled.
 
 - Params: `UseItemParams` (may be omitted); reply: `UseItemResponse`
-- Effects: inventory_write, world_write
+- Effects: body_task, inventory_write, world_write; may wait
 
 ### `mc.bot.waypoint`
 
@@ -1346,7 +1353,7 @@ type BunkerResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
-type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'duskSecure' | 'dodge' | 'retreat' | 'drownEscape';
+type ProcessName = 'all' | 'goto' | 'mine' | 'craft' | 'smelt' | 'sleep' | 'holdUse' | 'follow' | 'explore' | 'escape' | 'runAway' | 'look' | 'builder' | 'elytra' | 'replay' | 'combat' | 'bunker' | 'user' | 'panic' | 'duskSecure' | 'dodge' | 'retreat' | 'drownEscape';
 interface CancelParams {
     /** Cancel this action, on whichever bot runs it. */
     actionId?: string;
@@ -1385,6 +1392,7 @@ type CombatMode = 'engage' | 'defend' | 'kill' | 'hitBack';
 type CombatTarget =
     | { kind: 'entity'; entityId: number; }
     | { kind: 'entityType'; type: string; };
+type UseHoldEnd = 'ticks' | 'consumed' | 'screen';
 type ActionResult =
     | { kind: 'clearArea';
         from: BlockPosition;
@@ -1445,7 +1453,8 @@ type ActionResult =
     | { kind: 'sleep'; bed: BlockPosition; }
     | { kind: 'elytraFly'; mode: FlightMode; fireworks: boolean; }
     | { kind: 'combat'; mode: CombatMode; target?: CombatTarget; }
-    | { kind: 'lookAt'; yaw: number; pitch: number; };
+    | { kind: 'lookAt'; yaw: number; pitch: number; }
+    | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
 type AnyAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ActionResult; }
@@ -1677,6 +1686,8 @@ interface EquipParams {
     profile?: EquipProfile;
     /** The same as profile armor. */
     armorOnly?: boolean;
+    /** Slot id → item to put there first, from anywhere in the inventory; what it displaces takes the item's old slot. Slots: offhand. */
+    slots?: Record<string, string>;
 }
 interface Loadout { head?: string; chest?: string; legs?: string; feet?: string; mainHand?: string; offHand?: string; }
 type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
@@ -2108,6 +2119,18 @@ type PlaybookReply =
         outcome?: ScriptOutcome;
     }
     | { op: 'cancel'; stopped?: string; };
+interface NoParams {}
+type RespawnResponse =
+    | { outcome: 'done';
+        /** The death message; absent with showDeathMessages off. */
+        cause?: string;
+    }
+    | { outcome: 'refused';
+        reason: RefusalReason;
+        message: string;
+        /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
+        unready?: Unready;
+    };
 type RosterParams =
     | { op: 'spawn';
         /** The bot is player:<name>. */
@@ -3097,6 +3120,14 @@ type StatusResponse =
     };
 type BlockFace = 'down' | 'up' | 'north' | 'south' | 'west' | 'east';
 type Hand = 'main' | 'off';
+interface UseHold {
+    /** Let go after this many ticks; 32 eats most food. */
+    ticks?: number;
+    /** Let go once the inventory holds fewer of the item that was in hand: eaten, drunk, thrown. */
+    untilConsumed?: boolean;
+    /** Let go once a screen or another menu opens. */
+    untilScreen?: boolean;
+}
 interface UseItemParams {
     bot?: BotRef;
     /** Use on this block's face. Omit pos and entityId to use in the air. */
@@ -3110,25 +3141,41 @@ interface UseItemParams {
     lookAt?: boolean;
     /** With entityId: hold sneak for this click. */
     sneak?: boolean;
+    /** Hold the use key in the air instead of one click: the main hand's item first, then the offhand's, as the key does. */
+    hold?: UseHold;
+    awaitMs?: number;
 }
+type UseItemResult =
+    | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
+type UseItemAction =
+    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'succeeded'; actionId: string; bot: BotRef; result: UseItemResult; }
+    | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
+    | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
+    | { state: 'superseded'; actionId: string; bot: BotRef; replacementActionId: string; };
 type Interaction = 'success' | 'success_no_item_used' | 'consume' | 'consume_partial' | 'pass' | 'fail';
 type UsedOn =
     | { kind: 'air'; }
     | { kind: 'block'; pos: BlockPosition; face: BlockFace; }
     | { kind: 'entity'; entityId: number; type: string; distance: number; riding?: string; screen?: string; menu?: string; };
 type UseItemResponse =
-    | { outcome: 'done';
-        hand: Hand;
-        result: Interaction;
-        /** The click did something. */
-        consumed: boolean;
-        on: UsedOn;
+    | { outcome: 'accepted';
+        action: UseItemAction;
+        /** True only when awaitMs ran out with the action still running. */
+        waitTimedOut: boolean;
     }
     | { outcome: 'refused';
         reason: RefusalReason;
         message: string;
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
+    }
+    | { outcome: 'done';
+        hand: Hand;
+        result: Interaction;
+        /** The click did something. */
+        consumed: boolean;
+        on: UsedOn;
     };
 type WaypointParams =
     | { op: 'save';
@@ -3177,7 +3224,6 @@ interface OverlaysParams {
     toasts?: boolean;
 }
 interface OverlaysCleared { tutorial: boolean; toasts: boolean; tutorialError?: string; toastsError?: string; }
-interface NoParams {}
 interface ClientLook { yaw: number; pitch: number; }
 interface ClientBody {
     onGround: boolean;

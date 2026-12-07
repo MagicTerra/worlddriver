@@ -9,6 +9,8 @@ import java.util.Map;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.Menus;
+import net.magicterra.worlddriver.game.observe.RegistryIds;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -69,6 +71,22 @@ public final class AutoEquip {
             return;
         }
         equipBest(body, true, durabilityThreshold);
+    }
+
+    /**
+     * Puts each item named in {@code slots} (slot id → item id) in its slot, from anywhere in the inventory. Null when
+     * all are there, else why the first was not. The offhand is the only slot so far.
+     */
+    public static String fillSlots(Body body, Map<String, String> slots) {
+        Menus menus = body.menus().orElse(null);
+        for (Map.Entry<String, String> e : slots.entrySet()) {
+            var item = RegistryIds.lookup(BuiltInRegistries.ITEM, e.getValue()).orElse(null);
+            if (item == null || menus == null || !menus.swapToOffhand(item)) {
+                return "no " + e.getValue() + " in the inventory to put in the " + e.getKey()
+                        + (menus != null && menus.menuOpen() ? " while a menu is open" : "");
+            }
+        }
+        return null;
     }
 
     /**

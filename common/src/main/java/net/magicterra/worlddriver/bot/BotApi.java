@@ -37,6 +37,9 @@ public interface BotApi {
     net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse equip(
             net.magicterra.worlddriver.api.methods.interact.InteractContracts.EquipParams params);
 
+    /** {@code mc.bot.respawn}: the death screen's Respawn button, or refused with no death screen. Client thread. */
+    net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse respawn();
+
     /** {@code mc.bot.holdItem} on this client's player: hotbar select or main-inventory swap. Client thread. */
     net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse holdItem(
             net.magicterra.worlddriver.api.methods.interact.InteractContracts.HoldParams params);

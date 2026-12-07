@@ -2,6 +2,7 @@ package net.magicterra.worlddriver.api.methods.interact;
 
 import java.util.concurrent.CompletionStage;
 import net.magicterra.worlddriver.api.call.CallContext;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse;
 import net.magicterra.worlddriver.api.registry.ApiRegistry;
@@ -23,9 +24,9 @@ public interface InteractApi {
     @Spec(value = InteractContracts.class, spec = "HOLD_ITEM")
     CompletionStage<ImmediateResponse> holdItem(InteractContracts.HoldParams p, CallContext ctx);
 
-    /** Right-clicks with the held item in the air, on a block face, or on an entity. */
+    /** Right-clicks with the held item in the air, on a block face, or on an entity; or holds use, as an action. */
     @Spec(value = InteractContracts.class, spec = "USE_ITEM")
-    CompletionStage<ImmediateResponse> useItem(InteractContracts.UseParams p, CallContext ctx);
+    CompletionStage<ActionResponse<InteractContracts.HeldUse>> useItem(InteractContracts.UseParams p, CallContext ctx);
 
     /** One left click on an entity, facing it. */
     @Spec(value = InteractContracts.class, spec = "ATTACK_ENTITY")
@@ -34,4 +35,8 @@ public interface InteractApi {
     /** Puts on the best armour and, unless armour only, the best weapon; this client's own player only. */
     @Spec(value = InteractContracts.class, spec = "EQUIP")
     CompletionStage<ImmediateResponse> equip(InteractContracts.EquipParams p, CallContext ctx);
+
+    /** Respawns this client's dead player from the death screen. */
+    @Spec(value = InteractContracts.class, spec = "RESPAWN")
+    CompletionStage<ImmediateResponse> respawn(NoParams p, CallContext ctx);
 }

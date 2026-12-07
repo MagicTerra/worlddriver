@@ -29,6 +29,7 @@ import net.magicterra.worlddriver.api.methods.bot.MoveContracts.RunAwayParams;
 import net.magicterra.worlddriver.api.methods.bot.MoveContracts.SleepParams;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts.Route;
+import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
@@ -47,6 +48,7 @@ import net.magicterra.worlddriver.bot.behavior.FarmProcess;
 import net.magicterra.worlddriver.bot.behavior.FightArea;
 import net.magicterra.worlddriver.bot.behavior.FollowProcess;
 import net.magicterra.worlddriver.bot.behavior.HitBack;
+import net.magicterra.worlddriver.bot.behavior.HoldUseProcess;
 import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.LookProcess;
@@ -61,6 +63,7 @@ import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -291,6 +294,21 @@ public final class VerbOrders {
                                 b.direction(), compass, b.distance(), b.block(), bridge.placed()));
             }
         }
+    }
+
+    /** The order to hold use, {@code hold} saying when to let go: a body with no hands is refused. */
+    public static Order<InteractContracts.HeldUse> holdUse(InteractContracts.Hold hold, LivingEntity self) {
+        if (!hasHands(self)) {
+            return handless("useItem with hold");
+        }
+        HoldUseProcess h = new HoldUseProcess(hold.ticks().orElse(0), hold.untilConsumed(), hold.untilScreen());
+        return new Start<>(
+                h,
+                () -> new InteractContracts.HeldUse(
+                        Optional.ofNullable(h.item())
+                                .map(i -> BuiltInRegistries.ITEM.getKey(i).toString()),
+                        h.heldTicks(),
+                        InteractContracts.HoldEnd.valueOf(h.end().name())));
     }
 
     /** The order to sleep: a body with no hands is refused. */

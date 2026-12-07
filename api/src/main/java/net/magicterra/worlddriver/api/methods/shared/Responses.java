@@ -203,14 +203,14 @@ public final class Responses {
      * variants it adds through {@link #response(String, ApiType, Class...)}. Each such variant is listed here too, so a
      * Java caller's switch over the answer is checked for every case it can get.
      */
-    public sealed interface ActionResponse<R> permits Accepted, Refused, Scored, Turned {}
+    public sealed interface ActionResponse<R> permits Accepted, Refused, Scored, Turned, Used {}
 
     /**
      * What a method that acts on a body within the call answers (holding an item, one click): {@code done} with what
      * came of it, or {@link Refused} with the same reasons a task is refused for.
      */
     public sealed interface ImmediateResponse
-            permits Refused, Held, Used, Attacked, Equipped, Stopped, Status, Rostered {}
+            permits Refused, Held, Used, Attacked, Equipped, Respawned, Stopped, Status, Rostered {}
 
     /** {@code waitTimedOut}: the call's wait ran out with the action still running; always false for awaitMs 0. */
     @Variant("accepted")
@@ -266,7 +266,7 @@ public final class Responses {
             InteractContracts.Interaction result,
             @Doc("The click did something.") boolean consumed,
             InteractContracts.UsedOn on)
-            implements ImmediateResponse {}
+            implements ImmediateResponse, ActionResponse<InteractContracts.HeldUse> {}
 
     /**
      * {@code mc.bot.attackEntity}'s answer: the entity swung at, whether it is still alive, and its distance; a target
@@ -293,6 +293,12 @@ public final class Responses {
             @Doc("Armour slots still empty.") @Length(max = 4)
             List<InteractContracts.ArmorSlot> missing)
             implements ImmediateResponse {}
+
+    /** {@code mc.bot.respawn}'s answer: what the death screen said killed the player. */
+    @Variant("done")
+    public record Respawned(
+            @Doc("The death message; absent with showDeathMessages off.")
+            Optional<String> cause) implements ImmediateResponse {}
 
     /**
      * {@code mc.bot.cancel}: {@code cancelled} is what was running and was stopped, empty when nothing matched.

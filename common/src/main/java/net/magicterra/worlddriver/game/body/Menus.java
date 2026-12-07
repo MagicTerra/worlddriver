@@ -1,9 +1,12 @@
 package net.magicterra.worlddriver.game.body;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 
@@ -48,6 +51,27 @@ public interface Menus {
      */
     default boolean menuOpen() {
         return entity() instanceof Player p && p.containerMenu != p.inventoryMenu;
+    }
+
+    /**
+     * Puts {@code item} in the offhand from anywhere in the inventory, with the click the F key makes over its slot;
+     * what the offhand held takes the item's old slot. False when no menu click can be made or there is none to move.
+     */
+    default boolean swapToOffhand(Item item) {
+        if (!(entity() instanceof Player p) || menuOpen()) {
+            return false;
+        }
+        if (p.getOffhandItem().is(item)) {
+            return true;
+        }
+        var menu = p.inventoryMenu;
+        for (int slot = InventoryMenu.INV_SLOT_START; slot < InventoryMenu.USE_ROW_SLOT_END; slot++) {
+            if (menu.getSlot(slot).getItem().is(item)) {
+                containerClick(menu.containerId, slot, Inventory.SLOT_OFFHAND, ClickType.SWAP);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

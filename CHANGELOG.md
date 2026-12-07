@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or hunger, up or down), `player.breath` (air, by the bubble), `player.fire` (caught fire or went out) and
   `player.inWall` (head into a block or out of it). `mc.client.player` reports `onFire` too. A caller that decides
   when to eat, surface or leave fire no longer has to poll the player every tick to know.
+- **A caller can hold the use key, fill the offhand, and respawn.** `mc.bot.useItem` with `hold` keeps the use key
+  down in the air as an action, until a number of ticks, until the item in hand is used up, or until a screen opens, or
+  until cancelled: a single click only starts eating, drawing a bow, or an item that opens its menu on a long press.
+  `mc.bot.equip` with `slots` puts a named item in a named slot from anywhere in the inventory, `{"offhand":
+  "minecraft:totem_of_undying"}` for a totem. `mc.bot.respawn` presses the death screen's Respawn button. Each did
+  exist, only inside the `autoEat`, `autoTotem` and `autoRespawn` settings, which decide the moment themselves.
 - **`mc.bot.combat` has a `hitBack` mode.** The fight `autoFight` with no anchor makes, as an order: it answers only
   a mob that hit the body or one within 4.5 blocks that can see it, stays within 6 blocks of where it began, and ends
   once nothing near presses the body. A caller that decides when to hit back had only `defend`, which chases a mob

@@ -615,6 +615,11 @@ public final class BotBrain {
     /** {@code mc.bot.equip}: put the best armour (and, unless armour only, weapon and shield) on {@code body}. */
     public ImmediateResponse equip(Body body, InteractContracts.EquipParams params) {
         boolean armorOnly = params.armorOnly() || params.profile() == InteractContracts.Profile.ARMOR;
+        // The named slots first, or a shield would take an empty offhand meant for another item.
+        String unfilled = AutoEquip.fillSlots(body, params.slots().orElse(Map.of()));
+        if (unfilled != null) {
+            return new Responses.Refused<>(Responses.RefusalReason.INVALID_WORLD_TARGET, unfilled);
+        }
         AutoEquip.Result r = AutoEquip.equipBest(body, !armorOnly, BotConfig.equipDurabilityThreshold);
         return new Responses.Equipped(
                 armorOnly ? InteractContracts.Profile.ARMOR : params.profile(),

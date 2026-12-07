@@ -51,16 +51,22 @@ class UseKeyOwnershipTest {
      * file that holds the intent is a design decision.
      */
     private static final Map<String, String> ALLOWED_ACQUIRERS = Map.of(
-            "AutoShield.java", "arbitration winner; release() called by the losers' branch",
-            "AutoHeal.java", "arbitration participant; release() on loss and on completion",
-            "AutoEat.java", "arbitration participant; releaseIfActive() on loss, self-clears when fed",
+            "AutoShield.java",
+            "arbitration winner; release() called by the losers' branch",
+            "AutoHeal.java",
+            "arbitration participant; release() on loss and on completion",
+            "AutoEat.java",
+            "arbitration participant; releaseIfActive() on loss, self-clears when fed",
+            "HoldUseProcess.java",
+            "mc.bot.useItem's hold, released as its end condition is met, and by letGo(), which "
+                    + "UserTaskChain calls on every interrupt and stop",
             "CombatProcess.java",
-                    "the bow draw, released on the up-edge that shoots, and the melee shield, lowered "
-                            + "before each swing and whenever the fight leaves melee; both released by "
-                            + "cleanup() and by CombatChain#releaseUseKey on preempt",
+            "the bow draw, released on the up-edge that shoots, and the melee shield, lowered "
+                    + "before each swing and whenever the fight leaves melee; both released by "
+                    + "cleanup() and by CombatChain#releaseUseKey on preempt",
             "ClientPlayerBody.java",
-                    "commandUseItem(hold): the client body's own latch, which every "
-                            + "acquirer above reaches through the Equipment seam");
+            "commandUseItem(hold): the client body's own latch, which every "
+                    + "acquirer above reaches through the Equipment seam");
 
     /**
      * The latch itself, and the body seam every reflex holds it through since they stopped naming the client. The

@@ -38,7 +38,8 @@ public final class ActionResults {
             MoveContracts.SLEEP_RESULT,
             MoveContracts.ELYTRA_RESULT,
             CombatContracts.RESULT,
-            InteractContracts.LOOK_RESULT);
+            InteractContracts.LOOK_RESULT,
+            InteractContracts.USE_RESULT);
 
     public static final OpenUnion<Object> UNION = ApiTypes.openUnion(union());
 

@@ -162,6 +162,19 @@ public final class ClientBot implements BotApi {
     }
 
     @Override
+    public ImmediateResponse respawn() {
+        Minecraft mc = Minecraft.getInstance();
+        String cause = mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen ds
+                ? net.magicterra.worlddriver.game.ui.DeathCause.of(ds)
+                : null;
+        if (!AutoRespawn.respawn(mc)) {
+            return new Responses.Refused<>(
+                    Responses.RefusalReason.INVALID_WORLD_TARGET, "no death screen is open: the player is alive");
+        }
+        return new Responses.Respawned(Optional.ofNullable(cause).filter(c -> !c.isEmpty()));
+    }
+
+    @Override
     public Optional<Map<String, Object>> bodyRefusal() {
         return onClient(() -> BotBrain.refusal(body(), ClientScreen.now()));
     }

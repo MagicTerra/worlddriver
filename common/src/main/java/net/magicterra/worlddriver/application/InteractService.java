@@ -12,8 +12,11 @@ import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.LookParams;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.Looked;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts.OnEntity;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse;
+import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
+import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Used;
 import net.magicterra.worlddriver.api.registry.ApiMethod;
 import net.magicterra.worlddriver.bot.BotApi;
@@ -59,9 +62,23 @@ final class InteractService implements InteractApi {
 
     @Override
     public CompletionStage<ImmediateResponse> equip(InteractContracts.EquipParams p, CallContext ctx) {
+        p.slots()
+                .ifPresent(slots -> slots.forEach((slot, id) ->
+                        BotTaskService.requireRegistered(BuiltInRegistries.ITEM, "item", "/slots/" + slot, id)));
         return actions.within(BotRegistry.SELF, ctx, r -> r, (bot, self) -> bot.equip(p), host -> {
             throw new IllegalStateException("equip is self's alone");
         });
+    }
+
+    @Override
+    public CompletionStage<ImmediateResponse> respawn(NoParams p, CallContext ctx) {
+        // Not through within(): that refuses a dead body, the one body this is for.
+        BotApi bot = BotHooks.impl();
+        if (bot == null) {
+            return CompletableFuture.completedFuture(
+                    new Refused<>(RefusalReason.BOT_UNAVAILABLE, "there is no client here to respawn"));
+        }
+        return bot.clientHop().submit(bot::respawn, ctx);
     }
 
     @Override
@@ -90,19 +107,35 @@ final class InteractService implements InteractApi {
     }
 
     /**
-     * On {@code self}, a use on an entity rereads the vehicle and screen until they change or the reads run out: the
-     * server mounts or opens the menu on a later tick, and the client applies it on another.
+     * A hold is an action like any body task. On {@code self}, a click on an entity rereads the vehicle and screen
+     * until they change or the reads run out: the server mounts or opens the menu on a later tick, and the client
+     * applies it on another.
      */
     @Override
-    public CompletionStage<ImmediateResponse> useItem(InteractContracts.UseParams p, CallContext ctx) {
+    public CompletionStage<ActionResponse<InteractContracts.HeldUse>> useItem(
+            InteractContracts.UseParams p, CallContext ctx) {
+        if (p.hold().isPresent()) {
+            InteractContracts.Hold hold = p.hold().get();
+            return actions.start(
+                    p.bot(), p.awaitMs(), ctx, body -> BotTaskService.plan(VerbOrders.holdUse(hold, body)));
+        }
         CompletionStage<ImmediateResponse> used = actions.within(
                 p.bot(), ctx, r -> r, (bot, self) -> bot.useItem(p), host -> BodyInteractions.useItem(host, p));
-        if (!BotRegistry.isSelf(p.bot())) {
-            return used;
+        if (BotRegistry.isSelf(p.bot())) {
+            used = used.thenCompose(r -> r instanceof Used u && u.on() instanceof OnEntity before
+                    ? settle(BotHooks.impl(), u, before, 0, ctx)
+                    : CompletableFuture.completedFuture(r));
         }
-        return used.thenCompose(r -> r instanceof Used u && u.on() instanceof OnEntity before
-                ? settle(BotHooks.impl(), u, before, 0, ctx)
-                : CompletableFuture.completedFuture(r));
+        return used.thenApply(InteractService::asAction);
+    }
+
+    /** A click answers {@code done} or refused, both of which an action's answer also is. */
+    private static ActionResponse<InteractContracts.HeldUse> asAction(ImmediateResponse r) {
+        return switch (r) {
+            case Used u -> u;
+            case Refused<?> no -> new Refused<>(no.reason(), no.message(), no.unready());
+            default -> throw new IllegalStateException("a click answered " + r);
+        };
     }
 
     private static CompletionStage<ImmediateResponse> settle(

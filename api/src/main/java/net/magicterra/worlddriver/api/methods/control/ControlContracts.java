@@ -106,6 +106,7 @@ public final class ControlContracts {
         CRAFT("craft"),
         SMELT("smelt"),
         SLEEP("sleep"),
+        HOLD_USE("holdUse"),
         FOLLOW("follow"),
         EXPLORE("explore"),
         ESCAPE("escape"),

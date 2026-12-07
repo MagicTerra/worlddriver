@@ -186,7 +186,7 @@ final class BotTaskService implements BotTaskApi {
         return actions.start(body, awaitMs, ctx, entity -> plan(order.apply(entity)));
     }
 
-    private static <R> BodyTaskStarter.Plan<R> plan(VerbOrders.Order<R> order) {
+    static <R> BodyTaskStarter.Plan<R> plan(VerbOrders.Order<R> order) {
         return switch (order) {
             case VerbOrders.Start<R> s -> new BodyTaskStarter.Start<>(s.process(), s.result());
             case VerbOrders.Refuse<R> r -> new BodyTaskStarter.Refuse<>(r.reason(), r.message());

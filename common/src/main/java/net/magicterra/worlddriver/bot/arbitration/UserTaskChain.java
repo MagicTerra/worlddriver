@@ -171,6 +171,9 @@ public final class UserTaskChain implements Chain {
         endClaim(reason);
         recordEnd(c.kind(), reason);
         keyRelease.accept(driven);
+        if (driven != null) {
+            c.letGo(driven);
+        }
         process = null;
         if (a != null) {
             ending.accept(a);
@@ -295,7 +298,11 @@ public final class UserTaskChain implements Chain {
     @Override
     public void onInterrupt(Body body, Chain by) {
         if (process != null) {
-            keyRelease.accept(body != null ? body : driven);
+            Body held = body != null ? body : driven;
+            keyRelease.accept(held);
+            if (held != null) {
+                process.letGo(held);
+            }
         }
         interrupted = true;
     }

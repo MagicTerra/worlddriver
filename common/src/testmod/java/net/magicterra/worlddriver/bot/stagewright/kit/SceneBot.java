@@ -544,7 +544,9 @@ public final class SceneBot implements Bot {
                         Optional.empty(),
                         InteractContracts.Hand.MAIN,
                         false,
-                        false))));
+                        false,
+                        Optional.empty(),
+                        0))));
     }
 
     /** Right-click {@code face} of {@code cell} with the main hand, without turning first: what vanilla answered. */
@@ -557,10 +559,12 @@ public final class SceneBot implements Bot {
                         Optional.of(InteractContracts.Face.valueOf(face.name())),
                         InteractContracts.Hand.MAIN,
                         false,
-                        false))));
+                        false,
+                        Optional.empty(),
+                        0))));
     }
 
-    private static String used(Responses.ImmediateResponse r) {
+    private static String used(Responses.ActionResponse<InteractContracts.HeldUse> r) {
         return switch (r) {
             case Responses.Used u -> u.result().name();
             case Responses.Refused<?> no -> "refused " + no.reason().wireName() + ": " + no.message();
