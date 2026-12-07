@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **The client's player says when its body changes.** Four events, each sent once per change: `player.vitals` (health
+  or hunger, up or down), `player.breath` (air, by the bubble), `player.fire` (caught fire or went out) and
+  `player.inWall` (head into a block or out of it). `mc.client.player` reports `onFire` too. A caller that decides
+  when to eat, surface or leave fire no longer has to poll the player every tick to know.
 - **`autoEat` eats food kept in the bag.** It only looked in the hotbar, so a bot with its cooked meat in the main
   inventory stayed hungry and stopped healing. With no food in the hotbar it now takes the first food from the bag into
   the hand and eats it.

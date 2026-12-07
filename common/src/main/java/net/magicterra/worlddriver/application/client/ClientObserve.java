@@ -325,6 +325,7 @@ public final class ClientObserve {
                     p.isUnderWater(),
                     p.isCrouching(),
                     p.horizontalCollision,
+                    p.isOnFire(),
                     eyeBlock,
                     feetBlock);
             List<ActiveEffect> fx = new ArrayList<>();

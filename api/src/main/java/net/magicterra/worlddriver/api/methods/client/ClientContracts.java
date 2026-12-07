@@ -414,6 +414,9 @@ public final class ClientContracts {
             @Doc("The last move was cut short sideways by a block: the body ran into a wall.")
             boolean horizontalCollision,
 
+            @Doc("Burning: in fire or lava, and for some seconds after, until water or time puts it out.")
+            boolean onFire,
+
             @Doc("The client's block in the eye cell.") Optional<@ResourceId String> eyeBlock,
             @Doc("The client's block in the feet cell.") Optional<@ResourceId String> feetBlock) {}
 

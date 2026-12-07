@@ -92,6 +92,30 @@ public final class EventCatalog {
     public static final Entry<PlayerHurt> PLAYER_HURT =
             entry("player.hurt", ApiTypes.record(PlayerHurt.class), Level.WARNING, "The client's player lost health.");
 
+    public static final Entry<Vitals> PLAYER_VITALS = entry(
+            "player.vitals",
+            ApiTypes.record(Vitals.class),
+            Level.INFO,
+            "The client's player's health or hunger changed, up or down.");
+
+    public static final Entry<Breath> PLAYER_BREATH = entry(
+            "player.breath",
+            ApiTypes.record(Breath.class),
+            Level.INFO,
+            "The client's player's air changed by a bubble, as the breath bar above the hunger bar shows it.");
+
+    public static final Entry<Burning> PLAYER_FIRE = entry(
+            "player.fire",
+            ApiTypes.record(Burning.class),
+            Level.WARNING,
+            "The client's player caught fire, or the fire went out.");
+
+    public static final Entry<InWall> PLAYER_IN_WALL = entry(
+            "player.inWall",
+            ApiTypes.record(InWall.class),
+            Level.WARNING,
+            "The client's player's head went into a block, where it suffocates, or came out of it.");
+
     public static final Entry<EnteredWater> PLAYER_ENTERED_WATER = entry(
             "player.enteredWater",
             ApiTypes.record(EnteredWater.class),
@@ -280,6 +304,31 @@ public final class EventCatalog {
             Optional<Integer> attackerId,
             Optional<@ResourceId String> attackerType,
             Optional<Double> attackerDistance) {}
+
+    /** The {@code player.vitals} payload: health and hunger now. */
+    @Named("VitalsEvent")
+    public record Vitals(
+            double health,
+            double maxHealth,
+            @Range(min = 0, max = 20) int food,
+            double saturation) {}
+
+    /** The {@code player.breath} payload: air now, out of its most, and the bubbles that shows as. */
+    @Named("BreathEvent")
+    public record Breath(
+            int air,
+            int maxAir,
+
+            @Doc("0-10, as on screen; 10 is a full bar.") @Range(min = 0, max = 10)
+            int bubbles) {}
+
+    /** The {@code player.fire} payload: whether the player is burning now. */
+    @Named("FireEvent")
+    public record Burning(boolean burning) {}
+
+    /** The {@code player.inWall} payload: whether the player's head is in a block now. */
+    @Named("InWallEvent")
+    public record InWall(boolean inWall) {}
 
     /** The {@code player.enteredWater} payload: whether the player's head is under water too. */
     @Named("EnteredWaterEvent")

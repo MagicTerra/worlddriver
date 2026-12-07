@@ -477,7 +477,7 @@ The newest event's seq, as a decimal string. Pass it as the cursor of mc.observe
 
 ### `mc.observe.eventsSince`
 
-The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, duskSecure.triggered, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
+The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, duskSecure.triggered, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
 
 - Params: `EventsSinceParams` (may be omitted); reply: `EventPage`
 - Effects: snapshot_read
@@ -1019,6 +1019,10 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `condition.met` | `ConditionMetEvent` | info | An mc.events watcher's test turned true. A watcher given its own emitAs sends this payload under that name. |
 | `player.death` | `PlayerDeathEvent` | error | The client's player died. |
 | `player.hurt` | `PlayerHurtEvent` | warning | The client's player lost health. |
+| `player.vitals` | `VitalsEvent` | info | The client's player's health or hunger changed, up or down. |
+| `player.breath` | `BreathEvent` | info | The client's player's air changed by a bubble, as the breath bar above the hunger bar shows it. |
+| `player.fire` | `FireEvent` | warning | The client's player caught fire, or the fire went out. |
+| `player.inWall` | `InWallEvent` | warning | The client's player's head went into a block, where it suffocates, or came out of it. |
 | `player.enteredWater` | `EnteredWaterEvent` | info | The client's player went into water. |
 | `player.enteredLava` | `EnteredLavaEvent` | info | The client's player went into lava. |
 | `time.phase` | `TimePhaseEvent` | info | The day moved to another phase: day, sunset, night or sunrise. |
@@ -3186,6 +3190,8 @@ interface ClientBody {
     crouching: boolean;
     /** The last move was cut short sideways by a block: the body ran into a wall. */
     horizontalCollision: boolean;
+    /** Burning: in fire or lava, and for some seconds after, until water or time puts it out. */
+    onFire: boolean;
     /** The client's block in the eye cell. */
     eyeBlock?: string;
     /** The client's block in the feet cell. */
@@ -4508,6 +4514,15 @@ interface PlayerHurtEvent {
     attackerType?: string;
     attackerDistance?: number;
 }
+interface VitalsEvent { health: number; maxHealth: number; food: number; saturation: number; }
+interface BreathEvent {
+    air: number;
+    maxAir: number;
+    /** 0-10, as on screen; 10 is a full bar. */
+    bubbles: number;
+}
+interface FireEvent { burning: boolean; }
+interface InWallEvent { inWall: boolean; }
 interface EnteredWaterEvent { submerged: boolean; }
 interface EnteredLavaEvent { health: number; }
 interface TimePhaseEvent {

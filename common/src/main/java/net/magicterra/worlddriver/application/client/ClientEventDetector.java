@@ -68,6 +68,18 @@ final class ClientEventDetector {
 
     private boolean evtInLava = false;
 
+    // State-change edges for player.vitals / breath / fire / inWall; NaN and -1 mean not read yet, so the first tick
+    // only seeds them.
+    private float vitalsHealth = Float.NaN;
+
+    private int vitalsFood = -1;
+
+    private int breathBubbles = -1;
+
+    private boolean burning;
+
+    private boolean inWall;
+
     // Client message surfaces (chat / action-bar / title). No server is attached in
     // client-MCP mode, so the server-side chat hook never fires; chat lines drain
     // from ClientChatLog (fed at the packet layer by the platform entrypoints),
@@ -177,6 +189,9 @@ final class ClientEventDetector {
                             hp, evtLastHealth, evtLastHealth - hp, source, attackerId, attackerType, attackerDistance));
         }
         evtLastHealth = hp;
+        if (!dead) {
+            detectStateChanges(pl, at);
+        }
 
         // --- Fluid entry (fell into water / lava alert) -------------------------
         // One-shot on the rising edge of stepping into water / lava — the "I fell
@@ -315,6 +330,43 @@ final class ClientEventDetector {
                 /* mapping/AT differences — never break ticks */
             }
         }
+    }
+
+    /**
+     * Health and hunger, breath, burning and a head in a block, each sent when it changes so a caller can react to the
+     * body without polling it. Breath is counted in bubbles: air drops by one every tick under water, and a bubble is
+     * the step the player sees.
+     */
+    private void detectStateChanges(net.minecraft.client.player.LocalPlayer pl, net.minecraft.core.BlockPos at) {
+        float hp = pl.getHealth();
+        int food = pl.getFoodData().getFoodLevel();
+        boolean seeded = vitalsFood >= 0;
+        if (seeded && (Math.abs(hp - vitalsHealth) > 0.01f || food != vitalsFood)) {
+            brain.emit(
+                    EventCatalog.PLAYER_VITALS,
+                    at,
+                    new EventCatalog.Vitals(
+                            hp, pl.getMaxHealth(), food, pl.getFoodData().getSaturationLevel()));
+        }
+        vitalsHealth = hp;
+        vitalsFood = food;
+        int air = pl.getAirSupply();
+        int maxAir = pl.getMaxAirSupply();
+        int bubbles = Math.clamp((long) Math.ceil(Math.max(0, air) * 10.0 / maxAir), 0, 10);
+        if (seeded && bubbles != breathBubbles) {
+            brain.emit(EventCatalog.PLAYER_BREATH, at, new EventCatalog.Breath(air, maxAir, bubbles));
+        }
+        breathBubbles = bubbles;
+        boolean nowBurning = pl.isOnFire();
+        if (seeded && nowBurning != burning) {
+            brain.emit(EventCatalog.PLAYER_FIRE, at, new EventCatalog.Burning(nowBurning));
+        }
+        burning = nowBurning;
+        boolean nowInWall = pl.isInWall();
+        if (seeded && nowInWall != inWall) {
+            brain.emit(EventCatalog.PLAYER_IN_WALL, at, new EventCatalog.InWall(nowInWall));
+        }
+        inWall = nowInWall;
     }
 
     /**
