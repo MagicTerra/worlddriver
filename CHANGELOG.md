@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exist, only inside the `autoEat`, `autoTotem` and `autoRespawn` settings, which decide the moment themselves.
 - **`mc.bot.combat` has a `hitBack` mode.** The fight `autoFight` with no anchor makes, as an order: it answers only
   a mob that hit the body or one within 4.5 blocks that can see it, stays within 6 blocks of where it began, and ends
-  once nothing near presses the body. A caller that decides when to hit back had only `defend`, which chases a mob
-  across the map. For the client's own player only, as the combat chain that judges it is.
+  once nothing near presses the body, after up to 100 ticks picking up what its kills dropped. A caller that decides
+  when to hit back had only `defend`, which chases a mob across the map. For the client's own player only, as the
+  combat chain that judges it is.
 - **`autoEat` eats food kept in the bag.** It only looked in the hotbar, so a bot with its cooked meat in the main
   inventory stayed hungry and stopped healing. With no food in the hotbar it now takes the first food from the bag into
   the hand and eats it.

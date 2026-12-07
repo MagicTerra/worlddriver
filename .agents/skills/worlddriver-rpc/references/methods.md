@@ -108,7 +108,7 @@ Clear a box or a tunnel ahead of the body, optionally filling or replacing what 
 
 ### `mc.bot.combat`
 
-Fight hostiles until the target dies or the area is clear: close to weapon range and swing only at full attack strength, jumping for crits; with a bow or crossbow in hand keep the kiteDistance setting and fire at full draw. On self it outranks goto and mine, which resume afterwards; the autoFight setting does this unasked. hitBack is autoFight with no anchor, as an order: it ends when nothing near is pressing the body.
+Fight hostiles until the target dies or the area is clear: close to weapon range and swing only at full attack strength, jumping for crits; with a bow or crossbow in hand keep the kiteDistance setting and fire at full draw. On self it outranks goto and mine, which resume afterwards; the autoFight setting does this unasked. hitBack is autoFight with no anchor, as an order: it ends when nothing near is pressing the body, after up to 100 ticks picking up what its kills dropped (the combatCollectDrops setting).
 
 - Params: `CombatParams` (may be omitted); reply: `CombatResponse`
 - Effects: body_task, world_write; may wait
