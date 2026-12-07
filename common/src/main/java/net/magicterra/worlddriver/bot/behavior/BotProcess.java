@@ -95,6 +95,14 @@ public interface BotProcess {
     }
 
     /**
+     * Whether this process drives the hand alone, so that it runs on the hand beside the body's task instead of taking
+     * the task's place.
+     */
+    default boolean handOnly() {
+        return false;
+    }
+
+    /**
      * Optional sub-state string for {@code mc.bot.status} (key {@code activeProcessDetail}). Default {@code null} = no
      * detail. Multi-phase processes override this so the agent can tell e.g. a bunker that is still
      * DIG_DOWN/CARVE/STEP_IN/PLUG (working) apart from one that is SEALED (safe — wait for dawn then cancel) or DONE

@@ -90,7 +90,13 @@ class ControlContractsTest {
                 .encode(new Responses.Status(
                         List.of(),
                         Optional.of(new BotStatus(
-                                "npc:a", true, Optional.of("goto"), Optional.empty(), slots, Optional.empty())))));
+                                "npc:a",
+                                true,
+                                Optional.of("goto"),
+                                Optional.empty(),
+                                Optional.empty(),
+                                slots,
+                                Optional.empty())))));
         assertTrue(
                 json.startsWith("{\"outcome\":\"done\",\"bots\":[],\"status\":{\"bot\":\"npc:a\",\"busy\":true,"
                         + "\"activeProcess\":\"goto\",\"slots\":{\"goto\":{\"active\":true,\"goal\":\"GoalBlock\","

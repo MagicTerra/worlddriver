@@ -2,6 +2,7 @@ package net.magicterra.worlddriver.bot;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import net.magicterra.worlddriver.api.action.ActionHandle;
 import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
@@ -185,6 +186,11 @@ public abstract class ServerBot implements Bot {
     /** The chains, the clutch, the last search and the combat tally, as the client reports self's. */
     public ControlContracts.Reflexes reflexes() {
         return brain.botStatus(id()).reflexes().orElseThrow();
+    }
+
+    /** The order the hand runs beside the task, or empty when the hand is free. */
+    public Optional<ControlContracts.HandOrder> handOrder() {
+        return brain.handOrder();
     }
 
     /** The velocities the bot's threat scan last saw on each projectile, by entity id. */

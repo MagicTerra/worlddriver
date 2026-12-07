@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-07
 
+- **A held use runs on the hand, beside the body's task.** `mc.bot.useItem` with `hold` replaced the running walk, so
+  a bot could not eat on the move. It now runs beside whatever task the body runs; a new hold replaces the last one,
+  `mc.bot.cancel` with `holdUse` stops it, and while it holds the shield, heal and eat reflexes stand aside.
+  `hold.item` takes an item into the main hand from anywhere in the inventory first, so another task cannot change the
+  hand between a `holdItem` and the hold. `mc.bot.status` reports the hold as `hand`. A task that needs the hand, such
+  as digging, building or a fight, does not yet wait for a hold to end, and takes the hand from it.
 - **The client's player says when its body changes.** Four events, each sent once per change: `player.vitals` (health
   or hunger, up or down), `player.breath` (air, by the bubble), `player.fire` (caught fire or went out) and
   `player.inWall` (head into a block or out of it). `mc.client.player` reports `onFire` too. A caller that decides

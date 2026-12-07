@@ -94,7 +94,7 @@ Dig three, fill one: dig straight down where the body stands and seal the roof w
 
 ### `mc.bot.cancel`
 
-Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
+Stop an action by its actionId, which ends it cancelled with reason requested, or a bot's processes by name; all also releases the held inputs and stands every reflex chain down; holdUse stops the hand's hold. Cancelling a fight keeps autoFight from starting another for 10 seconds. Works on a bot that cannot act. An unknown or expired actionId is action_not_found.
 
 - Params: `CancelParams` (may be omitted); reply: `CancelResponse`
 - Effects: body_task
@@ -255,7 +255,7 @@ Every process slot of one bot, with how its last task ended, plus the list of ad
 
 ### `mc.bot.useItem`
 
-Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action that replaces the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. It ends at what hold names, or when cancelled.
+Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action on the hand that runs beside the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. A new hold replaces the last one. It ends at what hold names, or when cancelled (process holdUse).
 
 - Params: `UseItemParams` (may be omitted); reply: `UseItemResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -3026,6 +3026,7 @@ interface BotSummary {
     pos?: BlockPosition;
     busy: boolean;
 }
+interface HandOrder { kind: string; actionId: string; }
 interface ProcessEnd { kind: string; error?: string; }
 interface ProcessSlot {
     active: boolean;
@@ -3101,6 +3102,8 @@ interface BotStatus {
     /** A task holds it. */
     busy: boolean;
     activeProcess?: string;
+    /** The hand's own order while one runs beside the task: a held use. Absent when the hand is free. */
+    hand?: HandOrder;
     lastProcessEnd?: ProcessEnd;
     slots: ProcessSlots;
     /** self and the server's bots. */
@@ -3121,6 +3124,8 @@ type StatusResponse =
 type BlockFace = 'down' | 'up' | 'north' | 'south' | 'west' | 'east';
 type Hand = 'main' | 'off';
 interface UseHold {
+    /** Take this item into the main hand from anywhere in the inventory first; omitted, hold what is in hand. */
+    item?: string;
     /** Let go after this many ticks; 32 eats most food. */
     ticks?: number;
     /** Let go once the inventory holds fewer of the item that was in hand: eaten, drunk, thrown. */

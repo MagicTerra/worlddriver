@@ -89,9 +89,9 @@ public final class InteractContracts {
                             + "pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot "
                             + "refuses a target out of reach as invalid_world_target; self clicks anyway and the server "
                             + "ignores one out of reach, so read distance in the reply. With hold the use key is held "
-                            + "in the air instead, as an action that replaces the body's task: eating to the end, a "
-                            + "drawn bow, an item that opens its menu on a long press. It ends at what hold names, or "
-                            + "when cancelled.")
+                            + "in the air instead, as an action on the hand that runs beside the body's task: eating "
+                            + "to the end, a drawn bow, an item that opens its menu on a long press. A new hold "
+                            + "replaces the last one. It ends at what hold names, or when cancelled (process holdUse).")
             .effects(MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE, MethodSpec.Effect.BODY_TASK)
             .mayWait();
 
@@ -212,6 +212,10 @@ public final class InteractContracts {
      */
     @Named("UseHold")
     public record Hold(
+            @Doc("Take this item into the main hand from anywhere in the inventory first; omitted, hold what is in "
+                    + "hand.")
+            Optional<@ResourceId String> item,
+
             @Doc("Let go after this many ticks; 32 eats most food.")
             Optional<@Range(min = 1, max = 72_000) Integer> ticks,
 

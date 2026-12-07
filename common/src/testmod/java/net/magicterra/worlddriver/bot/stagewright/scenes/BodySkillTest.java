@@ -9,6 +9,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
+import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.event.EventBlockingApi;
 import net.magicterra.worlddriver.api.methods.event.EventContracts;
 import net.magicterra.worlddriver.api.methods.interact.InteractBlockingApi;
@@ -23,6 +24,7 @@ import net.magicterra.worlddriver.api.methods.wait.WaitBlockingApi;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -36,9 +38,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The body's skills and state events a caller drives itself, on the client's real player: the events that say what
- * happened to the body, eating to the end, a totem put in the offhand, a respawn, and a fight that only hits back. The
- * client's player rather than a server bot, because the events and the respawn are the client's, and the hit-back fight
- * belongs to the client's combat chain.
+ * happened to the body, eating to the end beside a walk, a totem put in the offhand, a respawn, and a fight that only
+ * hits back. The client's player rather than a server bot, because the events and the respawn are the client's, and the
+ * hit-back fight belongs to the client's combat chain.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -89,38 +91,92 @@ class BodySkillTest {
     }
 
     /**
-     * Bread in hand and a hunger bar at half: a hold until the item is used up eats one bread to the end and lets go.
-     * Then, with hunger full, a hold of ten ticks eats nothing and lets go when the ticks run out.
+     * A walk along a stone strip with bread in the bag and a sword in hand: a hold that takes the bread eats one to the
+     * end and lets go while the walk goes on, and the walk still arrives. Then, with hunger full, a hold of ten ticks
+     * eats nothing and lets go when the ticks run out.
      */
     @Test
-    void clientHeldUseEndsAtItsCondition(
+    void clientHeldUseEatsBesideAWalk(
             Game game, Client client, Player player, @Plot.Centered Plot plot, TestReporter reporter) {
-        plot.fill(-2, 0, -2, 2, 0, 2, Blocks.STONE);
-        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), 0f);
-        rig.hold(new ItemStack(Items.BREAD, 3));
-        player.runOnServer(p -> p.getFoodData().setFoodLevel(10));
+        plot.fill(-7, 0, -2, 7, 0, 2, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(-6, 1, 0), -90f);
+        holdLastNode(rig);
+        rig.hold(new ItemStack(Items.IRON_SWORD));
+        player.runOnServer(p -> {
+            p.getInventory().items.set(20, new ItemStack(Items.BREAD, 3));
+            p.getFoodData().setFoodLevel(10);
+            p.containerMenu.broadcastChanges();
+        });
         rig.sync(20);
         InteractBlockingApi interact = client.api(InteractBlockingApi::of);
 
-        Calls.started(
-                "hold until consumed",
-                interact.useItem(held(new InteractContracts.Hold(Optional.of(100), true, false))));
-        ClientRig.End eaten = rig.awaitIdle(120, null);
+        String walk = rig.startGoTo(Targets.block(plot.at(6, 1, 0))).actionId();
+        rig.sync(5);
+        String eat = Calls.started(
+                        "eat beside the walk",
+                        interact.useItem(held(new InteractContracts.Hold(
+                                Optional.of("minecraft:bread"), Optional.of(100), true, false))))
+                .actionId();
+        rig.sync(3);
+        ControlContracts.BotStatus during = rig.status();
+        game.check(
+                during.hand().map(h -> h.actionId().equals(eat)).orElse(false),
+                "the status does not show the hold on the hand: " + during.hand());
+        game.check(during.busy(), "the walk stopped when the hold began");
+
+        Responses.ActionSnapshot<Object> eaten = awaitEnd(client, rig, eat, 120, null);
         int bread = player.onServer(p -> p.getInventory().countItem(Items.BREAD));
         int food = player.onServer(p -> p.getFoodData().getFoodLevel());
-        reporter.publishEntry("eat.ticks/bread/food", eaten.ticks() + "/" + bread + "/" + food);
-        game.check(eaten.ended() && eaten.ticks() < 100, "the hold did not let go once the bread was eaten");
+        reporter.publishEntry("eat/bread/food", eaten + "/" + bread + "/" + food);
+        game.check(
+                eaten instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof InteractContracts.HeldUse use
+                        && use.ended() == InteractContracts.HoldEnd.CONSUMED,
+                "the hold did not end with the bread eaten: " + eaten);
         game.check(bread == 2, "one bread eaten, so two left: " + bread);
         game.check(food > 10, "hunger did not rise: " + food);
+        Responses.ActionSnapshot<Object> walked = awaitEnd(client, rig, walk, 400, null);
+        game.check(walked instanceof Responses.Succeeded<?>, "the walk did not arrive beside the hold: " + walked);
+        game.check(rig.status().hand().isEmpty(), "the hand still shows an order after it ended");
 
         player.runOnServer(p -> p.getFoodData().setFoodLevel(20));
         rig.sync(5);
-        Calls.started(
-                "hold ten ticks", interact.useItem(held(new InteractContracts.Hold(Optional.of(10), true, false))));
-        ClientRig.End timed = rig.awaitIdle(40, null);
-        game.check(timed.ended(), "a ten-tick hold was still running after 40 ticks");
+        String timed = Calls.started(
+                        "hold ten ticks",
+                        interact.useItem(
+                                held(new InteractContracts.Hold(Optional.empty(), Optional.of(10), true, false))))
+                .actionId();
+        Responses.ActionSnapshot<Object> held = awaitEnd(client, rig, timed, 40, null);
+        game.check(
+                held instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof InteractContracts.HeldUse use
+                        && use.ended() == InteractContracts.HoldEnd.TICKS,
+                "a ten-tick hold did not end by its ticks: " + held);
         game.check(
                 player.<Integer>onServer(p -> p.getInventory().countItem(Items.BREAD)) == 2, "a full player ate bread");
+    }
+
+    /**
+     * The action {@code id} once it has ended, waiting up to {@code ticks} ticks and calling {@code each} (may be null)
+     * after each one; the running snapshot if it has not.
+     */
+    private static Responses.ActionSnapshot<Object> awaitEnd(
+            Client client, ClientRig rig, String id, int ticks, Runnable each) {
+        Responses.ActionSnapshot<Object> last = null;
+        for (int i = 0; i <= ticks; i++) {
+            if (client.api(WaitBlockingApi::of).result(new WaitContracts.ActionQuery(id))
+                    instanceof WaitContracts.ActionReply reply) {
+                last = reply.action();
+                if (!(last instanceof Responses.Running<?>) || i == ticks) {
+                    return last;
+                }
+            }
+            rig.sync(1);
+            if (each != null) {
+                each.run();
+            }
+        }
+        return last;
     }
 
     /**
@@ -205,12 +261,33 @@ class BodySkillTest {
         game.runOnServer(s -> far.discard());
         Zombie near = facing(game, plot.at(0, 1, 3), 180f);
         rig.sync(20);
-        Calls.started("hitBack with the near zombie", rig.tasks().combat(hitBack()));
-        rig.sync(120);
+        String fight = Calls.started("hitBack with the near zombie", rig.tasks().combat(hitBack()))
+                .actionId();
+        int killedAt = -1;
+        for (int t = 0; t < 200 && killedAt < 0; t++) {
+            rig.sync(1);
+            if (game.<Boolean>onServer(s -> !near.isAlive())) {
+                killedAt = t;
+            }
+        }
         float nearHealth = game.onServer(s -> near.isAlive() ? near.getHealth() : 0f);
-        reporter.publishEntry("far/near health", farHealth + "/" + nearHealth);
-        game.check(nearHealth < near.getMaxHealth(), "the zombie three blocks off was not hit");
+        // The order sweeps the kill's drops before it ends, for at most 100 ticks.
+        int[] after = {0};
+        Responses.ActionSnapshot<Object> won = awaitEnd(client, rig, fight, 140, () -> after[0]++);
+        reporter.publishEntry(
+                "far/near health, killedAt/endedAfter",
+                farHealth + "/" + nearHealth + ", " + killedAt + "/" + after[0]);
+        game.check(killedAt >= 0, "the zombie three blocks off was not killed: " + nearHealth);
+        game.check(won instanceof Responses.Succeeded<?>, "hitBack did not end after its kill: " + won);
         rig.cancel();
+    }
+
+    /**
+     * The baseline spends a walk's goal node from 0.67 blocks away, which fails the walk a cell short of its goal; a
+     * player's default holds it until the body stands in the cell, and these scenes judge the walk's action.
+     */
+    private static void holdLastNode(ClientRig rig) {
+        rig.settings().set(java.util.Map.of("navigatorHoldLastNodeUntilStanding", true));
     }
 
     private static CombatContracts.Params hitBack() {

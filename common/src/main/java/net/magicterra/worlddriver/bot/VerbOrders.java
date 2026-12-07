@@ -64,10 +64,12 @@ import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -301,7 +303,15 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("useItem with hold");
         }
-        HoldUseProcess h = new HoldUseProcess(hold.ticks().orElse(0), hold.untilConsumed(), hold.untilScreen());
+        Item take = hold.item()
+                .map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)))
+                .orElse(null);
+        if (take != null && !(self instanceof Player p && p.getInventory().countItem(take) > 0)) {
+            return new Refuse<>(
+                    RefusalReason.INVALID_WORLD_TARGET,
+                    "no " + hold.item().get() + " in the inventory to take into the hand");
+        }
+        HoldUseProcess h = new HoldUseProcess(take, hold.ticks().orElse(0), hold.untilConsumed(), hold.untilScreen());
         return new Start<>(
                 h,
                 () -> new InteractContracts.HeldUse(

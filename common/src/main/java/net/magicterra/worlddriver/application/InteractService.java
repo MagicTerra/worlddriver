@@ -116,6 +116,9 @@ final class InteractService implements InteractApi {
             InteractContracts.UseParams p, CallContext ctx) {
         if (p.hold().isPresent()) {
             InteractContracts.Hold hold = p.hold().get();
+            hold.item()
+                    .ifPresent(
+                            id -> BotTaskService.requireRegistered(BuiltInRegistries.ITEM, "item", "/hold/item", id));
             return actions.start(
                     p.bot(), p.awaitMs(), ctx, body -> BotTaskService.plan(VerbOrders.holdUse(hold, body)));
         }

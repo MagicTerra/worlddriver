@@ -26,6 +26,11 @@ totem, re-armour — run alongside movement under channel ownership, exactly as 
 That split is why "walk while holding a shield up" works without a concept for it. Making
 everything bid for one slot would have required inventing one.
 
+A caller's own use of the hand takes the same side of the split. `mc.bot.useItem` with `hold`
+runs on the hand (`HandChannel`), beside whatever task holds the movement slot, so a bot eats
+while it walks. While a hand order runs, the shield, heal and eat reflexes stand aside: the caller
+chose this use over theirs. A new hand order replaces the last one; there is only one hand.
+
 ### Chains bid a number every tick, and the number is a function of the situation
 
 Each movement-channel behaviour is a chain that reports a priority each tick and executes only
@@ -135,9 +140,12 @@ with a setting, not cancelled, because they have no episode to cancel.
 - `bot/arbitration/Chain.java` — the interface, including the episode-cancellation seam.
 - `bot/arbitration/CancelRouting.java` — where a cancel is turned into the right chain's clear.
 - `bot/arbitration/UserTaskChain.java` — the foreground slot and the forced replan on resume.
+- `bot/arbitration/HandChannel.java` — a caller's order for the hand, run beside the movement channel.
 - `bot/behavior/reflex/` — the ambient behaviours and their channel gating.
 - `bot/control/Navigator.java` — the exit classification and the terminal report.
 
 The gate and chain-state matrices are JVM tests: `RetreatGateMatrixTest`, `ChainGateMatrixTest`,
 `DuskSecureLifecycleTest` and `CancelRoutingTest` under `bot/arbitration/`, and `WalkVerdictArrivalTest` (the
-terminal labels) under `bot/control/`. The one in-game test is `SchedulerTest.duskSecureHeldProcessLifecycle`.
+terminal labels) under `bot/control/`, with `HandChannelTest` for the hand. In game,
+`SchedulerTest.duskSecureHeldProcessLifecycle` covers a chain's held process, and `BodySkillTest` a hold eaten
+beside a walk.

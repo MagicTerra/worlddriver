@@ -32,6 +32,7 @@ import net.magicterra.worlddriver.bot.arbitration.CombatChain;
 import net.magicterra.worlddriver.bot.arbitration.DodgeChain;
 import net.magicterra.worlddriver.bot.arbitration.DrownEscapeChain;
 import net.magicterra.worlddriver.bot.arbitration.DuskSecureChain;
+import net.magicterra.worlddriver.bot.arbitration.HandChannel;
 import net.magicterra.worlddriver.bot.arbitration.PanicChain;
 import net.magicterra.worlddriver.bot.arbitration.ProcessScheduler;
 import net.magicterra.worlddriver.bot.arbitration.RetreatChain;
@@ -88,6 +89,9 @@ public final class BotBrain {
 
     private static final String USER_CANCEL = "user-cancel";
 
+    /** The name {@code mc.bot.cancel} stops everything by. */
+    private static final String ALL = "all";
+
     /** Ticks a cancelled fight keeps autoFight from starting another. */
     private static final int CANCEL_AUTO_FIGHT_TICKS = 200;
 
@@ -113,6 +117,9 @@ public final class BotBrain {
      * user task and hand it back.
      */
     private final ProcessScheduler scheduler = new ProcessScheduler();
+
+    /** A caller's order for the hand alone, run beside the movement channel. */
+    private final HandChannel hand = new HandChannel();
 
     /** This bot's water-bucket clutch, ticked before the scheduler. */
     private final ClutchController clutch = new ClutchController();
@@ -311,12 +318,17 @@ public final class BotBrain {
     }
 
     /**
-     * Use-intent arbitration (Phase B): shield > heal > eat, one holder per tick, the losers release; eating waits for
-     * a fight to end. Why a builder silences all three — and what keeps this protocol whole at all — is on
-     * builderSuppressesAmbients.
+     * Use-intent arbitration (Phase B): a caller's hand order first, then shield > heal > eat, one holder per tick, the
+     * losers release; eating waits for a fight to end. Why a builder silences all three — and what keeps this protocol
+     * whole at all — is on builderSuppressesAmbients.
      */
-    private void arbitrateUse(Body body, BotProcess c) {
-        if (builderSuppressesAmbients(c)) {
+    private void arbitrateUse(Body body, WorldView world, BotProcess c) {
+        if (hand.process() != null) {
+            autoShield.release(body);
+            autoHeal.release(body);
+            autoEat.releaseIfActive(body);
+            hand.tick(body, world, state);
+        } else if (builderSuppressesAmbients(c)) {
             autoShield.release(body);
             autoHeal.release(body);
             autoEat.releaseIfActive(body);
@@ -361,7 +373,7 @@ public final class BotBrain {
         // Ambient hand/equipment/hotbar gating reads the foreground user process
         // (a preempting survival/combat chain leaves it held but suspended).
         BotProcess c = userTask.process();
-        arbitrateUse(body, c);
+        arbitrateUse(body, world, c);
         // autoTotem owns the offhand slot (not the use key) — runs concurrently.
         if (BotConfig.autoTotem) {
             autoTotem.tick(body);
@@ -583,16 +595,25 @@ public final class BotBrain {
         paused = false;
     }
 
-    /** {@link #startProcess} for an accepted action, which the user task chain ends with the process. */
+    /**
+     * {@link #startProcess} for an accepted action, which the user task chain ends with the process; a process for the
+     * hand alone goes to the hand instead, beside the task.
+     */
     public void startAction(BotProcess next, ActionHandle action) {
-        userTask.setProcess(next, ActionTickets.of(action));
+        if (next.handOnly()) {
+            hand.start(next, ActionTickets.of(action));
+        } else {
+            userTask.setProcess(next, ActionTickets.of(action));
+        }
         paused = false;
     }
 
     /** Cancels {@code action} in the user task or the combat chain, whichever holds it; true when one did. */
     public boolean cancelAction(Body body, ActionHandle action, String reason) {
         Ticket ticket = ActionTickets.of(action);
-        return userTask.cancelAction(ticket, reason) || combatChain.cancelAction(body, ticket);
+        return userTask.cancelAction(ticket, reason)
+                || hand.cancelAction(ticket)
+                || combatChain.cancelAction(body, ticket);
     }
 
     /** {@code mc.bot.combat}: stop the explicit fight that is still {@code action}'s. */
@@ -658,7 +679,7 @@ public final class BotBrain {
     public List<String> cancel(Body body, String which) {
         List<String> hits = new ArrayList<>();
         // Combat lives in its own chain, not the user-task slot — cancel it directly.
-        if (("all".equals(which) || "combat".equals(which)) && combatChain.engaged()) {
+        if ((ALL.equals(which) || "combat".equals(which)) && combatChain.engaged()) {
             combatChain.standDown(body);
             // The mobs are still there, and autoFight took them up again on the next tick: the cancel did nothing.
             combatChain.suppressAutoFor(CANCEL_AUTO_FIGHT_TICKS);
@@ -668,11 +689,20 @@ public final class BotBrain {
         }
         // gap#68-⑦/⑫: "cancel all" stays a best-effort broadcast —
         // every chain episode + the user slot + the orphan backfill queue.
-        if ("all".equals(which)) {
+        // The hand's order answers to its kind, as a task does; it is never the task, so the routing below misses it.
+        BotProcess held = hand.process();
+        if (held != null && (ALL.equals(which) || held.kind().equals(which))) {
+            hand.cancel(body, h -> h.cancelled(Ticket.Stop.REQUESTED));
+            if (!ALL.equals(which)) {
+                hits.add(held.kind());
+                return List.copyOf(hits);
+            }
+        }
+        if (ALL.equals(which)) {
             userTask.cancel(USER_CANCEL);
             scheduler.cancelAllEpisodes(body, USER_CANCEL);
             backfillTracker.clear();
-            return List.of("all");
+            return List.of(ALL);
         }
         // gap#72-②: a NAMED cancel routes through the shared resolver — user slot
         // by kind, chain episode by NAME, then any chain-HELD process by KIND
@@ -699,6 +729,11 @@ public final class BotBrain {
             userTask.cancel("mc.test.reset", h -> h.cancelled(Ticket.Stop.TEST_RESET));
             reset.add(held.kind());
         }
+        BotProcess inHand = hand.process();
+        if (inHand != null) {
+            hand.cancel(body, h -> h.cancelled(Ticket.Stop.TEST_RESET));
+            reset.add(inHand.kind());
+        }
         if (combatChain.engaged()) {
             combatChain.standDown(body, h -> h.cancelled(Ticket.Stop.TEST_RESET));
             state.combat.lastError = "mc.test.reset";
@@ -721,6 +756,7 @@ public final class BotBrain {
         // The task failed with its body, nobody cancelled it. The always-on clutch is
         // intentionally left running.
         userTask.cancel(reason, h -> h.fail("the body died (" + reason + ")"));
+        hand.cancel(body, h -> h.fail("the body died (" + reason + ")"));
         scheduler.cancelAllEpisodes(body, reason); // reset every chain's episode state
         backfillTracker.clear(); // drop the orphaned backfill queue
         combatChain.suppressAutoFor(BotConfig.respawnGraceTicks);
@@ -738,6 +774,7 @@ public final class BotBrain {
             state.combat.active = false;
         }
         userTask.cancel(error, h -> h.fail(error));
+        hand.cancel(body, h -> h.fail(error));
         scheduler.cancelAllEpisodes(body, error);
     }
 
@@ -760,6 +797,7 @@ public final class BotBrain {
             state.combat.active = false;
         }
         userTask.cancel("disconnected", h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
+        hand.cancel(body, h -> h.cancelled(Ticket.Stop.CONNECTION_CLOSED));
         scheduler.cancelAllEpisodes(body, "disconnected");
         backfillTracker.clear();
     }
@@ -967,6 +1005,15 @@ public final class BotBrain {
         return snap;
     }
 
+    /** The order the hand runs beside the task, or empty when the hand is free. Safe off the tick thread. */
+    public Optional<ControlContracts.HandOrder> handOrder() {
+        BotProcess h = hand.process();
+        Ticket t = hand.action();
+        return h == null || t == null
+                ? Optional.empty()
+                : Optional.of(new ControlContracts.HandOrder(h.kind(), t.id()));
+    }
+
     /** This bot's status as the typed {@code mc.bot.status} view, with its process, chain and reflex state. */
     public ControlContracts.BotStatus botStatus(String id) {
         BotProcess c = userTask.process();
@@ -1000,6 +1047,7 @@ public final class BotBrain {
                 id,
                 c != null,
                 c == null ? Optional.empty() : Optional.of(c.kind()),
+                handOrder(),
                 StatusView.end(userTask.lastEnd()),
                 StatusView.slots(state),
                 Optional.of(reflexes));

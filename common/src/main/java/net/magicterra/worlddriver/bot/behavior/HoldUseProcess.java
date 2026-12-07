@@ -4,6 +4,7 @@ import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.Menus;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,11 +23,15 @@ public final class HoldUseProcess implements BotProcess {
         SCREEN
     }
 
+    private final Item take; // taken into the main hand before the hold, or null to hold what is in hand
+
     private final int maxTicks; // 0: no limit
 
     private final boolean untilConsumed;
 
     private final boolean untilScreen;
+
+    private boolean taken;
 
     private Item item; // what was in hand as the hold began, or null for an empty hand
 
@@ -44,8 +49,12 @@ public final class HoldUseProcess implements BotProcess {
 
     private String failure;
 
-    /** Holds for at most {@code maxTicks} (0 for no limit), until the item is used up, or until a menu opens. */
-    public HoldUseProcess(int maxTicks, boolean untilConsumed, boolean untilScreen) {
+    /**
+     * Takes {@code take} into the main hand when it is not null, then holds for at most {@code maxTicks} (0 for no
+     * limit), until the item is used up, or until a menu opens.
+     */
+    public HoldUseProcess(Item take, int maxTicks, boolean untilConsumed, boolean untilScreen) {
+        this.take = take;
         this.maxTicks = maxTicks;
         this.untilConsumed = untilConsumed;
         this.untilScreen = untilScreen;
@@ -54,6 +63,11 @@ public final class HoldUseProcess implements BotProcess {
     @Override
     public String kind() {
         return "holdUse";
+    }
+
+    @Override
+    public boolean handOnly() {
+        return true;
     }
 
     @Override
@@ -84,6 +98,15 @@ public final class HoldUseProcess implements BotProcess {
         if (p == null || hands == null || menus == null) {
             failure = Readiness.Reason.NO_HANDS;
             return true;
+        }
+        if (take != null && !taken) {
+            if (!hands.holdItem(take)) {
+                failure = "no " + BuiltInRegistries.ITEM.getKey(take) + " in the inventory";
+                return true;
+            }
+            // The use waits a tick, so the server sees the new item in hand before the key goes down.
+            taken = true;
+            return false;
         }
         if (!began) {
             ItemStack inHand = p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
