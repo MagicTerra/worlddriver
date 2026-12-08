@@ -32,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -43,6 +44,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
@@ -1224,6 +1226,59 @@ class MobFightTest {
                         && done.result() instanceof CombatContracts.Fought f
                         && f.kills() == 2,
                 "the fight's result did not count two kills: " + ended);
+    }
+
+    /**
+     * A hunt whose kills lie 24 blocks apart picks up the drops at both: the sweep after the fight visits every kill
+     * spot, not only the last, and every sheep leaves its wool.
+     */
+    @Test
+    void huntPicksUpTheDropsOfEveryKill(Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot) {
+        Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
+        leashedArena(game, plot);
+        SceneBot bot = fighter(
+                game,
+                plot,
+                plot.at(0, 0, 0).getX(),
+                plot.at(0, 0, 0).getY(),
+                plot.at(0, 0, 0).getZ(),
+                Items.DIAMOND_SWORD);
+        Sheep[] sheep = {stillSheep(game, plot, plot.at(-12, 1, 0)), stillSheep(game, plot, plot.at(12, 1, 0))};
+        game.runOnServer(s -> Calls.started(
+                "combat kill two sheep",
+                bot.tasks()
+                        .combat(new CombatContracts.Params(
+                                bot.ref(),
+                                CombatContracts.Mode.KILL,
+                                Optional.of(new CombatContracts.FoeType("minecraft:sheep", 2)),
+                                false,
+                                0))));
+        int[] t = {0};
+        game.await().within(1300).as("the hunt").until(() -> {
+            bot.tick();
+            return ++t[0] >= 1200 || !bot.busy();
+        });
+        int wool = game.onServer(s -> bot.player().getInventory().countItem(Items.WHITE_WOOL));
+        long left = game.onServer(s -> bot.level()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(plot.at(0, 1, 0)).inflate(30, 6, 14))
+                .size());
+        assertTrue(java.util.Arrays.stream(sheep).noneMatch(Sheep::isAlive), "the hunt left a sheep alive in " + t[0]);
+        assertEquals(2, wool, "the hunt banked " + wool + " of two sheep's wool and left " + left + " drops lying");
+    }
+
+    private static Sheep stillSheep(Game game, Plot plot, BlockPos feet) {
+        Sheep sheep = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Sheep animal = new Sheep(EntityType.SHEEP, level);
+            animal.setNoAi(true);
+            animal.setPersistenceRequired();
+            animal.setHealth(1.0f);
+            animal.setPos(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+            level.addFreshEntity(animal);
+            return animal;
+        });
+        game.afterTest(s -> sheep.discard());
+        return sheep;
     }
 
     /** How a fight went: whether it ended, the bot's furthest from the anchor, and where it was at the end. */

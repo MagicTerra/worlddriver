@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A hunt picks up the drops of every kill, not only the last.** The sweep after a fight looked eight blocks around
+  the last kill, so a hunt that chased ten sheep across a field left the meat of the first ones lying. It now visits
+  each of the fight's last sixteen kill spots, with a hundred ticks of budget for each.
 - **A use that did nothing says why.** `mc.bot.useItem` answered only `pass` or `fail`, the same for a block clicked
   into the bot's own cell, a click on air and an item the target ignores, so a caller could not tell whether to step
   aside or try something else. The answer now carries `why` whenever the click did nothing.

@@ -3,7 +3,12 @@ package net.magicterra.worlddriver.bot.behavior;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 import static net.magicterra.worlddriver.game.observe.RegistryIds.typeId;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
@@ -90,6 +95,9 @@ public final class CombatProcess implements BotProcess, Navigating {
      * task must resume).
      */
     private static final int COLLECT_BUDGET_TICKS = 100;
+
+    /** The kill spots a sweep visits, newest kept; each adds {@link #COLLECT_BUDGET_TICKS} to the sweep's budget. */
+    private static final int KILL_SPOTS_KEPT = 16;
 
     /** The way back to a leash's anchor may take this many ticks a block, about twice a walk's. */
     private static final double HOME_TICKS_PER_BLOCK = 10.0;
@@ -348,6 +356,12 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private int collectTicks; // post-kill drop-sweep tick counter
 
+    /**
+     * Where each kill of this fight fell, oldest first. A hunt chases its quarry across a field, so the drops of the
+     * first kills lie far outside the sweep around the last one.
+     */
+    private final Deque<BlockPos> killSpots = new ArrayDeque<>();
+
     private boolean shieldUp; // this process holds the use intent for the off-hand shield
 
     private int shieldLoweredAt = Integer.MIN_VALUE / 2; // the tick this process last lowered it
@@ -586,7 +600,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         // clear, so the walk-back is safe; DEFEND stays snappy — it exists to
         // get back to the suspended task, not to loot.
         if (mode != Mode.DEFEND
-                && lastTargetPos != null
+                && (lastTargetPos != null || !killSpots.isEmpty())
                 && BehaviorConfig.combatCollectDrops
                 && !collectSweep(a, p, w, st)) {
             homeGoal = null; // the sweep took the navigator
@@ -830,6 +844,10 @@ public final class CombatProcess implements BotProcess, Navigating {
         }
         st.combatKills++;
         kills++;
+        if (killSpots.size() == KILL_SPOTS_KEPT) {
+            killSpots.removeFirst();
+        }
+        killSpots.addLast(dead.blockPosition());
         LOG.info(
                 "[combat] killed {} with {} swings at tick {}; ticks so far {}",
                 typeId(dead),
@@ -2198,19 +2216,32 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     // === post-kill drop sweep ===============================================
 
+    /** The live drops within {@link #COLLECT_RADIUS} of any of {@code spots}, each once. */
+    private static Set<ItemEntity> dropsAround(Level level, List<BlockPos> spots) {
+        Set<ItemEntity> drops = new LinkedHashSet<>();
+        for (BlockPos spot : spots) {
+            drops.addAll(level.getEntitiesOfClass(ItemEntity.class, new AABB(spot).inflate(COLLECT_RADIUS)));
+        }
+        return drops;
+    }
+
     /**
-     * Walk over the item drops around the last kill position (vanilla pickup is automatic on touch). Returns
-     * {@code true} when done: no live drops left in {@link #COLLECT_RADIUS} of the kill spot, or the tick budget ran
-     * out (unreachable drop — never wedge the suspended user task).
+     * Walk over the item drops around every kill spot of this fight and the last place the target was seen (vanilla
+     * pickup is automatic on touch), nearest first. Returns {@code true} when done: no live drops left in
+     * {@link #COLLECT_RADIUS} of any of them, or the tick budget ran out (unreachable drop — never wedge the suspended
+     * user task).
      */
     private boolean collectSweep(Body a, Player p, WorldView w, BotState st) {
-        if (++collectTicks > COLLECT_BUDGET_TICKS || area != null && !area.holds(p)) {
+        List<BlockPos> spots = new ArrayList<>(killSpots);
+        if (lastTargetPos != null) {
+            spots.add(lastTargetPos);
+        }
+        if (++collectTicks > COLLECT_BUDGET_TICKS * spots.size() || area != null && !area.holds(p)) {
             return true;
         }
-        AABB box = new AABB(lastTargetPos).inflate(COLLECT_RADIUS);
         ItemEntity nearest = null;
         double bestD = Double.MAX_VALUE;
-        for (ItemEntity ie : p.level().getEntitiesOfClass(ItemEntity.class, box)) {
+        for (ItemEntity ie : dropsAround(p.level(), spots)) {
             // NOTE: items with pickup delay still count — a just-dropped stack's
             // ~10-tick delay expires while we walk to it; skipping delayed items
             // would end the sweep instantly on the very drops we came for.
