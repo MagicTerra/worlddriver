@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-09
 
+- **A walk that drops off a ledge and turns back under it drops instead of pacing the top.** Standing on the lip of a
+  fall, the bot steered at the way ahead, which there pointed back along the ledge; it walked off its path, planned the
+  same way again and did it again, and a mine gave up on a stone in reach for five seconds. On the lip of a dry fall the
+  bot now steers at the landing.
 - **A mine that finds nothing in its range says so, and how far it looked.** `mc.bot.mine` scans `radius` across but
   only `mine.searchVerticalRadius` (8) up and down, and a mine with logs twelve blocks up a slope failed with "no
   reachable target" though it had never seen them; a goto then reached them at once. It now fails with "nothing to

@@ -91,6 +91,32 @@ class WalkEditsTest {
     }
 
     /**
+     * The way down from a ledge to the floor right under it is a drop off the ledge's end and a walk back beneath it.
+     * Standing on the lip, the bot steers at the landing; steering at the way ahead turned it back along the top, off
+     * its path, onto the same plan again, until the walk gave up.
+     */
+    @Test
+    void dropOffALedgeThenTurnBackUnderIt(Game game, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        Settings.pin(game)
+                .set("navigatorDebug", false)
+                .set("allowBreak", false)
+                .set("allowPlace", false)
+                .set("navigatorHoldLastNodeUntilStanding", true);
+        plot.fill(-5, -6, -6, 5, -6, 6, Blocks.STONE);
+        plot.fill(-5, -5, -6, 5, 2, 6, Blocks.AIR);
+        plot.fill(-5, -3, -6, 5, -3, 0, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, -2, -4);
+        BlockPos target = plot.at(0, -5, -4);
+        String id = game.onServer(s -> bot.goTo(Targets.block(target)).actionId());
+        game.await().within(400).as("the walk ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        BlockPos feet = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> && feet.equals(target),
+                "the walk did not get under the ledge, at " + feet.toShortString() + ": " + ended);
+    }
+
+    /**
      * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
      * looked, rather than calling the log unreachable when it never saw it.
      */

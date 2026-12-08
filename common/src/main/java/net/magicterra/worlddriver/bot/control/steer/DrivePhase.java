@@ -537,9 +537,12 @@ public final class DrivePhase {
 
     /**
      * Whether the bot drives at the node's own column rather than the trend or tangent ahead: making for a node a fall
-     * leaves from, or falling onto one. The trend already bends toward what comes next, so the bot cut past the takeoff
-     * cell, or drifted past the landing, into a lower column and fell a block further than planned (four planned, five
-     * fallen, both ways, in a cave on the way down from y 60). Only a fall: a leap down needs its run-up.
+     * leaves from, or making for and falling onto the node it lands on. The trend already bends toward what comes next,
+     * so the bot cut past the takeoff cell, or drifted past the landing, into a lower column and fell a block further
+     * than planned (four planned, five fallen, both ways, in a cave on the way down from y 60). Still on the lip counts
+     * too: where the path turns back under the ledge after the fall, the trend points away from the drop, and the bot
+     * walked along the top until it was off the path, repathed onto the same plan, and did it again for five seconds.
+     * Only a fall: a leap down needs its run-up.
      */
     private static boolean holdsNodeColumn(
             Navigator nav,
@@ -553,7 +556,7 @@ public final class DrivePhase {
         int step = nav.route.step();
         boolean takeoff = step + 1 < nav.route.path().size()
                 && dryFall(world, nav.route.edgeAt(step + 1), nav.route.path().get(step + 1));
-        boolean landing = dryFall(world, edge, wp) && !p.onGround() && foot.getY() > wp.getY();
+        boolean landing = dryFall(world, edge, wp) && foot.getY() > wp.getY();
         return (takeoff || landing) && !p.isInWater() && colDx * colDx + colDz * colDz > TAKEOFF_CENTRED_SQ;
     }
 
