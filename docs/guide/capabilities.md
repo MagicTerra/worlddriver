@@ -342,8 +342,8 @@ is off.
 
 | Method | What it does | Notable parameters |
 |---|---|---|
-| `mc.bot.holdItem` | Puts a specific item into the main hand, selecting its hotbar slot or swapping it up from the main inventory — so it reaches anywhere in the bag, not just the hotbar. The prelude to `useItem`. | `item` (a full id such as `minecraft:water_bucket`) |
-| `mc.bot.useItem` | Right-clicks with the held item in one of three modes: in mid-air with neither `pos` nor `entityId`, on a block face with `pos`, or on an entity with `entityId` (not both). The outcome depends on what is held — an empty hand mounts, a saddle saddles, food feeds. The answer's `on` says what it was used on; on an entity it carries the vehicle and screen afterwards, reread until the server's answer arrives. | `pos`, `entityId`, `face` (with `pos`), `hand`, `lookAt`, `sneak` (with `entityId`) |
+| `mc.bot.holdItem` | Puts a specific item into the main hand, selecting its hotbar slot or swapping it up from the main inventory — so it reaches anywhere in the bag, not just the hotbar. Before a use, `useItem`'s own `item` does the same in the same tick. | `item` (a full id such as `minecraft:water_bucket`) |
+| `mc.bot.useItem` | Right-clicks with the held item in one of three modes: in mid-air with neither `pos` nor `entityId`, on a block face with `pos`, or on an entity with `entityId` (not both). The outcome depends on what is held — an empty hand mounts, a saddle saddles, food feeds. With `item` it first takes that item into the main hand in the same tick, so nothing can swap the hand between taking and using; `hold` holds the use key instead of one click. The answer's `item` says what the hand held, `on` what it was used on; on an entity it carries the vehicle and screen afterwards, reread until the server's answer arrives. | `item`, `pos`, `entityId`, `face` (with `pos`), `hand`, `lookAt`, `sneak` (with `entityId`), `hold` |
 
 ### Control and inspection
 

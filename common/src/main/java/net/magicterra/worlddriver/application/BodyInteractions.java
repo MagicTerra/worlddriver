@@ -92,18 +92,29 @@ final class BodyInteractions {
         if (hands == null) {
             return noHands(host);
         }
-        Item item = RegistryIds.lookup(BuiltInRegistries.ITEM, p.item())
-                .orElseThrow(() -> ApiException.invalidParam(
-                        "/item", ApiIssue.Code.INVALID_VALUE, "no item " + p.item() + " in this game"));
+        Item item = item(p.item(), "/item");
         return hands.holdItemOrEmptyHand(item)
                 ? new Responses.Held(RegistryIds.itemId(host.entity().getMainHandItem()))
                 : new Refused<>(RefusalReason.INVALID_WORLD_TARGET, Equipment.cannotHold(item, host.id()));
+    }
+
+    private static Item item(String id, String field) {
+        return RegistryIds.lookup(BuiltInRegistries.ITEM, id)
+                .orElseThrow(() -> ApiException.invalidParam(
+                        field, ApiIssue.Code.INVALID_VALUE, "no item " + id + " in this game"));
     }
 
     static ImmediateResponse useItem(Bot host, InteractContracts.UseParams p) {
         ServerPlayer sp = host.body().equipment().isPresent() && host.entity() instanceof ServerPlayer s ? s : null;
         if (sp == null) {
             return noHands(host);
+        }
+        if (p.item().isPresent()) {
+            // In the same game-thread call as the click, so no reflex can change the hand in between.
+            Item take = item(p.item().get(), "/item");
+            if (!host.body().equipment().orElseThrow().holdItemOrEmptyHand(take)) {
+                return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, Equipment.cannotHold(take, host.id()));
+            }
         }
         if (p.entityId().isPresent()) {
             return useOnEntity(sp, p, p.entityId().get());
@@ -113,12 +124,13 @@ final class BodyInteractions {
         }
         InteractionHand hand = HandWords.hand(p.hand());
         sp.setShiftKeyDown(false);
+        String held = RegistryIds.itemId(sp.getItemInHand(hand));
         InteractionResult result = sp.gameMode.useItem(sp, sp.serverLevel(), sp.getItemInHand(hand), hand);
         if (result.consumesAction()) {
             sp.swing(hand, true);
         }
         return new Responses.Used(
-                p.hand(), HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
+                p.hand(), held, HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
     }
 
     private static ImmediateResponse useOnBlock(ServerPlayer sp, InteractContracts.UseParams p, BlockPosition at) {
@@ -134,6 +146,7 @@ final class BodyInteractions {
         if (!sp.canInteractWithBlock(pos, REACH_SLACK)) {
             return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, "pos " + pos.toShortString() + " is out of reach");
         }
+        String held = RegistryIds.itemId(sp.getItemInHand(hand));
         InteractionResult result = sp.gameMode.useItemOn(
                 sp, sp.serverLevel(), sp.getItemInHand(hand), hand, new BlockHitResult(hit, face, pos, false));
         if (result.consumesAction()) {
@@ -141,6 +154,7 @@ final class BodyInteractions {
         }
         return new Responses.Used(
                 p.hand(),
+                held,
                 HandWords.interaction(result),
                 result.consumesAction(),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())));
@@ -166,6 +180,7 @@ final class BodyInteractions {
         // Sneak-gated interactions read the shift flag during this call only.
         sp.setShiftKeyDown(p.sneak());
         try {
+            String held = RegistryIds.itemId(sp.getItemInHand(hand));
             // The client's pair of packets: interactAt first, interact when that did not consume. Its hit is
             // the entity's position, so the location relative to the entity is zero.
             InteractionResult result = target.interactAt(sp, Vec3.ZERO, hand);
@@ -178,6 +193,7 @@ final class BodyInteractions {
             Entity vehicle = sp.getVehicle();
             return new Responses.Used(
                     p.hand(),
+                    held,
                     HandWords.interaction(result),
                     result.consumesAction(),
                     new InteractContracts.OnEntity(

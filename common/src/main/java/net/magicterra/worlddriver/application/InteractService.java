@@ -123,13 +123,15 @@ final class InteractService implements InteractApi {
     @Override
     public CompletionStage<ActionResponse<InteractContracts.HeldUse>> useItem(
             InteractContracts.UseParams p, CallContext ctx) {
+        p.item().ifPresent(id -> BotTaskService.requireRegistered(BuiltInRegistries.ITEM, "item", "/item", id));
         if (p.hold().isPresent()) {
             InteractContracts.Hold hold = p.hold().get();
-            hold.item()
-                    .ifPresent(
-                            id -> BotTaskService.requireRegistered(BuiltInRegistries.ITEM, "item", "/hold/item", id));
             return actions.start(
-                    p.bot(), p.awaitMs(), false, ctx, body -> BotTaskService.plan(VerbOrders.holdUse(hold, body)));
+                    p.bot(),
+                    p.awaitMs(),
+                    false,
+                    ctx,
+                    body -> BotTaskService.plan(VerbOrders.holdUse(p.item(), hold, body)));
         }
         CompletionStage<ImmediateResponse> used = actions.within(
                 p.bot(), ctx, r -> r, (bot, self) -> bot.useItem(p), host -> BodyInteractions.useItem(host, p));
@@ -159,7 +161,7 @@ final class InteractService implements InteractApi {
                         out.complete(used);
                         return;
                     }
-                    Used latest = new Used(used.hand(), used.result(), used.consumed(), now);
+                    Used latest = new Used(used.hand(), used.item(), used.result(), used.consumed(), now);
                     boolean changed = !now.riding().equals(before.riding())
                             || !now.screen().equals(before.screen());
                     if (changed || read + 1 >= SETTLE_READS) {

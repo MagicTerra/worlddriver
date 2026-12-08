@@ -255,7 +255,7 @@ Every process slot of one bot, with how its last task ended, plus the list of ad
 
 ### `mc.bot.useItem`
 
-Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action on the hand that runs beside the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. A new hold replaces the last one. It ends at what hold names, or when cancelled (process holdUse). While it holds, a walk keeps the item in hand: it stands before a step that digs, places, or needs a sprint, and goes on when the hand is free.
+Right-click with the held item, or with item taken into the main hand in the same tick: in the air (eat, throw, draw a bow), on a block face with pos (place, pour, bone-meal), or on an entity with entityId (an empty hand mounts). The reply names the item that was in the hand. A named bot refuses a target out of reach as invalid_world_target; self clicks anyway and the server ignores one out of reach, so read distance in the reply. With hold the use key is held in the air instead, as an action on the hand that runs beside the body's task: eating to the end, a drawn bow, an item that opens its menu on a long press. A new hold replaces the last one. It ends at what hold names, or when cancelled (process holdUse). While it holds, a walk keeps the item in hand: it stands before a step that digs, places, or needs a sprint, and goes on when the hand is free.
 
 - Params: `UseItemParams` (may be omitted); reply: `UseItemResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -3131,8 +3131,6 @@ type StatusResponse =
 type BlockFace = 'down' | 'up' | 'north' | 'south' | 'west' | 'east';
 type Hand = 'main' | 'off';
 interface UseHold {
-    /** Take this item into the main hand from anywhere in the inventory first; omitted, hold what is in hand. */
-    item?: string;
     /** Let go after this many ticks; 32 eats most food. */
     ticks?: number;
     /** Let go once the inventory holds fewer of the item that was in hand: eaten, drunk, thrown. */
@@ -3142,6 +3140,8 @@ interface UseHold {
 }
 interface UseItemParams {
     bot?: BotRef;
+    /** Take this item into the main hand from anywhere in the inventory in the same tick as the use, so nothing can swap the hand between them; omitted, use what is in hand. */
+    item?: string;
     /** Use on this block's face. Omit pos and entityId to use in the air. */
     pos?: BlockPosition;
     /** Use on this entity: mount, trade, shear, feed. */
@@ -3184,6 +3184,8 @@ type UseItemResponse =
     }
     | { outcome: 'done';
         hand: Hand;
+        /** What the hand held when it clicked; minecraft:air for an empty hand. */
+        item: string;
         result: Interaction;
         /** The click did something. */
         consumed: boolean;

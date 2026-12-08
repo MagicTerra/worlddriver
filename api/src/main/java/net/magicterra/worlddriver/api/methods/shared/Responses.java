@@ -267,10 +267,17 @@ public final class Responses {
             @Doc("The item now in the main hand.") @ResourceId
             String held) implements ImmediateResponse {}
 
-    /** {@code mc.bot.useItem}'s answer: the hand used, what the game made of the click, and what it was made on. */
+    /**
+     * {@code mc.bot.useItem}'s answer: the hand used and what it held, what the game made of the click, and what it was
+     * made on.
+     */
     @Variant("done")
     public record Used(
             InteractContracts.Hand hand,
+
+            @Doc("What the hand held when it clicked; minecraft:air for an empty hand.") @ResourceId
+            String item,
+
             InteractContracts.Interaction result,
             @Doc("The click did something.") boolean consumed,
             InteractContracts.UsedOn on)

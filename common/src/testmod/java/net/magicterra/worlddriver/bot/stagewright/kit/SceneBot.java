@@ -576,6 +576,7 @@ public final class SceneBot implements Bot {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
+                        Optional.empty(),
                         InteractContracts.Hand.MAIN,
                         false,
                         false,
@@ -585,9 +586,18 @@ public final class SceneBot implements Bot {
 
     /** Right-click {@code face} of {@code cell} with the main hand, without turning first: what vanilla answered. */
     public String useOn(BlockPos cell, Direction face) {
+        return useOn(Optional.empty(), cell, face);
+    }
+
+    /**
+     * Right-click {@code face} of {@code cell} without turning first, taking {@code item} into the main hand in the
+     * same call when named: what vanilla answered and, after a space, the item that was in hand.
+     */
+    public String useOn(Optional<String> item, BlockPos cell, Direction face) {
         return used(game.onServer(s -> interact()
                 .useItem(new InteractContracts.UseParams(
                         ref(),
+                        item,
                         Optional.of(Targets.pos(cell)),
                         Optional.empty(),
                         Optional.of(InteractContracts.Face.valueOf(face.name())),
@@ -600,7 +610,7 @@ public final class SceneBot implements Bot {
 
     private static String used(Responses.ActionResponse<InteractContracts.HeldUse> r) {
         return switch (r) {
-            case Responses.Used u -> u.result().name();
+            case Responses.Used u -> u.result().name() + " " + u.item();
             case Responses.Refused<?> no -> "refused " + no.reason().wireName() + ": " + no.message();
             default -> String.valueOf(r);
         };

@@ -77,6 +77,15 @@ class InteractContractsTest {
         assertEquals(
                 "/hand",
                 issue(InteractContracts.USE_PARAMS, "{\"hand\":\"left\"}").path());
+        assertEquals(
+                "/item",
+                issue(InteractContracts.USE_PARAMS, "{\"item\":\"minecraft:shield\",\"hand\":\"off\"}")
+                        .path());
+        assertEquals(
+                "minecraft:white_bed",
+                decode(InteractContracts.USE_PARAMS, "{\"item\":\"minecraft:white_bed\",\"hold\":{}}")
+                        .item()
+                        .orElseThrow());
     }
 
     @Test
@@ -85,6 +94,7 @@ class InteractContractsTest {
                 .output()
                 .encode(new Responses.Used(
                         Hand.MAIN,
+                        "minecraft:air",
                         Interaction.SUCCESS,
                         true,
                         new InteractContracts.OnEntity(
@@ -95,7 +105,7 @@ class InteractContractsTest {
                                 Optional.empty(),
                                 Optional.empty()))));
         assertEquals(
-                "{\"outcome\":\"done\",\"hand\":\"main\",\"result\":\"success\",\"consumed\":true,\"on\":"
+                "{\"outcome\":\"done\",\"hand\":\"main\",\"item\":\"minecraft:air\",\"result\":\"success\",\"consumed\":true,\"on\":"
                         + "{\"kind\":\"entity\",\"entityId\":7,\"type\":\"minecraft:boat\",\"distance\":1.5,\"riding\":\"minecraft:boat\"}}",
                 json);
     }

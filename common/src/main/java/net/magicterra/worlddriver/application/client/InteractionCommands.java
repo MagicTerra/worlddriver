@@ -48,6 +48,14 @@ final class InteractionCommands {
     }
 
     static ImmediateResponse useItem(InteractContracts.UseParams p) {
+        if (p.item().isPresent()) {
+            // On the client thread before the click: the slot or swap packet goes out ahead of the use packet.
+            Item take =
+                    RegistryIds.lookup(BuiltInRegistries.ITEM, p.item().get()).orElseThrow();
+            if (!new ClientPlayerBody(Minecraft.getInstance()).holdItemOrEmptyHand(take)) {
+                return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, Equipment.cannotHold(take, p.bot()));
+            }
+        }
         if (p.entityId().isPresent()) {
             return useOnEntity(p, p.entityId().get());
         }
@@ -59,12 +67,13 @@ final class InteractionCommands {
         InteractionHand hand = HandWords.hand(p.hand());
         // A process may have left keyShift down; vanilla's useItem does not read it, but the next click would.
         player.setShiftKeyDown(false);
+        String held = RegistryIds.itemId(player.getItemInHand(hand));
         InteractionResult result = mc.gameMode.useItem(player, hand);
         if (result.consumesAction()) {
             player.swing(hand);
         }
         return new Responses.Used(
-                p.hand(), HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
+                p.hand(), held, HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
     }
 
     private static ImmediateResponse useOnBlock(InteractContracts.UseParams p, BlockPosition at) {
@@ -81,12 +90,14 @@ final class InteractionCommands {
             HandVerbs.turn(player, HandVerbs.anglesTo(player.getEyePosition(), hit.x, hit.y, hit.z));
         }
         player.setShiftKeyDown(false);
+        String held = RegistryIds.itemId(player.getItemInHand(hand));
         InteractionResult result = mc.gameMode.useItemOn(player, hand, new BlockHitResult(hit, face, blockPos, false));
         if (result.consumesAction()) {
             player.swing(hand);
         }
         return new Responses.Used(
                 p.hand(),
+                held,
                 HandWords.interaction(result),
                 result.consumesAction(),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())));
@@ -118,6 +129,7 @@ final class InteractionCommands {
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty()));
+            String held = RegistryIds.itemId(player.getItemInHand(hand));
             // Vanilla's startUseItem entity branch: interactAt, then interact when that did not consume.
             InteractionResult result = mc.gameMode.interactAt(player, target, new EntityHitResult(target), hand);
             if (!result.consumesAction()) {
@@ -126,7 +138,7 @@ final class InteractionCommands {
             if (result.consumesAction()) {
                 player.swing(hand);
             }
-            return new Responses.Used(p.hand(), HandWords.interaction(result), result.consumesAction(), before);
+            return new Responses.Used(p.hand(), held, HandWords.interaction(result), result.consumesAction(), before);
         } finally {
             player.setShiftKeyDown(false);
         }

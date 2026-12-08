@@ -92,8 +92,10 @@ public final class InteractContracts {
                     "mc.bot.useItem",
                     USE_PARAMS,
                     Responses.response("UseItem", USE_RESULT, Used.class),
-                    "Right-click with the held item: in the air (eat, throw, draw a bow), on a block face with pos (place, "
-                            + "pour, bone-meal), or on an entity with entityId (an empty hand mounts). A named bot "
+                    "Right-click with the held item, or with item taken into the main hand in the same tick: in the "
+                            + "air (eat, throw, draw a bow), on a block face with pos (place, "
+                            + "pour, bone-meal), or on an entity with entityId (an empty hand mounts). The reply names "
+                            + "the item that was in the hand. A named bot "
                             + "refuses a target out of reach as invalid_world_target; self clicks anyway and the server "
                             + "ignores one out of reach, so read distance in the reply. With hold the use key is held "
                             + "in the air instead, as an action on the hand that runs beside the body's task: eating "
@@ -228,10 +230,6 @@ public final class InteractContracts {
      */
     @Named("UseHold")
     public record Hold(
-            @Doc("Take this item into the main hand from anywhere in the inventory first; omitted, hold what is in "
-                    + "hand.")
-            Optional<@ResourceId String> item,
-
             @Doc("Let go after this many ticks; 32 eats most food.")
             Optional<@Range(min = 1, max = 72_000) Integer> ticks,
 
@@ -316,6 +314,10 @@ public final class InteractContracts {
     public record UseParams(
             @Default("self") @BotRef String bot,
 
+            @Doc("Take this item into the main hand from anywhere in the inventory in the same tick as the use, so "
+                    + "nothing can swap the hand between them; omitted, use what is in hand.")
+            Optional<@ResourceId String> item,
+
             @Doc("Use on this block's face. Omit pos and entityId to use in the air.")
             Optional<BlockPosition> pos,
 
@@ -345,6 +347,9 @@ public final class InteractContracts {
             if (hold.isPresent() && (pos.isPresent() || entityId.isPresent() || hand != Hand.MAIN)) {
                 at.field("hold")
                         .fail(ApiIssue.Code.INVALID_VALUE, "a hold is the use key in the air, with no hand named");
+            }
+            if (item.isPresent() && hand != Hand.MAIN) {
+                at.field("item").fail(ApiIssue.Code.INVALID_VALUE, "the item is taken into the main hand");
             }
             if (pos.isPresent() && entityId.isPresent()) {
                 at.field("entityId").fail(ApiIssue.Code.INVALID_VALUE, "use on a block or on an entity, not both");

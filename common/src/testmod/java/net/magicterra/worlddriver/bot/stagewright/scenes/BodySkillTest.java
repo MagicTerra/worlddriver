@@ -117,8 +117,9 @@ class BodySkillTest {
         rig.sync(5);
         String eat = Calls.started(
                         "eat beside the walk",
-                        interact.useItem(held(new InteractContracts.Hold(
-                                Optional.of("minecraft:bread"), Optional.of(100), true, false))))
+                        interact.useItem(held(
+                                Optional.of("minecraft:bread"),
+                                new InteractContracts.Hold(Optional.of(100), true, false))))
                 .actionId();
         rig.sync(3);
         ControlContracts.BotStatus during = rig.status();
@@ -147,7 +148,7 @@ class BodySkillTest {
         String timed = Calls.started(
                         "hold ten ticks",
                         interact.useItem(
-                                held(new InteractContracts.Hold(Optional.empty(), Optional.of(10), true, false))))
+                                held(Optional.empty(), new InteractContracts.Hold(Optional.of(10), true, false))))
                 .actionId();
         Responses.ActionSnapshot<Object> held = awaitEnd(client, rig, timed, 40, null);
         game.check(
@@ -324,8 +325,9 @@ class BodySkillTest {
         String eat = Calls.started(
                         "eat at the wall",
                         client.api(InteractBlockingApi::of)
-                                .useItem(held(new InteractContracts.Hold(
-                                        Optional.of("minecraft:bread"), Optional.of(100), true, false))))
+                                .useItem(held(
+                                        Optional.of("minecraft:bread"),
+                                        new InteractContracts.Hold(Optional.of(100), true, false))))
                 .actionId();
         Responses.ActionSnapshot<Object> eaten = awaitEnd(client, rig, eat, 120, null);
         boolean wallUp = game.onServer(s -> !s.overworld().getBlockState(wall).isAir());
@@ -400,10 +402,11 @@ class BodySkillTest {
         return new CombatContracts.Params(SELF, CombatContracts.Mode.HIT_BACK, Optional.empty(), false, 0);
     }
 
-    /** A use in the air with {@code hold}. */
-    private static InteractContracts.UseParams held(InteractContracts.Hold hold) {
+    /** A use in the air with {@code hold}, taking {@code item} into the hand first when named. */
+    private static InteractContracts.UseParams held(Optional<String> item, InteractContracts.Hold hold) {
         return new InteractContracts.UseParams(
                 SELF,
+                item,
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),

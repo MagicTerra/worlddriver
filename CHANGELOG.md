@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **`mc.bot.useItem` takes the item and uses it in one tick, and says what was in hand.** With `item` it takes that
+  item into the main hand from anywhere in the inventory in the same game tick as the click or hold, so a reflex that
+  raises a shield or drinks a potion cannot change the hand between a `holdItem` and the use, which left a bed
+  unplaced with a bare `pass`. The reply's `item` names what the hand held when it clicked. `item` moved up from
+  `hold.item`, which is gone.
 - **`mc.bot.lookAt` no longer takes `temporary`.** A smooth look that paused the task under it was a second way to
   look while a task waits; a held look runs beside the task instead of pausing it.
 

@@ -300,18 +300,20 @@ public final class VerbOrders {
         }
     }
 
-    /** The order to hold use, {@code hold} saying when to let go: a body with no hands is refused. */
-    public static Order<InteractContracts.HeldUse> holdUse(InteractContracts.Hold hold, LivingEntity self) {
+    /**
+     * The order to hold use, taking {@code item} into the hand first if named, {@code hold} saying when to let go: a
+     * body with no hands is refused.
+     */
+    public static Order<InteractContracts.HeldUse> holdUse(
+            Optional<String> item, InteractContracts.Hold hold, LivingEntity self) {
         if (!hasHands(self)) {
             return handless("useItem with hold");
         }
-        Item take = hold.item()
-                .map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)))
+        Item take = item.map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)))
                 .orElse(null);
         if (take != null && !(self instanceof Player p && p.getInventory().countItem(take) > 0)) {
             return new Refuse<>(
-                    RefusalReason.INVALID_WORLD_TARGET,
-                    "no " + hold.item().get() + " in the inventory to take into the hand");
+                    RefusalReason.INVALID_WORLD_TARGET, "no " + item.get() + " in the inventory to take into the hand");
         }
         HoldUseProcess h = new HoldUseProcess(take, hold.ticks().orElse(0), hold.untilConsumed(), hold.untilScreen());
         return new Start<>(
