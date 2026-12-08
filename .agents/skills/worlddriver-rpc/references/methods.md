@@ -3284,9 +3284,8 @@ type UseItemResponse =
         hand: Hand;
         /** What the hand held when it clicked; minecraft:air for an empty hand. */
         item: string;
+        /** What the game made of the click: the success and consume values did something, pass and fail did nothing. It says nothing of whether the item was used up: a first click on food only starts eating. */
         result: Interaction;
-        /** The click did something. */
-        consumed: boolean;
         on: UsedOn;
         /** When the click did nothing, what was missing: the cell is air, the bot's own body or another entity stands where the block would go, the item is cooling down, not hungry, or the target does nothing with this item. */
         why?: string;

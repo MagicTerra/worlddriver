@@ -135,7 +135,6 @@ final class BodyInteractions {
                 p.hand(),
                 RegistryIds.itemId(before),
                 HandWords.interaction(result),
-                result.consumesAction(),
                 new InteractContracts.InAir(),
                 UseFailure.unless(result, () -> UseFailure.inAir(sp, before)));
     }
@@ -163,7 +162,6 @@ final class BodyInteractions {
                 p.hand(),
                 RegistryIds.itemId(before),
                 HandWords.interaction(result),
-                result.consumesAction(),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
                 UseFailure.unless(result, () -> UseFailure.onBlock(sp, sp.serverLevel(), before, pos, face)));
     }
@@ -203,7 +201,6 @@ final class BodyInteractions {
                     p.hand(),
                     RegistryIds.itemId(before),
                     HandWords.interaction(result),
-                    result.consumesAction(),
                     new InteractContracts.OnEntity(
                             entityId,
                             RegistryIds.typeId(target),

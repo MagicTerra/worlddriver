@@ -78,7 +78,6 @@ final class InteractionCommands {
                 p.hand(),
                 RegistryIds.itemId(before),
                 HandWords.interaction(result),
-                result.consumesAction(),
                 new InteractContracts.InAir(),
                 UseFailure.unless(result, () -> UseFailure.inAir(player, before)));
     }
@@ -106,7 +105,6 @@ final class InteractionCommands {
                 p.hand(),
                 RegistryIds.itemId(before),
                 HandWords.interaction(result),
-                result.consumesAction(),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
                 UseFailure.unless(result, () -> UseFailure.onBlock(player, mc.level, before, blockPos, face)));
     }
@@ -150,7 +148,6 @@ final class InteractionCommands {
                     p.hand(),
                     RegistryIds.itemId(heldBefore),
                     HandWords.interaction(result),
-                    result.consumesAction(),
                     before,
                     UseFailure.unless(result, () -> UseFailure.onEntity(heldBefore, target)));
         } finally {

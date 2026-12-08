@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-09
+
+- **`useItem`'s answer no longer carries `consumed`.** It meant "the click did something", the game's own reading,
+  and callers took it for "the item was used up": true for food that had only started being eaten and for a furnace
+  that had only opened. `result` already says the same thing in the game's words and is the one field to read.
+
 ## 2026-12-08
 
 - **An exploration walks round each ring of chunks instead of across it.** `mc.bot.explore` took the chunks of each
