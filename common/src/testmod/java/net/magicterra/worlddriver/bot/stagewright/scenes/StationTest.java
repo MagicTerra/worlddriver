@@ -472,6 +472,29 @@ class StationTest {
     }
 
     /**
+     * A count the recipe does not yield in one craft is made in as many crafts as it takes: six sticks from two logs
+     * are two crafts of four, and the answer says so. A recorded run answered six asked, four made, and succeeded.
+     */
+    @Test
+    void serverCraftMakesTheWholeCount(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        bot.give(Items.OAK_LOG, 2);
+        String id = game.onServer(s -> bot.craft("minecraft:stick", 6).actionId());
+        game.await().within(400).as("the craft ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        int sticks = game.onServer(s -> bot.player().getInventory().countItem(Items.STICK));
+        assertTrue(sticks >= 6, "the bag holds " + sticks + " sticks after a craft of six: " + ended);
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof GatherContracts.Crafted c
+                        && c.crafted() >= 6
+                        && c.held() == sticks,
+                "the answer does not say six or more were made and " + sticks + " held: " + ended);
+    }
+
+    /**
      * Gap#61: a bot in a 1-deep hole must place a crafting table on the hole RIM (dy=+1), not report "no placeable
      * spot". The craft leaves the table it placed, so it can be asserted in the world.
      */
