@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.magicterra.worlddriver.api.action.ActionHandle;
 import net.magicterra.worlddriver.api.game.Mover;
 import net.magicterra.worlddriver.api.game.Positions;
@@ -20,6 +21,7 @@ import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.RouteEvents;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.game.body.Placements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,13 +34,33 @@ import net.minecraft.world.entity.player.Player;
  * <p>No client type here, for the reason {@link GoalResolver} gives.
  */
 public final class GotoOrders {
+    /** The most placed blocks a result lists. */
+    private static final int PLACED_LISTED = 256;
+
     private GotoOrders() {}
 
     /** What a goto request turns into: a process to start, a launch beside the held one, or a refusal. */
     public sealed interface Order permits Start, Launch, Refuse {}
 
-    /** A process to start on the body, with the {@code trip} it follows. */
-    public record Start(BotProcess process, Trip trip) implements Order {}
+    /** A process to start on the body, with the {@code trip} it reports, read when it ends. */
+    public record Start(BotProcess process, Supplier<Trip> trip) implements Order {}
+
+    /**
+     * The trip a walk by {@code self} reports: these fields, and the blocks {@code self} placed from now until the
+     * supplier is read.
+     */
+    public static Supplier<Trip> trip(
+            LivingEntity self, String goal, int via, Travel travel, Optional<GotoContracts.Adoption> plan) {
+        long mark = Placements.mark(self);
+        return () -> new Trip(goal, via, travel, plan, placedSince(self, mark));
+    }
+
+    /** What {@code self} placed after {@code mark}, as a result lists it. */
+    public static List<GotoContracts.Placed> placedSince(LivingEntity self, long mark) {
+        return Placements.since(self, mark, PLACED_LISTED).stream()
+                .map(p -> new GotoContracts.Placed(Positions.position(p.pos()), p.block()))
+                .toList();
+    }
 
     /** Work beside the held process, a preview: {@code launcher} takes the admitted action and ends it. */
     public record Launch(Consumer<ActionHandle> launcher) implements Order {}
@@ -99,7 +121,7 @@ public final class GotoOrders {
         if (mover.isPresent() && MoverProcess.covers(targets(r))) {
             return new Start(
                     new MoverProcess(mover.get(), targets(r)),
-                    new Trip(r.goal().toString(), route.via().size(), Travel.MOVER, Optional.empty()));
+                    trip(self, r.goal().toString(), route.via().size(), Travel.MOVER, Optional.empty()));
         }
         IntentProcess walk = new IntentProcess(
                 new Intent(
@@ -109,7 +131,7 @@ public final class GotoOrders {
                         route.profile().constraints(),
                         route.entityLeash()),
                 events);
-        return new Start(walk, new Trip(r.goal().toString(), route.via().size(), Travel.WALK, Optional.empty()));
+        return new Start(walk, trip(self, r.goal().toString(), route.via().size(), Travel.WALK, Optional.empty()));
     }
 
     /**
@@ -142,7 +164,8 @@ public final class GotoOrders {
             case VerbOrders.Start<?> s ->
                 new Start(
                         s.process(),
-                        new Trip(
+                        trip(
+                                self,
                                 goal.toString(),
                                 0,
                                 s.process() instanceof IntentProcess ? Travel.WALK_WITHOUT_ELYTRA : Travel.FLY,

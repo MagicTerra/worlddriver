@@ -743,7 +743,20 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
                 clickBlock.getY() + 0.5 + face.getStepY() * 0.5,
                 clickBlock.getZ() + 0.5 + face.getStepZ() * 0.5);
         BlockHitResult brh = new BlockHitResult(hit, face, clickBlock, false);
-        swingIf(fp.gameMode.useItemOn(fp, fp.level(), fp.getMainHandItem(), InteractionHand.MAIN_HAND, brh));
+        ItemStack held = fp.getMainHandItem();
+        // Read before the click: a stack emptied by it answers air.
+        net.minecraft.world.item.Item heldItem = held.getItem();
+        boolean replaceable = fp.level().getBlockState(clickBlock).canBeReplaced();
+        net.minecraft.world.InteractionResult r =
+                fp.gameMode.useItemOn(fp, fp.level(), held, InteractionHand.MAIN_HAND, brh);
+        swingIf(r);
+        if (r.consumesAction() && heldItem instanceof BlockItem bi) {
+            // A replaceable cell (grass, snow) takes the block itself; any other gets it on the clicked face.
+            BlockPos landed = replaceable ? clickBlock : clickBlock.relative(face);
+            if (fp.level().getBlockState(landed).is(bi.getBlock())) {
+                Placements.record(fp, landed, bi.getBlock());
+            }
+        }
         return true;
     }
 

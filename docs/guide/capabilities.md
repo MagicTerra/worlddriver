@@ -243,7 +243,7 @@ target out of reach is `invalid_world_target`.
 
 | Method | What it does | Notable parameters |
 |---|---|---|
-| `mc.bot.goto` | **An action.** Pathfinds and walks to a target, replacing whatever the body was doing; the old action ends `superseded`. | `target`, `route`, `invert`, `plan`, `planId`; see below |
+| `mc.bot.goto` | **An action.** Pathfinds and walks to a target, replacing whatever the body was doing; the old action ends `superseded`. The result's `placed` lists each block the walk placed and where. | `target`, `route`, `invert`, `plan`, `planId`; see below |
 | `mc.bot.follow` | **An action.** Follows an entity, re-aiming whenever it moves to another block. Fails after five failed replans in a row, or after `giveUpTicks` (default 600, 30 s) without reaching the standoff or getting a block closer. | `target` (`{kind: 'entityType', type}` or `{kind: 'player', name}`), `radius` (1–16, default 3), `maxIdleTicks`, `giveUpTicks` (0 = never), `route` (no `via`, no `fly`) |
 | `mc.bot.explore` | **An action.** Wanders to unvisited chunk centres in a spiral, to reveal terrain. The result counts the chunks `visited`. | `centerX`, `centerZ`, `maxChunks` (1–64, default 16) |
 | `mc.bot.runAway` | **An action.** Walks to any reachable point at least `minDist` blocks from a position. The result says where it stopped. | `from` (default where the body stands), `minDist` (4–64, default 16) |
@@ -320,7 +320,7 @@ is off.
 
 | Method | What it does | Notable parameters |
 |---|---|---|
-| `mc.bot.mine` | **An action.** Mines matching blocks until the quantity is reached or none is reachable, swapping to the best tool, then walks back over the break sites to collect the drops. The result's `broken` counts destroyed blocks, not inventory gained. | `blocks` (ids or `#tag` selectors) or one `pos`, `quantity` (1–256), `radius` (1–64, default 16), `place` and `footing` (as in a route, for the walks to and between the blocks) |
+| `mc.bot.mine` | **An action.** Mines matching blocks until the quantity is reached or none is reachable, swapping to the best tool, then walks back over the break sites to collect the drops. The result's `broken` counts destroyed blocks, not inventory gained, and `placed` lists what its walks placed. | `blocks` (ids or `#tag` selectors) or one `pos`, `quantity` (1–256), `radius` (1–64, default 16), `place` and `footing` (as in a route, for the walks to and between the blocks) |
 | `mc.bot.build` | **An action.** Places blocks from a schematic, bottom-up. The result counts `placed` and `skipped`. Cap 4096 blocks. | `origin`, `schematic`: `{kind: 'blocks', w, h, d, palette, data: [[dx, dy, dz, paletteIndex], …]}` or `{kind: 'sponge', base64}` (Sponge `.schem` bytes) |
 | `mc.bot.clearArea` | **An action.** Works the cells of a box, or of a tunnel measured from the body: clears them, clears and fills them with a block, or replaces one block with another. Bottom-up, so fresh blocks support higher layers. Capped at 4096 cells. | `target` (`box` or `tunnel`), `edit` (`clear`, `fill`, `replace`) |
 | `mc.bot.construct` | **An action.** Constructive movement: a `tower` pillars straight up to a height or an absolute level, a `bridge` sneak-walks placing blocks underfoot. | `structure`: `{kind: 'tower', height or targetY, block}` or `{kind: 'bridge', direction (default forward), distance (1–64), block}` |

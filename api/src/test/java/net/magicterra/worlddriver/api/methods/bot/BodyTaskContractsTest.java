@@ -14,6 +14,7 @@ import java.util.TreeSet;
 import net.magicterra.worlddriver.api.game.BodyTasks;
 import net.magicterra.worlddriver.api.methods.CoreMethods;
 import net.magicterra.worlddriver.api.methods.shared.ActionResults;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.ApiType;
@@ -198,9 +199,16 @@ class BodyTaskContractsTest {
     @Test
     void resultsEncodeUnderTheirOwnKind() {
         assertEquals(
-                "{\"kind\":\"mine\",\"blocks\":[\"minecraft:stone\"],\"quantity\":2,\"radius\":16,\"broken\":2}",
-                String.valueOf(GatherContracts.MINE_RESULT.encode(
-                        new GatherContracts.Mined(List.of("minecraft:stone"), Optional.empty(), 2, 16, 2))));
+                "{\"kind\":\"mine\",\"blocks\":[\"minecraft:stone\"],\"quantity\":2,\"radius\":16,\"broken\":2,"
+                        + "\"placed\":[{\"pos\":{\"x\":1,\"y\":64,\"z\":-3},\"block\":\"minecraft:dirt\"}]}",
+                String.valueOf(GatherContracts.MINE_RESULT.encode(new GatherContracts.Mined(
+                        List.of("minecraft:stone"),
+                        Optional.empty(),
+                        2,
+                        16,
+                        2,
+                        List.of(new GotoContracts.Placed(
+                                new CommonTypes.BlockPosition(1, 64, -3), "minecraft:dirt"))))));
         assertEquals(
                 "tower",
                 BuildContracts.CONSTRUCT_RESULT

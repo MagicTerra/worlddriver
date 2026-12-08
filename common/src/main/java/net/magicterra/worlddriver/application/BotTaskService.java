@@ -200,7 +200,7 @@ final class BotTaskService implements BotTaskApi {
 
     private static BodyTaskStarter.Plan<GotoContracts.Result> plan(GotoOrders.Order order) {
         return switch (order) {
-            case GotoOrders.Start s -> BodyTaskStarter.Start.reporting(s.process(), (GotoContracts.Result) s.trip());
+            case GotoOrders.Start s -> new BodyTaskStarter.Start<>(s.process(), s.trip());
             case GotoOrders.Launch l -> new BodyTaskStarter.Launch<>(l.launcher());
             case GotoOrders.Refuse r -> new BodyTaskStarter.Refuse<>(r.reason(), r.message());
         };

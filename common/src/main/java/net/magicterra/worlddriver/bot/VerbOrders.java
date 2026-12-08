@@ -65,6 +65,7 @@ import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.HandVerbs;
+import net.magicterra.worlddriver.game.body.Placements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -124,17 +125,32 @@ public final class VerbOrders {
         }
         SearchProfile walks = new SearchProfile(
                 List.of(), CapabilityProfile.ALL, RouteParams.placing(p.place(), p.footing(), "/footing/"));
+        long mark = Placements.mark(self);
         if (p.pos().isPresent()) {
             MineCellProcess c = new MineCellProcess(blockPos(p.pos().get()), walks);
             // The reply echoes the request, as the area mine's does. A cell mine scans nothing, but its radius is
             // still the request's (1-64, default 16); a 0 here fell outside the reply's own range and turned a
             // finished break into internal_error.
             return new Start<>(
-                    c, () -> new GatherContracts.Mined(p.blocks(), p.pos(), 1, p.radius(), c.broken() ? 1 : 0));
+                    c,
+                    () -> new GatherContracts.Mined(
+                            p.blocks(),
+                            p.pos(),
+                            1,
+                            p.radius(),
+                            c.broken() ? 1 : 0,
+                            GotoOrders.placedSince(self, mark)));
         }
         MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius(), walks);
         return new Start<>(
-                m, () -> new GatherContracts.Mined(p.blocks(), Optional.empty(), p.quantity(), p.radius(), m.broken()));
+                m,
+                () -> new GatherContracts.Mined(
+                        p.blocks(),
+                        Optional.empty(),
+                        p.quantity(),
+                        p.radius(),
+                        m.broken(),
+                        GotoOrders.placedSince(self, mark)));
     }
 
     /** The order to build a bunker: a body with no hands is refused. */

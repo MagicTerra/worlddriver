@@ -1360,6 +1360,7 @@ interface PlanAdoption {
     /** Why the preview's route was not taken. */
     reason?: string;
 }
+interface PlacedBlock { pos: BlockPosition; block: string; }
 interface Exposure { id: number; type: string; cells: number; }
 interface SegmentRisk { exposedTo: Exposure[]; nearestMob?: number; regions: string[]; }
 interface RiskSegment {
@@ -1397,6 +1398,8 @@ type ActionResult =
         travel: Travel;
         /** Present when the walk was started by planId. */
         plan?: PlanAdoption;
+        /** The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were more. */
+        placed: PlacedBlock[];
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */
@@ -1414,7 +1417,15 @@ type ActionResult =
         ms: number;
         path?: BlockPosition[];
     }
-    | { kind: 'mine'; blocks: string[]; pos?: BlockPosition; quantity: number; radius: number; broken: number; }
+    | { kind: 'mine';
+        blocks: string[];
+        pos?: BlockPosition;
+        quantity: number;
+        radius: number;
+        broken: number;
+        /** The blocks the walks placed, oldest first; the latest 256 when there were more. */
+        placed: PlacedBlock[];
+    }
     | { kind: 'craft'; item: string; count: number; crafted: number; }
     | { kind: 'smelt'; item: string; count: number; fuel?: string; }
     | { kind: 'farm'; from: BlockPosition; to: BlockPosition; crops: Crop[]; replant: boolean; harvested: number; replanted: number; }
@@ -2000,6 +2011,8 @@ type GotoResult =
         travel: Travel;
         /** Present when the walk was started by planId. */
         plan?: PlanAdoption;
+        /** The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were more. */
+        placed: PlacedBlock[];
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */
@@ -2108,7 +2121,15 @@ interface MineParams {
     awaitMs?: number;
 }
 type MineResult =
-    | { kind: 'mine'; blocks: string[]; pos?: BlockPosition; quantity: number; radius: number; broken: number; };
+    | { kind: 'mine';
+        blocks: string[];
+        pos?: BlockPosition;
+        quantity: number;
+        radius: number;
+        broken: number;
+        /** The blocks the walks placed, oldest first; the latest 256 when there were more. */
+        placed: PlacedBlock[];
+    };
 type MineAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: MineResult; }

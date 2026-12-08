@@ -396,8 +396,17 @@ public final class GotoContracts {
             Travel travel,
 
             @Doc("Present when the walk was started by planId.")
-            Optional<Adoption> plan)
+            Optional<Adoption> plan,
+
+            @Doc("The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were "
+                    + "more.")
+            @Length(max = 256)
+            List<Placed> placed)
             implements Result {}
+
+    /** A block a walk placed: where, and which. */
+    @Named("PlacedBlock")
+    public record Placed(BlockPosition pos, @ResourceId String block) {}
 
     /** A mob that sees a segment: its entity id, its type, and the segment's length in cells. */
     @Named("Exposure")

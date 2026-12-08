@@ -359,9 +359,19 @@ public final class BotInteract {
         // NOT be sneaking (e.g. SleepProcess clicking a bed) should release the
         // shift key themselves before calling.
         ItemStack held = p.getMainHandItem();
+        // Read before the click: a stack emptied by it answers air.
+        Item heldItem = held.getItem();
+        boolean replaceable = p.level().getBlockState(clickBlock).canBeReplaced();
         InteractionResult r = mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, hit);
         if (r.consumesAction()) {
             p.swing(InteractionHand.MAIN_HAND);
+            if (heldItem instanceof BlockItem bi) {
+                // A replaceable cell (grass, snow) takes the block itself; any other gets it on the clicked face.
+                BlockPos landed = replaceable ? clickBlock : clickBlock.relative(face);
+                if (p.level().getBlockState(landed).is(bi.getBlock())) {
+                    Placements.record(p, landed, bi.getBlock());
+                }
+            }
         }
         // UNCONDITIONAL, and that is the point. Without this row a ladder could not answer "the run
         // lost ten cobblestone between two rungs — where?", because the only placement path in the
@@ -379,8 +389,8 @@ public final class BotInteract {
         LOG.info(
                 "[place] {} action={} held={} clicked={} face={} neighbour={}→{} botY={} result={}",
                 r.consumesAction() ? "accepted" : "refused",
-                held.getItem() instanceof BlockItem ? "place" : "interact",
-                BuiltInRegistries.ITEM.getKey(held.getItem()) + "×" + held.getCount(),
+                heldItem instanceof BlockItem ? "place" : "interact",
+                BuiltInRegistries.ITEM.getKey(heldItem) + "×" + held.getCount(),
                 clickBlock.toShortString(),
                 face,
                 target.toShortString(),

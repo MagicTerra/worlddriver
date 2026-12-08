@@ -845,7 +845,8 @@ public final class BotBrain {
                 planId, adopted, Optional.ofNullable(why == null ? null : why + "; searched normally instead"));
         return new GotoOrders.Start(
                 process,
-                new GotoContracts.Trip(
+                GotoOrders.trip(
+                        self,
                         plan.goals.get(plan.goals.size() - 1).toString(),
                         plan.goals.size() - 1,
                         GotoContracts.Travel.WALK,

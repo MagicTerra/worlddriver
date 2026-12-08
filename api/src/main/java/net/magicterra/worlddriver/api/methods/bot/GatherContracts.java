@@ -161,7 +161,10 @@ public final class GatherContracts {
             Optional<BlockPosition> pos,
             @Range(min = 1, max = 256) int quantity,
             @Range(min = 1, max = 64) int radius,
-            @Range(min = 0) int broken) {}
+            @Range(min = 0) int broken,
+
+            @Doc("The blocks the walks placed, oldest first; the latest 256 when there were more.") @Length(max = 256)
+            List<GotoContracts.Placed> placed) {}
 
     // ------------------------------------------------------------------ craft
 
