@@ -8,7 +8,6 @@ import static net.magicterra.worlddriver.game.observe.RegistryIds.path;
 import java.util.List;
 import java.util.Map;
 import net.magicterra.worlddriver.bot.world.WorldView;
-import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.BlockInteraction;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
@@ -19,10 +18,12 @@ import net.magicterra.worlddriver.game.observe.RecipeResolver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -51,19 +52,6 @@ public final class CraftProcess implements BotProcess {
      * pickup/give by a few ticks, so a one-shot plan can read a transient-empty inventory and wrongly report "missing".
      */
     private static final int PLAN_GRACE = 20;
-
-    /**
-     * Max ticks to spend breaking our own table back (gap #276). A crafting table is wood (hardness 2.5): ~75 ticks
-     * bare-handed, far less with an axe. Generous cap — if it expires we simply walk away, we never fail a craft over
-     * cleanup.
-     */
-    private static final int RECLAIM_TIMEOUT = 200;
-
-    /**
-     * Ticks to stand still after the table breaks. Vanilla gives a dropped item a 10-tick pickup delay; leave without
-     * waiting it out and the next process walks the bot away from its own table.
-     */
-    private static final int PICKUP_GRACE = 15;
 
     /** This tick's hands and menus, bound at the top of {@link #tick}, which is the one place either can be absent. */
     private Equipment equipment;
@@ -97,15 +85,17 @@ public final class CraftProcess implements BotProcess {
      */
     private BlockPos placedTable;
 
+    private final boolean reclaim; // take back a table this craft placed
+
     private boolean reclaimTried; // reclaim runs at most once, on the way out
 
-    private int reclaimTicks;
-
-    private int pickupTicks;
+    private StationReclaim reclaiming;
 
     private String error;
 
-    private int crafted; // total items produced (for the result summary)
+    private int crafted; // target items produced (for the result summary)
+
+    private int held; // target items in the bag when the craft ended
 
     private enum St {
         INIT,
@@ -124,10 +114,14 @@ public final class CraftProcess implements BotProcess {
         return error;
     }
 
-    /** Creates a craft of {@code count} items of the recipe target {@code target}. */
-    public CraftProcess(String target, int count) {
+    /**
+     * Creates a craft of {@code count} items of the recipe target {@code target}, taking back a table it places when
+     * {@code reclaim}.
+     */
+    public CraftProcess(String target, int count, boolean reclaim) {
         this.target = target;
         this.count = Math.max(1, count);
+        this.reclaim = reclaim;
     }
 
     @Override
@@ -135,9 +129,19 @@ public final class CraftProcess implements BotProcess {
         return "craft";
     }
 
-    /** Items the crafting steps produced so far, intermediate ones included. */
+    /** Items of the target the crafting steps produced so far; the steps making its ingredients are not counted. */
     public int crafted() {
         return crafted;
+    }
+
+    /** Items of the target the bag held when the craft ended. */
+    public int held() {
+        return held;
+    }
+
+    /** The table the craft last worked at, or null when it used only the inventory grid. */
+    public StationReclaim.Used table() {
+        return tablePos == null ? null : StationReclaim.used(tablePos, tablePos.equals(placedTable), reclaiming);
     }
 
     @Override
@@ -174,17 +178,20 @@ public final class CraftProcess implements BotProcess {
             case PLACE -> place(p);
             case AWAIT_RESULT -> awaitResult(p);
             case AWAIT_TAKE -> awaitTake();
-            case RECLAIM -> reclaimTick(a, lvl);
+            case RECLAIM -> reclaimTick(a, p, w);
             default -> {}
         }
 
-        // On the way out — success OR failure — take back a table we placed (gap #276).
-        // Both terminals: a craft that failed after placing still littered a table.
-        if ((st == St.DONE || st == St.FAIL) && beginReclaim(lvl)) {
+        // On the way out, success or failure, take back a table we placed when asked to: a craft that failed after
+        // placing still left a table.
+        if ((st == St.DONE || st == St.FAIL) && beginReclaim(p, lvl)) {
             return false;
         }
         if (st == St.RECLAIM) {
             return false;
+        }
+        if (st == St.DONE || st == St.FAIL) {
+            held = p.getInventory().countItem(targetItem());
         }
 
         if (st == St.DONE) {
@@ -206,66 +213,31 @@ public final class CraftProcess implements BotProcess {
         return false;
     }
 
-    // === table reclaim (gap #276) ============================================
+    // === table reclaim ========================================================
 
     /**
-     * Enter RECLAIM if we placed a table and it's still standing. Returns true if the process must keep ticking to
-     * break it. Runs at most once — {@code reclaimTried} is set on the first call, so the terminal check below it can't
-     * loop.
+     * Enter RECLAIM if asked to and we placed a table that still stands. True while the process must keep ticking to
+     * take it back. Runs at most once, so the terminal check below it cannot loop.
      */
-    private boolean beginReclaim(Level lvl) {
+    private boolean beginReclaim(Player p, Level lvl) {
         if (reclaimTried) {
             return false;
         }
         reclaimTried = true;
-        if (!BehaviorConfig.craftReclaimTable) {
-            return false;
-        }
-        if (placedTable == null || !isTable(lvl, placedTable)) {
+        if (!reclaim || placedTable == null || !isTable(lvl, placedTable)) {
             return false;
         }
         menus.closeContainer(); // can't swing at a block with the table menu open
-        equipment.selectTool(placedTable); // an axe if we carry one; bare hands work too
-        reclaimTicks = 0;
-        pickupTicks = 0;
+        reclaiming = StationReclaim.start(p, equipment, placedTable, Blocks.CRAFTING_TABLE, Items.CRAFTING_TABLE);
         st = St.RECLAIM;
         return true;
     }
 
-    private void reclaimTick(Body a, Level lvl) {
-        if (isTable(lvl, placedTable)) {
-            // Give up on the block, never on the craft: a reclaim that can't finish
-            // (protected region, block replaced under us) must not turn a successful
-            // craft into a failure, nor overwrite the error a failed one is reporting.
-            if (++reclaimTicks > RECLAIM_TIMEOUT) {
-                endReclaim();
-                return;
-            }
-            a.aimAtBlock(placedTable);
-            // Both actuators, not one. breakHold alone CANNOT break anything on a driven
-            // client: vanilla only runs continueAttack -> continueDestroyBlock while the
-            // mouse is grabbed, and a client nobody clicked into never grabs it, so it calls
-            // stopDestroyBlock every tick instead and destroyProgress sits at exactly 0.0
-            // forever (measured: 140 ticks aimed dead-on at the table, progress 0.0, mouse
-            // grabbed=false). continueDestroy alone is not enough either — the first call
-            // latches isDestroying, vanilla's stopDestroyBlock clears it, and only the
-            // sameDestroyTarget branch keeps accumulating afterwards. Keeping the key down
-            // is what makes the pair work under a grabbed mouse too, where vanilla drives
-            // the same break and the two simply agree.
-            blocks.breakHold(true);
-            blocks.continueDestroy(placedTable);
-            return;
+    /** Back to whichever terminal reclaim interrupted, once it ends: it never turns a craft into a failure. */
+    private void reclaimTick(Body a, Player p, WorldView w) {
+        if (reclaiming.tick(a, p, blocks, w)) {
+            st = error != null ? St.FAIL : St.DONE;
         }
-        blocks.breakHold(false);
-        if (++pickupTicks >= PICKUP_GRACE) {
-            endReclaim();
-        }
-    }
-
-    /** Back to whichever terminal we were headed for when reclaim interrupted us. */
-    private void endReclaim() {
-        blocks.breakHold(false);
-        st = error != null ? St.FAIL : St.DONE;
     }
 
     // === planning ============================================================
@@ -277,8 +249,7 @@ public final class CraftProcess implements BotProcess {
             fail(p, "no recipe manager");
             return;
         }
-        if (!BuiltInRegistries.ITEM.containsKey(
-                net.minecraft.resources.ResourceLocation.tryParse(target == null ? "" : target))) {
+        if (targetItem() == Items.AIR) {
             fail(p, "unknown item: " + target);
             return;
         }
@@ -395,8 +366,11 @@ public final class CraftProcess implements BotProcess {
             // Counted before the click: the client's prediction empties this same stack as it moves it.
             int made = result.getCount();
             // Shift-click the result → crafts once, output to inventory, grid empties.
+            boolean ofTarget = result.is(targetItem());
             menus.containerClick(menu.containerId, 0, 0, ClickType.QUICK_MOVE);
-            crafted += made;
+            if (ofTarget) {
+                crafted += made;
+            }
             waited = 0;
             st = St.AWAIT_TAKE;
             return;
@@ -433,6 +407,12 @@ public final class CraftProcess implements BotProcess {
             }
         }
         st = St.STATION;
+    }
+
+    /** The item asked for; air for an id no item has, which the plan refuses anyway. */
+    private Item targetItem() {
+        ResourceLocation id = ResourceLocation.tryParse(target == null ? "" : target);
+        return id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
     }
 
     // === station helpers =====================================================

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A craft and a smelt leave their station and say where it is.** A crafting table `mc.bot.craft` places, and a
+  furnace `mc.bot.smelt` places, now stay where they stood; each result's `station` gives the position, whether the
+  order placed it and whether it took it back. `reclaim: true` breaks a station the order placed and walks onto its
+  dropped item until it is in the bag, and a furnace with no pickaxe in the bag stays standing rather than break into nothing. The
+  `craftReclaimTable` setting is gone: the craft used to break its table by default, wait 15 ticks and leave whether
+  or not the table reached the bag, so a table dropped into a pit was lost unsaid, while a smelt left its furnace with
+  no word of where. A craft's `crafted` now counts only the item asked for, not the planks and sticks made on the way,
+  and `held` says how many the bag holds when it ends.
 - **A kill by type stops at its count.** `mc.bot.combat` with `{kind: 'entityType', type}` takes a `count`, default
   1, and ends once that many are dead; it used to go on to the next nearest until none was left within 32 blocks, so a
   caller after two sheep for wool lost the flock. The result carries `kills`, the targets the fight saw die, where it

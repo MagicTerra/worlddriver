@@ -57,9 +57,10 @@ public final class GatherContracts {
                     CRAFT_PARAMS,
                     Responses.response("Craft", CRAFT_RESULT),
                     "Craft an item, resolving its whole recipe tree against the inventory. 2x2 recipes use the "
-                            + "inventory grid; 3x3 ones a crafting table within reach, or one placed from the hotbar. A "
-                            + "missing leaf material fails the action with 'missing N x X'. Smelting steps are not "
-                            + "followed: use mc.bot.smelt.")
+                            + "inventory grid; 3x3 ones a crafting table within reach, or one placed from the bag, "
+                            + "which stays where it stood unless reclaim takes it back; the result's station says "
+                            + "where. A missing leaf material fails the action with 'missing N x X'. Smelting steps "
+                            + "are not followed: use mc.bot.smelt.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE)
             .mayWait();
 
@@ -72,9 +73,10 @@ public final class GatherContracts {
                     "mc.bot.smelt",
                     SMELT_PARAMS,
                     Responses.response("Smelt", SMELT_RESULT),
-                    "Smelt in a furnace within reach, or one placed from the hotbar: load the ingredient and fuel, wait "
-                            + "for the output (about 200 ticks an item) and take it back. A missing ingredient fails the "
-                            + "action with 'missing N x X'.")
+                    "Smelt in a furnace within reach, or one placed from the bag: load the ingredient and fuel, wait "
+                            + "for the output (about 200 ticks an item) and take it back. The furnace stays where it "
+                            + "stood unless reclaim takes it back; the result's station says where. A missing "
+                            + "ingredient fails the action with 'missing N x X'.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE)
             .mayWait();
 
@@ -177,16 +179,40 @@ public final class GatherContracts {
             String item,
 
             @Default("1") @Range(min = 1, max = 256) int count,
+
+            @Doc("Break a crafting table this craft placed and wait for it to reach the bag; by default it stays.")
+            @Default("false")
+            boolean reclaim,
+
             @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
 
-    /** {@code crafted}: items the crafting steps produced, intermediate ones included. */
+    /** A crafting table or furnace an order worked at: where, whether it placed it, and whether it took it back. */
+    @Named("Station")
+    public record Station(
+            BlockPosition pos,
+            @Doc("This order placed it from the bag.") boolean placed,
+
+            @Doc("It broke it and the item is back in the bag.")
+            boolean reclaimed,
+
+            @Doc("Why a reclaim asked for left it standing or lost it.")
+            Optional<@Length(max = 256) String> note) {}
+
+    /** {@code station}: absent when the craft needed only the inventory's own grid. */
     @Variant("craft")
     public record Crafted(
             @ResourceId String item,
             @Range(min = 1, max = 256) int count,
-            @Range(min = 0) int crafted) {}
+
+            @Doc("Of item, what this craft made; the steps that made its ingredients are not counted.") @Range(min = 0)
+            int crafted,
+
+            @Doc("Of item, what the inventory holds now.") @Range(min = 0)
+            int held,
+
+            Optional<Station> station) {}
 
     // ------------------------------------------------------------------ smelt
 
@@ -204,6 +230,11 @@ public final class GatherContracts {
             @Doc("Omitted: picked from the inventory by burn time.")
             Optional<@ResourceId String> fuel,
 
+            @Doc("Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace "
+                    + "needs a pickaxe to drop, so with none it stays anyway.")
+            @Default("false")
+            boolean reclaim,
+
             @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
@@ -213,7 +244,10 @@ public final class GatherContracts {
     public record Smelted(
             @ResourceId String item,
             @Range(min = 1, max = 256) int count,
-            Optional<@Length(min = 1, max = 256) String> fuel) {}
+            Optional<@Length(min = 1, max = 256) String> fuel,
+
+            @Doc("The furnace it used; absent when it never got one.")
+            Optional<Station> station) {}
 
     /** A crop {@code mc.bot.farm} harvests; its wire name is the crop block's id. */
     @Named("Crop")

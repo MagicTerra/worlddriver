@@ -206,15 +206,6 @@ public record BehaviorSettings(
         @Range(min = 0, max = 16)
         int lavaEscapeWaterRadius,
 
-        @Doc("Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it "
-                + "the table is abandoned where it stood: 4 planks burned at every craft site and the world "
-                + "littered with tables. Reclaims ONLY a table this craft placed — one found already standing "
-                + "(village, player base) is borrowed and left untouched. Best-effort: a reclaim that can't finish "
-                + "never changes the craft's own result. Runs on failure too (a craft that died after placing still "
-                + "littered a table).")
-        @Default("true")
-        boolean craftReclaimTable,
-
         @Doc("Log per-tick elytra flight controller decisions.") @Default("false")
         boolean elytraDebug,
 

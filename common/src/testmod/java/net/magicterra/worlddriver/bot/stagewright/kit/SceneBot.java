@@ -30,6 +30,8 @@ import net.magicterra.worlddriver.api.methods.test.TestHarnessBlockingApi;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Press;
 import net.magicterra.worlddriver.api.methods.test.TestInputContracts.HeldKeys;
+import net.magicterra.worlddriver.api.methods.wait.WaitBlockingApi;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -460,23 +462,41 @@ public final class SceneBot implements Bot {
                         0)));
     }
 
-    /** Craft {@code count} of {@code item}; the snapshot is of the finished action. */
+    /** Craft {@code count} of {@code item}, leaving a table it places where it stood. */
     public Responses.ActionSnapshot<GatherContracts.Crafted> craft(String item, int count) {
+        return craft(item, count, false);
+    }
+
+    /** Craft {@code count} of {@code item}, taking back a table it places when {@code reclaim}. */
+    public Responses.ActionSnapshot<GatherContracts.Crafted> craft(String item, int count, boolean reclaim) {
         return started(
-                "craft " + item, () -> tasks().craft(new GatherContracts.CraftParams(ref(), item, count, false, 0)));
+                "craft " + item,
+                () -> tasks().craft(new GatherContracts.CraftParams(ref(), item, count, reclaim, false, 0)));
     }
 
     /** Smelt {@code count} of {@code item}, letting the bot pick the fuel. */
     public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(String item, int count) {
-        return smelt(item, count, null);
+        return smelt(item, count, null, false);
     }
 
-    /** Smelt {@code count} of {@code item}, burning {@code fuel}; null picks the fuel itself. */
-    public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(String item, int count, String fuel) {
+    /**
+     * Smelt {@code count} of {@code item}, burning {@code fuel}, or a fuel it picks itself when null, and taking back a
+     * furnace it places when {@code reclaim}.
+     */
+    public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(
+            String item, int count, String fuel, boolean reclaim) {
         return started(
                 "smelt " + item,
                 () -> tasks().smelt(new GatherContracts.SmeltParams(
-                        ref(), item, count, Optional.ofNullable(fuel), false, 0)));
+                        ref(), item, count, Optional.ofNullable(fuel), reclaim, false, 0)));
+    }
+
+    /** What the action {@code id} ended with, or its running snapshot while it runs. */
+    public Responses.ActionSnapshot<Object> ending(String id) {
+        return game.api(WaitBlockingApi::of).result(new WaitContracts.ActionQuery(id))
+                        instanceof WaitContracts.ActionReply reply
+                ? reply.action()
+                : null;
     }
 
     /**

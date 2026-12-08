@@ -59,6 +59,7 @@ import net.magicterra.worlddriver.bot.behavior.RunAwayProcess;
 import net.magicterra.worlddriver.bot.behavior.Schematic;
 import net.magicterra.worlddriver.bot.behavior.SleepProcess;
 import net.magicterra.worlddriver.bot.behavior.SmeltProcess;
+import net.magicterra.worlddriver.bot.behavior.StationReclaim;
 import net.magicterra.worlddriver.bot.behavior.TowerProcess;
 import net.magicterra.worlddriver.bot.rules.CapabilityProfile;
 import net.magicterra.worlddriver.bot.rules.Goal;
@@ -190,8 +191,25 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("craft");
         }
-        CraftProcess c = new CraftProcess(p.item(), p.count());
-        return new Start<>(c, () -> new GatherContracts.Crafted(p.item(), p.count(), c.crafted()));
+        CraftProcess c = new CraftProcess(p.item(), p.count(), p.reclaim());
+        return new Start<>(
+                c, () -> new GatherContracts.Crafted(p.item(), p.count(), c.crafted(), c.held(), station(c.table())));
+    }
+
+    /** A station an order worked at, as its result names it; empty when it worked at none. */
+    static Optional<GatherContracts.Station> station(StationReclaim.Used used) {
+        if (used == null) {
+            return Optional.empty();
+        }
+        Optional<String> note = used.reclaim() == null
+                ? Optional.empty()
+                : switch (used.reclaim()) {
+                    case RECLAIMED -> Optional.empty();
+                    case LEFT -> Optional.of("left standing: no tool that drops it, or it would not break in time");
+                    case DROPPED -> Optional.of("broken, but its item did not reach the bag; it lies by the cell");
+                };
+        return Optional.of(new GatherContracts.Station(
+                position(used.pos()), used.placed(), used.reclaim() == StationReclaim.Outcome.RECLAIMED, note));
     }
 
     /** The order to smelt: a body with no hands is refused. */
@@ -199,9 +217,11 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("smelt");
         }
-        SmeltProcess s = new SmeltProcess(p.item(), p.count(), p.fuel().orElse(null));
+        SmeltProcess s = new SmeltProcess(p.item(), p.count(), p.fuel().orElse(null), p.reclaim());
         return new Start<>(
-                s, () -> new GatherContracts.Smelted(p.item(), p.count(), Optional.ofNullable(s.fuelChosen())));
+                s,
+                () -> new GatherContracts.Smelted(
+                        p.item(), p.count(), Optional.ofNullable(s.fuelChosen()), station(s.furnace())));
     }
 
     /**

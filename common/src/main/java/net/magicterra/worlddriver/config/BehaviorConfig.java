@@ -8,15 +8,6 @@ import net.magicterra.worlddriver.api.methods.setting.BehaviorSettings;
  */
 public final class BehaviorConfig {
 
-    /**
-     * Break back a crafting table {@code mc.bot.craft} placed itself, once the craft ends (gap #276). Without this the
-     * table is abandoned where it stood: 4 planks burned at every craft site, and the world littered with tables. Only
-     * ever breaks a table THIS craft placed — a table found already standing (village, player base) is borrowed and
-     * left exactly as it was. Reclaim is best-effort: if it can't finish, the craft's own result stands unchanged.
-     * Default ON; turn OFF to leave placed tables as landmarks.
-     */
-    public static volatile boolean craftReclaimTable = BehaviorSettings.DEFAULTS.craftReclaimTable();
-
     /** Vertical band (+/-) of mine scans around the player's foot Y. */
     public static volatile int mineSearchVerticalRadius = BehaviorSettings.DEFAULTS.mineSearchVerticalRadius();
 

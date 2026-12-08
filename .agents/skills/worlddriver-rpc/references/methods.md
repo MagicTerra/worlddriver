@@ -122,7 +122,7 @@ Pillar up or bridge forward with blocks from the inventory. Fails when the hand 
 
 ### `mc.bot.craft`
 
-Craft an item, resolving its whole recipe tree against the inventory. 2x2 recipes use the inventory grid; 3x3 ones a crafting table within reach, or one placed from the hotbar. A missing leaf material fails the action with 'missing N x X'. Smelting steps are not followed: use mc.bot.smelt.
+Craft an item, resolving its whole recipe tree against the inventory. 2x2 recipes use the inventory grid; 3x3 ones a crafting table within reach, or one placed from the bag, which stays where it stood unless reclaim takes it back; the result's station says where. A missing leaf material fails the action with 'missing N x X'. Smelting steps are not followed: use mc.bot.smelt.
 
 - Params: `CraftParams`; reply: `CraftResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -241,7 +241,7 @@ Walk to the nearest bed and sleep in it. The game decides whether sleeping is al
 
 ### `mc.bot.smelt`
 
-Smelt in a furnace within reach, or one placed from the hotbar: load the ingredient and fuel, wait for the output (about 200 ticks an item) and take it back. A missing ingredient fails the action with 'missing N x X'.
+Smelt in a furnace within reach, or one placed from the bag: load the ingredient and fuel, wait for the output (about 200 ticks an item) and take it back. The furnace stays where it stood unless reclaim takes it back; the result's station says where. A missing ingredient fails the action with 'missing N x X'.
 
 - Params: `SmeltParams`; reply: `SmeltResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -711,7 +711,6 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `contactDamageEscape` | `boolean` | `false` | Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma). |
 | `lavaProximityEscape` | `boolean` | `false` | Walk away from flowing lava close by, and into water when still burning. |
 | `lavaEscapeWaterRadius` | integer 0–16 | `8` | Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. |
-| `craftReclaimTable` | `boolean` | `true` | Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it the table is abandoned where it stood: 4 planks burned at every craft site and the world littered with tables. Reclaims ONLY a table this craft placed — one found already standing (village, player base) is borrowed and left untouched. Best-effort: a reclaim that can't finish never changes the craft's own result. Runs on failure too (a craft that died after placing still littered a table). |
 | `elytraDebug` | `boolean` | `false` | Log per-tick elytra flight controller decisions. |
 | `elytraViaLinesUp` | `boolean` | `true` | An elytra flight through via points steers onto the line through each point that halves the turn between the legs before and after it, so it crosses a ring square to its opening, and the last one up to 1.5 blocks toward pos's height, instead of flying straight at the point. |
 | `elytraViaKeepsBoost` | `boolean` | `true` | While via points remain, an elytra flight lights the next rocket as soon as the last one burns out, instead of only when slow or well below its target. |
@@ -1381,6 +1380,15 @@ interface RiskSegment {
     to: number;
     risk: SegmentRisk;
 }
+interface Station {
+    pos: BlockPosition;
+    /** This order placed it from the bag. */
+    placed: boolean;
+    /** It broke it and the item is back in the bag. */
+    reclaimed: boolean;
+    /** Why a reclaim asked for left it standing or lost it. */
+    note?: string;
+}
 type Crop = 'minecraft:wheat' | 'minecraft:carrots' | 'minecraft:potatoes' | 'minecraft:beetroots';
 type BridgeDirection = 'forward' | 'back' | 'left' | 'right' | 'north' | 'south' | 'east' | 'west';
 type Compass = 'north' | 'south' | 'east' | 'west';
@@ -1441,8 +1449,22 @@ type ActionResult =
         /** The blocks the walks placed, oldest first; the latest 256 when there were more. */
         placed: PlacedBlock[];
     }
-    | { kind: 'craft'; item: string; count: number; crafted: number; }
-    | { kind: 'smelt'; item: string; count: number; fuel?: string; }
+    | { kind: 'craft';
+        item: string;
+        count: number;
+        /** Of item, what this craft made; the steps that made its ingredients are not counted. */
+        crafted: number;
+        /** Of item, what the inventory holds now. */
+        held: number;
+        station?: Station;
+    }
+    | { kind: 'smelt';
+        item: string;
+        count: number;
+        fuel?: string;
+        /** The furnace it used; absent when it never got one. */
+        station?: Station;
+    }
     | { kind: 'farm'; from: BlockPosition; to: BlockPosition; crops: Crop[]; replant: boolean; harvested: number; replanted: number; }
     | { kind: 'build';
         origin: BlockPosition;
@@ -1650,12 +1672,22 @@ interface CraftParams {
     /** The item to end up with, e.g. minecraft:wooden_pickaxe. */
     item: string;
     count?: number;
+    /** Break a crafting table this craft placed and wait for it to reach the bag; by default it stays. */
+    reclaim?: boolean;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
     awaitMs?: number;
 }
 type CraftResult =
-    | { kind: 'craft'; item: string; count: number; crafted: number; };
+    | { kind: 'craft';
+        item: string;
+        count: number;
+        /** Of item, what this craft made; the steps that made its ingredients are not counted. */
+        crafted: number;
+        /** Of item, what the inventory holds now. */
+        held: number;
+        station?: Station;
+    };
 type CraftAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: CraftResult; }
@@ -2420,8 +2452,6 @@ interface SettingValues {
     lavaProximityEscape?: boolean;
     /** Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. @default 8 */
     lavaEscapeWaterRadius?: number;
-    /** Break back a crafting table mc.bot.craft placed itself, once the craft ends (gap #276). Without it the table is abandoned where it stood: 4 planks burned at every craft site and the world littered with tables. Reclaims ONLY a table this craft placed — one found already standing (village, player base) is borrowed and left untouched. Best-effort: a reclaim that can't finish never changes the craft's own result. Runs on failure too (a craft that died after placing still littered a table). @default true */
-    craftReclaimTable?: boolean;
     /** Log per-tick elytra flight controller decisions. @default false */
     elytraDebug?: boolean;
     /** An elytra flight through via points steers onto the line through each point that halves the turn between the legs before and after it, so it crosses a ring square to its opening, and the last one up to 1.5 blocks toward pos's height, instead of flying straight at the point. @default true */
@@ -3045,12 +3075,20 @@ interface SmeltParams {
     count?: number;
     /** Omitted: picked from the inventory by burn time. */
     fuel?: string;
+    /** Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace needs a pickaxe to drop, so with none it stays anyway. */
+    reclaim?: boolean;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
     awaitMs?: number;
 }
 type SmeltResult =
-    | { kind: 'smelt'; item: string; count: number; fuel?: string; };
+    | { kind: 'smelt';
+        item: string;
+        count: number;
+        fuel?: string;
+        /** The furnace it used; absent when it never got one. */
+        station?: Station;
+    };
 type SmeltAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: SmeltResult; }

@@ -14,11 +14,14 @@ import java.util.Optional;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.game.Positions;
+import net.magicterra.worlddriver.api.methods.bot.GatherContracts;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveBlockingApi;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
 import net.magicterra.worlddriver.api.methods.recipe.RecipeBlockingApi;
 import net.magicterra.worlddriver.api.methods.recipe.RecipeContracts;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Staging;
@@ -221,59 +224,120 @@ class StationTest {
     }
 
     /**
-     * Gap #276: a table the craft PLACED must be reclaimed when the craft ends; a table it merely FOUND standing must
-     * be left alone. Two independent sub-rigs, the second 16 east. The server 3×3 craft SUCCEEDS (server bots are
-     * joined players, so vanilla's openMenu opens the table), and reclaim is asserted on the success path.
+     * A craft asked to reclaim takes back the table it placed, into the bag, and says so; one not asked leaves its
+     * table standing and says where; a table it merely found standing is never broken, reclaim or not. Three sub-rigs,
+     * 16 apart. The server 3×3 craft succeeds (server bots are joined players, so vanilla's openMenu opens the table).
      */
     @Test
-    void serverCraftTableReclaim(Game game, @Plot.Centered @Plot.Size(x = 48, y = 16, z = 16) Plot plot) {
-        Settings.pin(game).set(NAVIGATOR_DEBUG, false).set("craftReclaimTable", true);
+    void serverCraftTableReclaim(Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 16) Plot plot) {
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
 
-        // (A) PLACED table → reclaimed. Bot carries a table + pickaxe materials → places its own.
+        // (A) Asked to reclaim: the table it placed is back in the bag.
         plot.fill(-2, 0, -2, 2, 0, 2, Blocks.STONE);
         SceneBot da = SceneBot.spawn(game, plot, 0, 1, 0);
         da.give(Items.CRAFTING_TABLE, 1).give(Items.OAK_PLANKS, 3).give(Items.STICK, 2);
+        // The world ticks under these crafts, as it does under a player's: a drop is picked up only once its own tick
+        // has counted down its pickup delay.
+        String reclaimed =
+                game.onServer(s -> da.craft(MINECRAFT_WOODEN_PICKAXE, 1, true).actionId());
+        game.await().within(600).as("the reclaiming craft ends").until(() -> !da.busy());
         game.runOnServer(s -> {
-            da.craft(MINECRAFT_WOODEN_PICKAXE, 1);
-            da.tickUntilIdle(400);
+            String id = reclaimed;
             int tablesLeft = count(da.level(), plot, Blocks.CRAFTING_TABLE, -3, -1, -3, 3, 2, 3);
-            String errA = lastError(da.status().slots().craft());
+            Responses.ActionSnapshot<Object> ended = da.ending(id);
             assertFalse(da.busy(), "craft did not terminate after reclaim");
-            assertEquals(
-                    0,
-                    tablesLeft,
-                    "placed crafting_table was abandoned (gap #276): " + tablesLeft + " still standing near the bot");
-            // A craft that fails here is a real regression, not an expected outcome, so it is checked as one.
-            assertNull(errA, "the 3×3 craft failed: " + errA);
-            assertTrue(
-                    Staging.countItem(da.player(), Items.WOODEN_PICKAXE) >= 1,
-                    "craft reported no error but "
-                            + "produced no pickaxe — the table was placed, used and reclaimed without anything being made");
-            // Bot A off the tick list, so it stands still while bot B works.
+            assertEquals(0, tablesLeft, "the placed table still stands: " + ended);
+            assertEquals(1, Staging.countItem(da.player(), Items.CRAFTING_TABLE), "the table is not back in the bag");
+            assertEquals(1, Staging.countItem(da.player(), Items.WOODEN_PICKAXE), "no pickaxe made: " + ended);
+            GatherContracts.Station table = station(ended);
+            assertTrue(table.placed() && table.reclaimed(), "the result does not say it reclaimed: " + ended);
+            // Bot A off the tick list, so it stands still while the others work.
             da.park();
         });
 
-        // (B) SAFETY CRUX: a table already STANDING is borrowed, never broken.
+        // (B) Not asked: the table it placed stays, where the result says.
+        plot.fill(26, 0, -2, 30, 0, 2, Blocks.STONE);
+        SceneBot dc = SceneBot.spawn(game, plot, 28, 1, 0);
+        dc.give(Items.CRAFTING_TABLE, 1).give(Items.OAK_PLANKS, 3).give(Items.STICK, 2);
+        String kept = game.onServer(s -> dc.craft(MINECRAFT_WOODEN_PICKAXE, 1).actionId());
+        game.await().within(600).as("the keeping craft ends").until(() -> !dc.busy());
+        game.runOnServer(s -> {
+            String id = kept;
+            Responses.ActionSnapshot<Object> ended = dc.ending(id);
+            GatherContracts.Station table = station(ended);
+            BlockPos at = Positions.blockPos(table.pos());
+            assertTrue(table.placed() && !table.reclaimed(), "the result misreports the table: " + ended);
+            assertTrue(dc.level().getBlockState(at).is(Blocks.CRAFTING_TABLE), "no table where it says: " + ended);
+            dc.park();
+        });
+
+        // (C) A table already standing is borrowed, never broken, even when asked to reclaim.
         plot.fill(14, 0, -2, 18, 0, 2, Blocks.STONE);
         plot.place(17, 1, 0, Blocks.CRAFTING_TABLE); // within reach
         BlockPos preExisting = plot.at(17, 1, 0);
         SceneBot db = SceneBot.spawn(game, plot, 16, 1, 0);
         db.give(Items.OAK_PLANKS, 3).give(Items.STICK, 2); // NO table item
+        String borrowed =
+                game.onServer(s -> db.craft(MINECRAFT_WOODEN_PICKAXE, 1, true).actionId());
+        game.await().within(600).as("the borrowing craft ends").until(() -> !db.busy());
         game.runOnServer(s -> {
-            db.craft(MINECRAFT_WOODEN_PICKAXE, 1);
-            db.tickUntilIdle(400);
+            String id = borrowed;
             assertTrue(
                     db.level().getBlockState(preExisting).is(Blocks.CRAFTING_TABLE),
-                    "reclaim BROKE a pre-existing "
-                            + "table it only borrowed (placedTable must never be set from findTable) at "
-                            + preExisting);
+                    "reclaim broke a table it only borrowed at " + preExisting);
+            GatherContracts.Station table = station(db.ending(id));
+            assertTrue(!table.placed() && !table.reclaimed(), "the result calls the borrowed table its own");
         });
     }
 
-    private static void assertNull(String value, String message) {
-        if (value != null) {
-            fail(message);
+    /**
+     * A smelt asked to reclaim takes the furnace it placed back with a pickaxe; with none it leaves it standing rather
+     * than break it into nothing, and says why.
+     */
+    @Test
+    void serverSmeltFurnaceReclaim(Game game, @Plot.Centered @Plot.Size(x = 48, y = 16, z = 16) Plot plot) {
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
+        plot.fill(-2, 0, -2, 2, 0, 2, Blocks.STONE);
+        plot.fill(14, 0, -2, 18, 0, 2, Blocks.STONE);
+        SceneBot withPick = SceneBot.spawn(game, plot, 0, 1, 0);
+        withPick.give(Items.FURNACE, 1)
+                .give(Items.RAW_IRON, 1)
+                .give(Items.COAL, 1)
+                .give(Items.WOODEN_PICKAXE, 1);
+        SceneBot bare = SceneBot.spawn(game, plot, 16, 1, 0);
+        bare.give(Items.FURNACE, 1).give(Items.RAW_IRON, 1).give(Items.COAL, 1);
+        String took = game.onServer(
+                s -> withPick.smelt("minecraft:raw_iron", 1, null, true).actionId());
+        String left = game.onServer(
+                s -> bare.smelt("minecraft:raw_iron", 1, null, true).actionId());
+        game.await().within(1200).as("both smelts end").until(() -> !withPick.busy() && !bare.busy());
+
+        Responses.ActionSnapshot<Object> tookEnd = game.onServer(s -> withPick.ending(took));
+        assertEquals(1, withPick.count(Items.IRON_INGOT), "no ingot: " + tookEnd);
+        assertEquals(1, withPick.count(Items.FURNACE), "the furnace is not back in the bag: " + tookEnd);
+        assertTrue(station(tookEnd).reclaimed(), "the result does not say it reclaimed: " + tookEnd);
+
+        Responses.ActionSnapshot<Object> leftEnd = game.onServer(s -> bare.ending(left));
+        GatherContracts.Station furnace = station(leftEnd);
+        BlockPos at = Positions.blockPos(furnace.pos());
+        boolean stands = game.onServer(s -> bare.level().getBlockState(at).is(Blocks.FURNACE));
+        assertTrue(stands, "a furnace with no pickaxe to take it was broken: " + leftEnd);
+        assertTrue(!furnace.reclaimed() && furnace.note().isPresent(), "the result does not say why: " + leftEnd);
+    }
+
+    /** The station a craft or smelt's result names; fails the test when it ended otherwise or named none. */
+    private static GatherContracts.Station station(Responses.ActionSnapshot<Object> ended) {
+        if (ended instanceof Responses.Succeeded<Object> done) {
+            Optional<GatherContracts.Station> s = switch (done.result()) {
+                case GatherContracts.Crafted c -> c.station();
+                case GatherContracts.Smelted m -> m.station();
+                default -> Optional.empty();
+            };
+            if (s.isPresent()) {
+                return s.get();
+            }
         }
+        throw new AssertionError("no station in " + ended);
     }
 
     /**
@@ -409,11 +473,11 @@ class StationTest {
 
     /**
      * Gap#61: a bot in a 1-deep hole must place a crafting table on the hole RIM (dy=+1), not report "no placeable
-     * spot". {@code craftReclaimTable} pinned OFF so the placed table survives and can be asserted in the world.
+     * spot". The craft leaves the table it placed, so it can be asserted in the world.
      */
     @Test
     void serverCraftTableHoleRim(Game game, @Plot.Centered Plot plot) {
-        Settings.pin(game).set(NAVIGATOR_DEBUG, false).set("craftReclaimTable", false);
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
         holeRig(plot);
         SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
         bot.give(Items.CRAFTING_TABLE, 1).give(Items.OAK_PLANKS, 3).give(Items.STICK, 2);
@@ -435,7 +499,7 @@ class StationTest {
      */
     @Test
     void serverCraftTableBesidePadsOnly(Game game, @Plot.Centered Plot plot) {
-        Settings.pin(game).set(NAVIGATOR_DEBUG, false).set("craftReclaimTable", false);
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
         plot.fill(-3, 0, -3, 3, 1, 3, Blocks.STONE);
         plot.fill(-2, 1, -2, 2, 1, 2, Blocks.WATER);
         plot.fill(0, 1, 0, 0, 2, 0, Blocks.STONE); // the pillar the bot stands on

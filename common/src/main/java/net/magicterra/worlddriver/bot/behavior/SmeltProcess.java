@@ -92,6 +92,14 @@ public final class SmeltProcess implements BotProcess {
 
     private BlockPos furnacePos;
 
+    private BlockPos placedFurnace; // the furnace this smelt placed, and the only one reclaim may break
+
+    private final boolean reclaim; // take back a furnace this smelt placed
+
+    private StationReclaim reclaiming;
+
+    private boolean stranded; // the failure left items in the furnace that the bag had no room for
+
     private int targetOut;
 
     private int inputTries;
@@ -143,7 +151,8 @@ public final class SmeltProcess implements BotProcess {
         SMELT_WAIT,
         COLLECT,
         DONE,
-        FAIL
+        FAIL,
+        RECLAIM
     }
 
     /** A partial smelt ends in DONE with {@link #error} set, and it is still short of what was asked. */
@@ -152,11 +161,15 @@ public final class SmeltProcess implements BotProcess {
         return error;
     }
 
-    /** Creates a smelt of {@code count} items of {@code input}, fuelled by {@code fuelId} or any inventory fuel. */
-    public SmeltProcess(String input, int count, String fuelId) {
+    /**
+     * Creates a smelt of {@code count} items of {@code input}, fuelled by {@code fuelId} or any inventory fuel, taking
+     * back a furnace it places when {@code reclaim}.
+     */
+    public SmeltProcess(String input, int count, String fuelId, boolean reclaim) {
         this.input = input;
         this.count = Math.max(1, count);
         this.fuelId = fuelId == null || fuelId.isBlank() ? null : fuelId.trim();
+        this.reclaim = reclaim;
     }
 
     @Override
@@ -202,62 +215,77 @@ public final class SmeltProcess implements BotProcess {
             case LOAD -> load(p);
             case SMELT_WAIT -> smeltWait(p);
             case COLLECT -> collect(p, s);
+            case RECLAIM -> {
+                // Taking the furnace back never turns a smelt into a failure, nor clears the one it reports.
+                if (!reclaiming.tick(a, p, blocks, w)) {
+                    return false;
+                }
+                s.smelt.reset();
+                return true;
+            }
             default -> {}
         }
 
         if (st == St.DONE) {
             menus.closeContainer();
+            if (beginReclaim(p, lvl)) {
+                return false;
+            }
             s.smelt.reset();
             return true;
         }
         if (st == St.FAIL) {
-            // Devil-bench iron ep-015: LOAD shift-clicks the ore in BEFORE the
-            // fuel check can fail, and the fail path closed the menu with the
-            // ore still inside — 3 raw iron stranded in the furnace, silently
-            // gone from the inventory, re-mined from scratch. On any failure
-            // with the furnace still open, sweep all three slots back first
-            // (same rationale as the COLLECT sweep, gap#64③).
-            String before = "no menu";
-            String after = before;
-            // Not from beyond reach: a sweep from there is a take no player could make.
-            if (p.containerMenu instanceof AbstractFurnaceMenu m && atTheFurnace(p)) {
-                before = slotSummary(m);
-                for (int slot : new int[] {
-                    AbstractFurnaceMenu.RESULT_SLOT, AbstractFurnaceMenu.INGREDIENT_SLOT, AbstractFurnaceMenu.FUEL_SLOT
-                }) {
-                    if (!m.getSlot(slot).getItem().isEmpty()) {
-                        menus.containerClick(m.containerId, slot, 0, ClickType.QUICK_MOVE);
-                    }
-                }
-                after = slotSummary(m);
-                // A sweep that returns nothing is not tidy-up, it is a SECOND loss on top of the
-                // first: QUICK_MOVE is a no-op when the bag has no room for what comes back
-                // (AbstractFurnaceMenu.quickMoveStack → moveItemStackTo returns false and moves
-                // nothing), so the ore this run mined stays sealed in the furnace. Unsaid, that
-                // reads downstream as "the mine produced nothing".
-                if (!m.getSlot(AbstractFurnaceMenu.RESULT_SLOT).getItem().isEmpty()
-                        || !m.getSlot(AbstractFurnaceMenu.INGREDIENT_SLOT)
-                                .getItem()
-                                .isEmpty()) {
-                    error = error + "; items are still in the furnace and cannot be taken back (" + after
-                            + ", free inventory slots " + freeSlots(p) + ')';
-                }
-            }
-            LOG.info(
-                    "[smelt] FAIL: {} furnace={} target={}× {} slots {} -> {} free={}",
-                    error,
-                    furnacePos,
-                    targetOut,
-                    input,
-                    before,
-                    after,
-                    freeSlots(p));
+            sweepOnFailure(p);
             menus.closeContainer();
             s.smelt.lastError = error;
+            if (beginReclaim(p, lvl)) {
+                return false;
+            }
             s.smelt.reset();
             return true;
         }
         return false;
+    }
+
+    /**
+     * Takes back what the open furnace holds before a failure closes it: LOAD shift-clicks the ore in before the fuel
+     * check can fail, and closing the menu then left 3 raw iron in the furnace, gone from the inventory unsaid.
+     */
+    private void sweepOnFailure(Player p) {
+        String before = "no menu";
+        String after = before;
+        // Not from beyond reach: a sweep from there is a take no player could make.
+        if (p.containerMenu instanceof AbstractFurnaceMenu m && atTheFurnace(p)) {
+            before = slotSummary(m);
+            for (int slot : new int[] {
+                AbstractFurnaceMenu.RESULT_SLOT, AbstractFurnaceMenu.INGREDIENT_SLOT, AbstractFurnaceMenu.FUEL_SLOT
+            }) {
+                if (!m.getSlot(slot).getItem().isEmpty()) {
+                    menus.containerClick(m.containerId, slot, 0, ClickType.QUICK_MOVE);
+                }
+            }
+            after = slotSummary(m);
+            // A sweep that returns nothing is not tidy-up, it is a SECOND loss on top of the
+            // first: QUICK_MOVE is a no-op when the bag has no room for what comes back
+            // (AbstractFurnaceMenu.quickMoveStack → moveItemStackTo returns false and moves
+            // nothing), so the ore this run mined stays sealed in the furnace. Unsaid, that
+            // reads downstream as "the mine produced nothing".
+            if (!m.getSlot(AbstractFurnaceMenu.RESULT_SLOT).getItem().isEmpty()
+                    || !m.getSlot(AbstractFurnaceMenu.INGREDIENT_SLOT).getItem().isEmpty()) {
+                error = error + "; items are still in the furnace and cannot be taken back (" + after
+                        + ", free inventory slots " + freeSlots(p) + ')';
+                stranded = true;
+            }
+        }
+        LOG.info(
+                "[smelt] FAIL: {} furnace={} target={}× {} slots {} -> {} free={}",
+                error,
+                furnacePos,
+                targetOut,
+                input,
+                before,
+                after,
+                freeSlots(p));
     }
 
     private void init(Body a, Player p, Level lvl) {
@@ -727,7 +755,35 @@ public final class SmeltProcess implements BotProcess {
     }
 
     private BlockPos placeFurnace(Body a, Player p, Level lvl) {
-        return PlaceNearby.place(a, equipment, blocks, p, lvl, Items.FURNACE, Blocks.FURNACE, "smelt");
+        BlockPos cell = PlaceNearby.place(a, equipment, blocks, p, lvl, Items.FURNACE, Blocks.FURNACE, "smelt");
+        // The only furnace reclaim may break: one found standing belongs to someone.
+        if (cell != null) {
+            placedFurnace = cell;
+        }
+        return cell;
+    }
+
+    /** The furnace the smelt used, or null when it never got one. */
+    public StationReclaim.Used furnace() {
+        return furnacePos == null
+                ? null
+                : StationReclaim.used(furnacePos, furnacePos.equals(placedFurnace), reclaiming);
+    }
+
+    /**
+     * Enter RECLAIM if asked to and we placed a furnace that still stands and holds nothing we could not take out:
+     * breaking it would spill those onto a bag with no room for them.
+     */
+    private boolean beginReclaim(Player p, Level lvl) {
+        if (!reclaim || reclaiming != null || stranded || placedFurnace == null) {
+            return false;
+        }
+        if (!lvl.getBlockState(placedFurnace).is(Blocks.FURNACE)) {
+            return false;
+        }
+        reclaiming = StationReclaim.start(p, equipment, placedFurnace, Blocks.FURNACE, Items.FURNACE);
+        st = St.RECLAIM;
+        return true;
     }
 
     // Every failure that concerns the furnace says "furnace": wd.serverSmeltStationOpens reads

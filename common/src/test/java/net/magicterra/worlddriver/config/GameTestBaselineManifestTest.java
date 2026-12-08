@@ -164,7 +164,6 @@ class GameTestBaselineManifestTest {
             entry("allowSwimEscapeBreak", "a water escape may break out"),
             entry("allowSwimEscapePlace", "a water escape may place to climb out"),
             entry("waterBucketScoop", "scoop the MLG water back after landing"),
-            entry("craftReclaimTable", "take back a crafting table the craft placed"),
 
             // client-side presentation and input coexistence — headless arenas never reach these
             entry("cameraSlew", "stream-grade camera smoothing"),
