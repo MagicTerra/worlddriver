@@ -38,9 +38,9 @@ import net.minecraft.world.item.Items;
  * cheapest way to turn its siblings green.
  *
  * <p>So a widening has to be per-caller, with a per-caller argument, and it needs a second method beside this one
- * rather than an edit to it — Tower and Bridge keep this reach. The other three (Build, BboxFill, Farm) have no scene
- * defending the limit and a decent case for the other answer, since for them the id is a REQUIREMENT from a
- * schematic/fill/replant rather than a preference; that case still has to be made and gated, not assumed.
+ * rather than an edit to it — Tower and Bridge keep this reach. Build reaches the bag: its schematic names each block,
+ * so the id is a requirement rather than a preference, and a build told "no white_bed" with the bed in slot 20 gave the
+ * cell up. BboxFill and Farm have the same case, still to be made and gated rather than assumed.
  *
  * <p><b>{@link #holdByIdFromAnywhere} is that second method</b>, added 2026-08-22 for the ladder's shaft-exit tower. It
  * exists because of a defect whose cause is NOT this scan's width: {@code BotInteract.swapFromMainInv} (which fetches

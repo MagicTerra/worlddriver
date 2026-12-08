@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A build takes its blocks from the bag and says why it skipped any.** `mc.bot.build` looked only in the hotbar, so a
+  bed or a stack of planks in the main inventory was reported missing and its cell given up. Every block the schematic
+  names now comes from anywhere in the inventory, and an incomplete build's failure lists each reason with its count.
 - **A dig no tool speeds up spares the tool in hand.** When nothing in the inventory digs a block faster or drops it
   where the hand would not, the bot digs with something that does not wear, or bare-handed, instead of with the sword
   it happened to hold; a walk clearing dirt with a stone sword in hand used to spend two points of durability a block.

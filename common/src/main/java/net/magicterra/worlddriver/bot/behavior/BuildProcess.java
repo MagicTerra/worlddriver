@@ -54,6 +54,8 @@ public final class BuildProcess implements BotProcess, Navigating {
 
     private int skipped;
 
+    private final Map<String, Integer> skipReasons = new LinkedHashMap<>(); // why each skipped cell was given up
+
     private String failure;
 
     private final Set<Integer> failedIdx = new HashSet<>();
@@ -230,7 +232,7 @@ public final class BuildProcess implements BotProcess, Navigating {
             LOG.info(
                     "[build] no stand the walk reaches can place any of the {} cells left; giving them up",
                     left.size());
-            skipped += left.size();
+            skip(left.size(), "no stand the walk reaches can place it");
             givenUp.addAll(left);
             return finish(st);
         }
@@ -255,9 +257,24 @@ public final class BuildProcess implements BotProcess, Navigating {
         st.builder.lastError = "done (placed=" + placed + ", skipped=" + skipped + ")";
         st.builder.reset();
         if (skipped > 0) {
-            failure = "incomplete: " + skipped + " of " + schematic.entries.size() + " blocks skipped";
+            failure = "incomplete: " + skipped + " of " + schematic.entries.size() + " blocks skipped (" + reasons()
+                    + ")";
         }
         return true;
+    }
+
+    /** {@code cells} cells given up, for {@code why}. */
+    private void skip(int cells, String why) {
+        skipped += cells;
+        skipReasons.merge(why, cells, Integer::sum);
+    }
+
+    /** Why the skipped cells were given up, each reason with how many, as the failure says it. */
+    private String reasons() {
+        StringBuilder out = new StringBuilder();
+        skipReasons.forEach((why, n) ->
+                out.append(out.isEmpty() ? "" : "; ").append(n).append(": ").append(why));
+        return out.toString();
     }
 
     private boolean tickToStand(
@@ -334,13 +351,17 @@ public final class BuildProcess implements BotProcess, Navigating {
         return false;
     }
 
-    /** Take the cell's block in hand and click its support face; a cell with no block in the hotbar is given up. */
+    /**
+     * Take the cell's block in hand, from anywhere in the inventory, and click its support face; a cell whose block the
+     * inventory does not hold is given up. The bag is in reach because the schematic names the block: placing it is
+     * what was asked, not a choice the build makes with the caller's things.
+     */
     private void place(Equipment equipment, BlockInteraction blocks, Level lvl, BuildStands.Placement pl) {
         String id = wanted.get(pl.cell());
-        if (!RegistryIds.registered(BuiltInRegistries.BLOCK, id) || !HeldItem.holdById(equipment, id)) {
+        if (!RegistryIds.registered(BuiltInRegistries.BLOCK, id) || !HeldItem.holdByIdFromAnywhere(equipment, id)) {
             LOG.info("[build] no {} to hold for {}; giving the cell up", id, CellText.of(pl.cell()));
             givenUp.add(pl.cell());
-            skipped++;
+            skip(1, "no " + id + " in the inventory");
             return;
         }
         blocks.placeOn(pl.support(), pl.face());
@@ -374,12 +395,7 @@ public final class BuildProcess implements BotProcess, Navigating {
             idx++;
         }
         if (idx >= schematic.entries.size()) {
-            st.builder.lastError = "done (placed=" + placed + ", skipped=" + skipped + ")";
-            st.builder.reset();
-            if (skipped > 0) {
-                failure = "incomplete: " + skipped + " of " + schematic.entries.size() + " blocks skipped";
-            }
-            return true;
+            return finish(st);
         }
         Schematic.Entry e = schematic.entries.get(idx);
         currentBlock = origin.offset(e.dx, e.dy, e.dz);
@@ -394,7 +410,7 @@ public final class BuildProcess implements BotProcess, Navigating {
         Placement pl = findPlacement(lvl, currentBlock);
         if (pl == null) {
             failedIdx.add(idx);
-            skipped++;
+            skip(1, "no face to place it against");
             idx++;
             return false;
         }
@@ -412,15 +428,16 @@ public final class BuildProcess implements BotProcess, Navigating {
         st.builder.pathStep = navigator.pathStep();
         if (s == Locomotor.Status.FAILED) {
             failedIdx.add(idx);
-            skipped++;
+            skip(1, "the walk to it failed");
             idx++;
             phase = Phase.NEXT;
             return false;
         }
         if (s.ended()) {
-            if (!HeldItem.holdById(equipment, schematic.entries.get(idx).blockId)) {
+            String id = schematic.entries.get(idx).blockId;
+            if (!HeldItem.holdByIdFromAnywhere(equipment, id)) {
                 failedIdx.add(idx);
-                skipped++;
+                skip(1, "no " + id + " in the inventory");
                 idx++;
                 phase = Phase.NEXT;
                 return false;
@@ -452,7 +469,7 @@ public final class BuildProcess implements BotProcess, Navigating {
         // FAIL that's harder to attribute.
         if (!RegistryIds.registered(BuiltInRegistries.BLOCK, wantId)) {
             failedIdx.add(idx);
-            skipped++;
+            skip(1, "no block is named " + wantId);
             idx++;
             phase = Phase.NEXT;
             return false;
@@ -502,7 +519,7 @@ public final class BuildProcess implements BotProcess, Navigating {
             p.setShiftKeyDown(false);
         } else if (placeTicks > PLACE_TIMEOUT_TICKS) {
             failedIdx.add(idx);
-            skipped++;
+            skip(1, "the block did not land in time");
             idx++;
             phase = Phase.NEXT;
             a.commandSneak(false);

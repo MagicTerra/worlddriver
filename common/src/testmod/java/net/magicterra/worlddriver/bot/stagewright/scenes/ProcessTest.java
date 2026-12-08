@@ -657,6 +657,49 @@ class ProcessTest {
         });
     }
 
+    /**
+     * A build takes the schematic's block out of the bag when the hotbar is full of other things, and a block the
+     * inventory does not hold at all is skipped with that reason in the failure.
+     */
+    @Test
+    void serverBuildReachesTheBag(Game game, @Plot.Centered Plot plot) {
+        Settings.pinUntimed(game).set(ALLOW_BREAK, false).set(ALLOW_PLACE, true).set(NAVIGATOR_DEBUG, false);
+        plot.fill(-1, 0, -1, 6, 0, 1, Blocks.DIRT);
+        BlockPos origin = plot.at(0, 0, 0);
+        BlockPos t1 = plot.at(2, 1, 0);
+        BlockPos t2 = plot.at(3, 1, 0);
+        BuildContracts.Blocks schem = new BuildContracts.Blocks(
+                4,
+                2,
+                1,
+                List.of("minecraft:cobblestone", "minecraft:stone_bricks"),
+                List.of(List.of(2, 1, 0, 0), List.of(3, 1, 0, 1)));
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        game.runOnServer(s -> {
+            for (int i = 0; i < 9; i++) {
+                slot(bot.player(), i, new ItemStack(Items.STICK));
+            }
+            slot(bot.player(), 20, new ItemStack(Blocks.COBBLESTONE, 64));
+            String id = Calls.started(
+                            "build",
+                            game.api(BotTaskBlockingApi::of)
+                                    .build(new BuildContracts.BuildParams(
+                                            bot.ref(), Targets.pos(origin), schem, false, 0)))
+                    .actionId();
+            bot.tickUntilIdle(400);
+            ServerLevel level = bot.level();
+            assertTrue(
+                    level.getBlockState(t1).is(Blocks.COBBLESTONE),
+                    "the cobblestone in the bag was not placed: t1=" + level.getBlockState(t1));
+            assertTrue(
+                    level.getBlockState(t2).isAir(), "a block the bot never had appeared: " + level.getBlockState(t2));
+            String ended = String.valueOf(bot.ending(id));
+            assertTrue(
+                    ended.contains("1: no minecraft:stone_bricks in the inventory"),
+                    "the build did not say why it skipped the stone bricks: " + ended);
+        });
+    }
+
     /** The body's eye→view clip raycast ({@code mc.debug.body} hands.lookingAt). */
     @Test
     void serverLookRaycast(Game game, @Plot.Centered Plot plot) {
