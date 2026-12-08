@@ -29,8 +29,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * What the client's real player stands on when a walk must build its own way up: a one-wide pit two deep in stone,
- * digging switched off, so the only way out is a pillar of two blocks. The hotbar used to be the only place the walk
- * looked, so wool there was spent while dirt sat in the bag; and nothing let a caller name what may be spent.
+ * digging switched off, so the only way out is to place a block and jump up from it. The hotbar used to be the only
+ * place the walk looked, so wool there was spent while dirt sat in the bag; and nothing let a caller name what may be
+ * spent.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -52,7 +53,7 @@ class ClientFootingTest {
         int dirt = ClientWalk.count(rig, Items.DIRT);
         game.check(c.end().ended() && onTop(rig, plot), "the walk did not climb out: " + c.end() + "; " + rig.where());
         game.check(wool == 6, "wool was spent with dirt in the bag: wool " + wool + ", dirt " + dirt);
-        game.check(dirt <= 28, "the pillar was not dirt: dirt " + dirt);
+        game.check(dirt < 30, "the pillar was not dirt: dirt " + dirt);
         Responses.ActionSnapshot<Object> ended = ending(client, c.actionId());
         List<GotoContracts.Placed> placed =
                 ended instanceof Responses.Succeeded<Object> done && done.result() instanceof GotoContracts.Trip trip
@@ -79,7 +80,7 @@ class ClientFootingTest {
         int cobble = ClientWalk.count(rig, Items.COBBLESTONE);
         game.check(end.ended() && onTop(rig, plot), "the walk did not climb out: " + end + "; " + rig.where());
         game.check(dirt == 30, "dirt was spent though footing named only cobblestone: dirt " + dirt);
-        game.check(cobble <= 8, "the pillar was not cobblestone: cobblestone " + cobble);
+        game.check(cobble < 10, "the pillar was not cobblestone: cobblestone " + cobble);
     }
 
     /** footing names wool and there is none: the walk finds no way out rather than spend the dirt. */

@@ -334,6 +334,9 @@ public final class ClientRig {
                 p.getInventory().items.set(i, stacks[i]);
             }
             p.getInventory().selected = 0;
+            // The client keeps its own selection; one left on another slot by the last scene would skip the slot
+            // packet the next hold sends, and the server would use slot 0 while the client holds another.
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(0));
             p.containerMenu.broadcastChanges();
         });
     }
