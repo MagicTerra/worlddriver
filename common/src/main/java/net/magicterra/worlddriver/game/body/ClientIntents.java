@@ -28,10 +28,10 @@ import net.minecraft.core.BlockPos;
  *       it back. The bot never had to hold the key for this; it only ever needed vanilla to stand aside while it drove.
  *   <li><b>Use.</b> {@link #holdUse} is the latch {@code keyUse} used to be. Vanilla's two {@code keyUse.isDown()}
  *       reads in {@code handleKeybinds} — the one that releases a held item when the key is up, and the one that starts
- *       a use while it is down — see {@code isDown() || useHeld()}. Everything downstream (the 4-tick right-click
- *       delay, {@code startUseItem}'s entity/block/air cascade, bow release on the falling edge) is vanilla's own code,
- *       unchanged; which is why the shield/heal/eat arbitration in {@code BotBrain.act} and
- *       {@code CombatChain#releaseUseKey} keep their shape.
+ *       a use while it is down — see {@code isDown() || useHeld()}. {@code startUseItem} then reads the crosshair as a
+ *       miss, so the item is used in the air as on the server body, never on a block or entity beside it. The rest (the
+ *       4-tick right-click delay, bow release on the falling edge) is vanilla's own code, unchanged; which is why the
+ *       shield/heal/eat arbitration in {@code BotBrain.act} and {@code CombatChain#releaseUseKey} keep their shape.
  * </ul>
  *
  * <p>{@link #holdDig} is bookkeeping only: it is what {@code Body.breakHeld()} answers and what the navigator's

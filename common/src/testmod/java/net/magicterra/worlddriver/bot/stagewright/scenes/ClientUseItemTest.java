@@ -1,0 +1,77 @@
+package net.magicterra.worlddriver.bot.stagewright.scenes;
+
+import static net.magicterra.worlddriver.api.methods.shared.Responses.SELF;
+
+import java.util.Optional;
+import java.util.Set;
+import net.magicterra.stagewright.test.Client;
+import net.magicterra.stagewright.test.Game;
+import net.magicterra.stagewright.test.Player;
+import net.magicterra.stagewright.test.Plot;
+import net.magicterra.stagewright.test.Requires;
+import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.interact.InteractBlockingApi;
+import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
+import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
+import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+/**
+ * A held use on the client's real player uses the item itself, whatever the crosshair rests on. The use key goes
+ * through vanilla's crosshair pass, which clicked the furnace in front of a hungry player on every press, so food in
+ * hand was never eaten.
+ */
+@Scene("wd.clientScenes")
+@Requires(Requires.Capability.CLIENT)
+@ResourceLock(ClientWalk.PLAYER)
+class ClientUseItemTest {
+
+    private static final int HOLD_TICKS = 100;
+
+    /** Long enough for the whole hold, so the call answers with how it ended. */
+    private static final int AWAIT_MS = 15_000;
+
+    @Test
+    void clientEatsWithAFurnaceUnderTheCrosshair(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 8, y = 8, z = 8) Plot plot) {
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        plot.place(0, 1, -1, Blocks.FURNACE);
+        BlockPos feet = plot.at(0, 1, 0);
+        ClientRig rig = ClientRig.adopt(game, client, player, feet, 180f);
+        rig.hold(ItemStack.EMPTY, new ItemStack(Items.MUTTON, 11));
+        rig.onServer(p -> {
+            p.getFoodData().setFoodLevel(6);
+            p.getFoodData().setSaturation(0f);
+            // Looking down onto the furnace's top, as a player standing beside one does.
+            p.teleportTo(p.serverLevel(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), 180f, 46f);
+            return null;
+        });
+        rig.sync(20);
+        Responses.ActionSnapshot<InteractContracts.HeldUse> ended = Calls.started(
+                "hold use with mutton",
+                client.api(InteractBlockingApi::of)
+                        .useItem(new InteractContracts.UseParams(
+                                SELF,
+                                Optional.of("minecraft:mutton"),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                InteractContracts.Hand.MAIN,
+                                false,
+                                false,
+                                Optional.of(new InteractContracts.Hold(Optional.of(HOLD_TICKS), true, false)),
+                                AWAIT_MS)));
+        int food = rig.onServer(p -> p.getFoodData().getFoodLevel());
+        game.check(
+                ended instanceof Responses.Succeeded<InteractContracts.HeldUse> done
+                        && done.result().ended() == InteractContracts.HoldEnd.CONSUMED,
+                "the hold did not end on eating: " + ended);
+        game.check(food > 6, "the mutton was not eaten: food " + food);
+    }
+}

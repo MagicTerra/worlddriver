@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **A held use on the client eats whatever the crosshair rests on.** `mc.bot.useItem` with `hold`, and the shield,
+  bow and eating that hold the use key, now use the item itself as the server body always did. On the client the key
+  went through vanilla's crosshair pass first, so a furnace or chest beside a hungry player took every press and the
+  food in hand was never eaten.
 - **A walk that fails with nothing to place says so.** The message reads `no path (expanded=N, no block to place)`
   when the body carried no block the walk could place, which is what a climb or a bridge needs; before, the caller saw
   a bare `no path` and had to guess at the terrain.

@@ -7,6 +7,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -59,6 +60,23 @@ abstract class MinecraftMixin {
     @SuppressWarnings("PMD.UnusedPrivateMethod") // Mixin calls it in place of the redirected call
     private boolean worlddriver$keyDownOrBotIntent(KeyMapping key) {
         return key.isDown() || (key == options.keyUse && ClientIntents.useHeld());
+    }
+
+    /**
+     * A use the bot holds is the item's own (eat, drink, draw, block), as on the server body, which starts it directly.
+     * Vanilla's pass would click whatever the crosshair rests on first: a furnace or a chest beside the body takes
+     * every press and the food is never eaten. So while only the bot holds use, the crosshair reads as a miss.
+     */
+    @Redirect(
+            method = "startUseItem()V",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/world/phys/HitResult;getType()Lnet/minecraft/world/phys/HitResult$Type;"))
+    @SuppressWarnings("PMD.UnusedPrivateMethod") // Mixin calls it in place of the redirected call
+    private HitResult.Type worlddriver$botUseInTheAir(HitResult hit) {
+        return ClientIntents.useHeld() && !options.keyUse.isDown() ? HitResult.Type.MISS : hit.getType();
     }
 
     /** The frame limiter's slack goes to the bot's path search; see {@link FrameSearchPump}. */
