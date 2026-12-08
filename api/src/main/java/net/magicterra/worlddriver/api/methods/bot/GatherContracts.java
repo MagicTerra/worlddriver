@@ -166,7 +166,12 @@ public final class GatherContracts {
             @Range(min = 0) int broken,
 
             @Doc("The blocks the walks placed, oldest first; the latest 256 when there were more.") @Length(max = 256)
-            List<GotoContracts.Placed> placed) {}
+            List<GotoContracts.BlockAt> placed,
+
+            @Doc("The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there "
+                    + "were more.")
+            @Length(max = 256)
+            List<GotoContracts.BlockAt> dug) {}
 
     // ------------------------------------------------------------------ craft
 

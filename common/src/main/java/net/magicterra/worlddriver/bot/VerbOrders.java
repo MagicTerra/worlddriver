@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.magicterra.worlddriver.api.game.Positions;
 import net.magicterra.worlddriver.api.methods.bot.BuildContracts;
@@ -66,7 +67,7 @@ import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.HandVerbs;
-import net.magicterra.worlddriver.game.body.Placements;
+import net.magicterra.worlddriver.game.observe.BlockMatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -78,6 +79,7 @@ import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What an order to one of the {@code mc.bot.*} verbs that start a process means, apart from which body carries it out:
@@ -126,9 +128,10 @@ public final class VerbOrders {
         }
         SearchProfile walks = new SearchProfile(
                 List.of(), CapabilityProfile.ALL, RouteParams.placing(p.place(), p.footing(), "/footing/"));
-        long mark = Placements.mark(self);
+        GotoOrders.Edits edits = GotoOrders.Edits.from(self);
         if (p.pos().isPresent()) {
-            MineCellProcess c = new MineCellProcess(blockPos(p.pos().get()), walks);
+            BlockPos cell = blockPos(p.pos().get());
+            MineCellProcess c = new MineCellProcess(cell, walks);
             // The reply echoes the request, as the area mine's does. A cell mine scans nothing, but its radius is
             // still the request's (1-64, default 16); a 0 here fell outside the reply's own range and turned a
             // finished break into internal_error.
@@ -140,8 +143,11 @@ public final class VerbOrders {
                             1,
                             p.radius(),
                             c.broken() ? 1 : 0,
-                            GotoOrders.placedSince(self, mark)));
+                            edits.placed(),
+                            edits.dug(e -> !e.pos().equals(cell))));
         }
+        List<Predicate<BlockState>> mined =
+                p.blocks().stream().map(BlockMatch::of).toList();
         MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius(), walks);
         return new Start<>(
                 m,
@@ -151,7 +157,14 @@ public final class VerbOrders {
                         p.quantity(),
                         p.radius(),
                         m.broken(),
-                        GotoOrders.placedSince(self, mark)));
+                        edits.placed(),
+                        edits.dug(e -> !minedBlock(mined, e.block()))));
+    }
+
+    /** Whether the block named {@code id} is one of the kinds a mine was asked for. */
+    private static boolean minedBlock(List<Predicate<BlockState>> mined, String id) {
+        BlockState s = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).defaultBlockState();
+        return mined.stream().anyMatch(m -> m.test(s));
     }
 
     /** The order to build a bunker: a body with no hands is refused. */

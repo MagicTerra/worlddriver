@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -754,7 +755,7 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
             // A replaceable cell (grass, snow) takes the block itself; any other gets it on the clicked face.
             BlockPos landed = replaceable ? clickBlock : clickBlock.relative(face);
             if (fp.level().getBlockState(landed).is(bi.getBlock())) {
-                Placements.record(fp, landed, bi.getBlock());
+                BlockEdits.PLACED.record(fp, landed, bi.getBlock());
             }
         }
         return true;
@@ -900,7 +901,7 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
             abortBreak();
             breakProgPos = cell.immutable();
             breakProg = 0f;
-            net.minecraft.world.level.block.state.BlockState before = fp.level().getBlockState(cell);
+            BlockState before = fp.level().getBlockState(cell);
             destroyAt(
                     () -> fp.gameMode.handleBlockBreakAction(
                             cell, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face, top, ++breakSequence),
@@ -908,7 +909,7 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
             // Broken by the start itself, a one-tick block or any block in creative. What is left can be water (kelp,
             // a waterlogged block), so "changed and now replaceable", not "air": a start that only changes the state
             // (redstone ore lighting up) is still a dig in progress. In creative the client then waits its cooldown.
-            net.minecraft.world.level.block.state.BlockState after = fp.level().getBlockState(cell);
+            BlockState after = fp.level().getBlockState(cell);
             if (after != before && after.canBeReplaced()) {
                 breakProgPos = null;
                 if (fp.isCreative()) {
@@ -963,7 +964,9 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
         // Drops matter at all because this player is meant to gather: a break that dropped nothing once left
         // MineProcess circling a drop that did not exist. In creative the game mode removes without dropping,
         // as it does for a player, so a scene that banks what it digs pins survival.
+        BlockState was = fp.level().getBlockState(target);
         breakIt.run();
+        BlockEdits.dug(fp, target, was, fp.level().getBlockState(target));
         if (soleBefore <= 0.0) {
             return;
         }

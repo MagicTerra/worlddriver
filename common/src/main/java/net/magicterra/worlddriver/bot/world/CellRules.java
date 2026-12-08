@@ -10,6 +10,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -176,6 +178,18 @@ public final class CellRules {
     }
 
     /**
+     * A block someone set up to use, which a walk must go round rather than through: a bed, a chest, a furnace, a
+     * crafting table, any block holding contents or a block entity, a villager's workstation. A walk that dug through
+     * the player's own bed in a corridor reported nothing but its arrival.
+     */
+    public static boolean isStation(BlockState s) {
+        return s.hasBlockEntity()
+                || s.is(Blocks.CRAFTING_TABLE)
+                || s.is(BlockTags.ANVIL)
+                || PoiTypes.forState(s).isPresent();
+    }
+
+    /**
      * The price of digging {@code s} at {@code p} with the best tool anywhere in the bot's inventory — all 36 slots,
      * because both executors ({@code BotInteract.selectBestToolFor}, {@code ServerPlayerBody.selectTool}) swap a bag
      * tool up before they dig. Follows vanilla {@code BlockState.getDestroyProgress}: a block that needs no tool is
@@ -199,6 +213,9 @@ public final class CellRules {
         }
         if (!s.getFluidState().isEmpty()) {
             return Double.POSITIVE_INFINITY; // never "break" a fluid
+        }
+        if (isStation(s)) {
+            return Double.POSITIVE_INFINITY;
         }
         float hardness = s.getDestroySpeed(lvl, p);
         if (hardness < 0) {

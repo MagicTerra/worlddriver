@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A walk goes round a player's things and says what it dug.** Pathfinding prices a bed, a chest or any other block
+  holding a block entity, a crafting table, an anvil and a villager's workstation as unbreakable, so a walk goes round
+  it or finds no path; a walk through a corridor used to dig out the player's own bed. The results of `mc.bot.goto`
+  and `mc.bot.mine` carry `dug`, the blocks the walks broke and where, beside `placed`; a mine leaves out the blocks it
+  was asked to mine. The type `placed` lists is now named `BlockAt`.
 - **A craft and a smelt leave their station and say where it is.** A crafting table `mc.bot.craft` places, and a
   furnace `mc.bot.smelt` places, now stay where they stood; each result's `station` gives the position, whether the
   order placed it and whether it took it back. `reclaim: true` breaks a station the order placed and walks onto its

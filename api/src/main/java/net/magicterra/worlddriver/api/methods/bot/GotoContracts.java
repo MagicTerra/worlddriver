@@ -401,12 +401,17 @@ public final class GotoContracts {
             @Doc("The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were "
                     + "more.")
             @Length(max = 256)
-            List<Placed> placed)
+            List<BlockAt> placed,
+
+            @Doc("The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never "
+                    + "breaks a bed, a container, a furnace, a crafting table or another block made to be used.")
+            @Length(max = 256)
+            List<BlockAt> dug)
             implements Result {}
 
-    /** A block a walk placed: where, and which. */
-    @Named("PlacedBlock")
-    public record Placed(BlockPosition pos, @ResourceId String block) {}
+    /** A block a walk placed or broke: where, and which. */
+    @Named("BlockAt")
+    public record BlockAt(BlockPosition pos, @ResourceId String block) {}
 
     /** A mob that sees a segment: its entity id, its type, and the segment's length in cells. */
     @Named("Exposure")

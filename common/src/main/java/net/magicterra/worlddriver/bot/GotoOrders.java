@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.magicterra.worlddriver.api.action.ActionHandle;
 import net.magicterra.worlddriver.api.game.Mover;
@@ -21,7 +22,7 @@ import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
 import net.magicterra.worlddriver.bot.behavior.RouteEvents;
 import net.magicterra.worlddriver.bot.rules.Goal;
-import net.magicterra.worlddriver.game.body.Placements;
+import net.magicterra.worlddriver.game.body.BlockEdits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,8 +35,8 @@ import net.minecraft.world.entity.player.Player;
  * <p>No client type here, for the reason {@link GoalResolver} gives.
  */
 public final class GotoOrders {
-    /** The most placed blocks a result lists. */
-    private static final int PLACED_LISTED = 256;
+    /** The most placed or dug blocks a result lists. */
+    private static final int EDITS_LISTED = 256;
 
     private GotoOrders() {}
 
@@ -46,20 +47,40 @@ public final class GotoOrders {
     public record Start(BotProcess process, Supplier<Trip> trip) implements Order {}
 
     /**
-     * The trip a walk by {@code self} reports: these fields, and the blocks {@code self} placed from now until the
-     * supplier is read.
+     * The trip a walk by {@code self} reports: these fields, and the blocks {@code self} placed and broke from now
+     * until the supplier is read.
      */
     public static Supplier<Trip> trip(
             LivingEntity self, String goal, int via, Travel travel, Optional<GotoContracts.Adoption> plan) {
-        long mark = Placements.mark(self);
-        return () -> new Trip(goal, via, travel, plan, placedSince(self, mark));
+        Edits edits = Edits.from(self);
+        return () -> new Trip(goal, via, travel, plan, edits.placed(), edits.dug(e -> true));
     }
 
-    /** What {@code self} placed after {@code mark}, as a result lists it. */
-    public static List<GotoContracts.Placed> placedSince(LivingEntity self, long mark) {
-        return Placements.since(self, mark, PLACED_LISTED).stream()
-                .map(p -> new GotoContracts.Placed(Positions.position(p.pos()), p.block()))
-                .toList();
+    /** Where {@code body}'s logs of placed and broken blocks stood when an order started. */
+    public record Edits(LivingEntity body, long placedMark, long brokenMark) {
+        /** {@code body}'s logs as they stand now. */
+        public static Edits from(LivingEntity body) {
+            return new Edits(body, BlockEdits.PLACED.mark(body), BlockEdits.BROKEN.mark(body));
+        }
+
+        /** What the body placed since, as a result lists it. */
+        public List<GotoContracts.BlockAt> placed() {
+            return listed(BlockEdits.PLACED.since(body, placedMark, EDITS_LISTED), e -> true);
+        }
+
+        /** What the body broke since and {@code keep} lets through, as a result lists it. */
+        public List<GotoContracts.BlockAt> dug(Predicate<BlockEdits.Edit> keep) {
+            return listed(BlockEdits.BROKEN.since(body, brokenMark, Integer.MAX_VALUE), keep);
+        }
+
+        private static List<GotoContracts.BlockAt> listed(
+                List<BlockEdits.Edit> edits, Predicate<BlockEdits.Edit> keep) {
+            List<GotoContracts.BlockAt> out = edits.stream()
+                    .filter(keep)
+                    .map(e -> new GotoContracts.BlockAt(Positions.position(e.pos()), e.block()))
+                    .toList();
+            return out.size() <= EDITS_LISTED ? out : List.copyOf(out.subList(out.size() - EDITS_LISTED, out.size()));
+        }
     }
 
     /** Work beside the held process, a preview: {@code launcher} takes the admitted action and ends it. */

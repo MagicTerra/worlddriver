@@ -104,9 +104,12 @@ public final class BotInteract {
         // creative) would go one per tick where a held button goes one per six. continueDestroyBlock
         // is what counts it down; burning it before the cell is reached is Digging.preDigNextBreak's
         // job (live cliff stair cuts: 9 ticks for a 3-tick grass block).
+        BlockState was = mc.level.getBlockState(cell);
         final boolean ok = mc.gameMode.isDestroying() || mc.gameMode.destroyDelay > 0
                 ? mc.gameMode.continueDestroyBlock(cell, face)
                 : mc.gameMode.startDestroyBlock(cell, face);
+        // The client removes the block the moment its break completes, before the server confirms it.
+        BlockEdits.dug(p, cell, was, mc.level.getBlockState(cell));
         drivenAtTick = p.tickCount;
         if (ok) {
             p.swing(InteractionHand.MAIN_HAND);
@@ -369,7 +372,7 @@ public final class BotInteract {
                 // A replaceable cell (grass, snow) takes the block itself; any other gets it on the clicked face.
                 BlockPos landed = replaceable ? clickBlock : clickBlock.relative(face);
                 if (p.level().getBlockState(landed).is(bi.getBlock())) {
-                    Placements.record(p, landed, bi.getBlock());
+                    BlockEdits.PLACED.record(p, landed, bi.getBlock());
                 }
             }
         }

@@ -56,7 +56,7 @@ class ClientFootingTest {
         game.check(wool == 6, "wool was spent with dirt in the bag: wool " + wool + ", dirt " + dirt);
         game.check(dirt < 30, "the pillar was not dirt: dirt " + dirt);
         Responses.ActionSnapshot<Object> ended = ending(client, c.actionId());
-        List<GotoContracts.Placed> placed =
+        List<GotoContracts.BlockAt> placed =
                 ended instanceof Responses.Succeeded<Object> done && done.result() instanceof GotoContracts.Trip trip
                         ? trip.placed()
                         : List.of();

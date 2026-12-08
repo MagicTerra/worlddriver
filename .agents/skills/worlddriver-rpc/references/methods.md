@@ -1370,7 +1370,7 @@ interface PlanAdoption {
     /** Why the preview's route was not taken. */
     reason?: string;
 }
-interface PlacedBlock { pos: BlockPosition; block: string; }
+interface BlockAt { pos: BlockPosition; block: string; }
 interface Exposure { id: number; type: string; cells: number; }
 interface SegmentRisk { exposedTo: Exposure[]; nearestMob?: number; regions: string[]; }
 interface RiskSegment {
@@ -1422,7 +1422,9 @@ type ActionResult =
         /** Present when the walk was started by planId. */
         plan?: PlanAdoption;
         /** The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were more. */
-        placed: PlacedBlock[];
+        placed: BlockAt[];
+        /** The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never breaks a bed, a container, a furnace, a crafting table or another block made to be used. */
+        dug: BlockAt[];
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */
@@ -1447,7 +1449,9 @@ type ActionResult =
         radius: number;
         broken: number;
         /** The blocks the walks placed, oldest first; the latest 256 when there were more. */
-        placed: PlacedBlock[];
+        placed: BlockAt[];
+        /** The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there were more. */
+        dug: BlockAt[];
     }
     | { kind: 'craft';
         item: string;
@@ -2069,7 +2073,9 @@ type GotoResult =
         /** Present when the walk was started by planId. */
         plan?: PlanAdoption;
         /** The blocks the walk placed to stand on or to cross, oldest first; the latest 256 when there were more. */
-        placed: PlacedBlock[];
+        placed: BlockAt[];
+        /** The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never breaks a bed, a container, a furnace, a crafting table or another block made to be used. */
+        dug: BlockAt[];
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */
@@ -2185,7 +2191,9 @@ type MineResult =
         radius: number;
         broken: number;
         /** The blocks the walks placed, oldest first; the latest 256 when there were more. */
-        placed: PlacedBlock[];
+        placed: BlockAt[];
+        /** The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there were more. */
+        dug: BlockAt[];
     };
 type MineAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
