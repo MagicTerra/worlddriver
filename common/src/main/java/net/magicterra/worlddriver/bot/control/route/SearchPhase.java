@@ -645,7 +645,9 @@ public final class SearchPhase {
             p.setSprinting(false);
             return TickStep.WALKING;
         }
-        nav.error = "no path (expanded=" + res.expanded() + ")";
+        // A climb or a bridge is impossible with nothing to place; saying so spares the caller guessing at terrain.
+        nav.error = "no path (expanded=" + res.expanded()
+                + (world.placeableBlockCount() == 0 ? ", no block to place" : "") + ")";
         return nav.terminalReport(
                 TickStep.FAILED, PathTrace.Outcome.NO_PATH, nav.error, "failed:" + nav.error, p.blockPosition());
     }

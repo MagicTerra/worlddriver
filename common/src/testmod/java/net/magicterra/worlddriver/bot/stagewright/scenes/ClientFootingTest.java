@@ -135,6 +135,60 @@ class ClientFootingTest {
         game.check(logs == 8, "the plug spent logs: " + logs + " left");
     }
 
+    /**
+     * A climb to a height on open ground inside a hard column leash, the only blocks in the bag: the walk used to count
+     * the hotbar alone, so with an empty hotbar it reported no path while cobblestone sat a slot away.
+     */
+    @Test
+    void clientLeashedClimbTakesBlocksFromTheBag(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 16) Plot plot) {
+        ClientRig rig = ground(game, client, player, plot, new ItemStack(Items.COBBLESTONE, 16));
+        Climbed c = leashedClimb(rig, plot);
+        int cobble = ClientWalk.count(rig, Items.COBBLESTONE);
+        game.check(
+                rig.onServer(p -> p.getY() >= plot.at(0, 6, 0).getY() - 0.05),
+                "the climb stopped: " + c.end() + "; " + rig.where());
+        game.check(cobble <= 11, "the climb did not spend the bag's cobblestone: cobblestone " + cobble);
+    }
+
+    /** The same climb with nothing to place fails, and its message says that is why. */
+    @Test
+    void clientLeashedClimbWithNoBlockSaysSo(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 16) Plot plot) {
+        ClientRig rig = ground(game, client, player, plot, ItemStack.EMPTY);
+        Climbed c = leashedClimb(rig, plot);
+        Responses.ActionSnapshot<Object> ended = ending(rig.client(), c.actionId());
+        game.check(
+                ended instanceof Responses.Failed<Object> failed
+                        && failed.message().contains("no block to place"),
+                "the failure does not say there was no block: " + ended);
+    }
+
+    /** Stone ground with the player on it holding a sword, {@code bag} in a bag slot, digging off. */
+    private static ClientRig ground(Game game, Client client, Player player, Plot plot, ItemStack bag) {
+        plot.fill(-6, -2, -6, 6, 0, 6, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        ItemStack[] slots = new ItemStack[BAG_SLOT + 1];
+        java.util.Arrays.fill(slots, ItemStack.EMPTY);
+        slots[0] = new ItemStack(Items.STONE_SWORD);
+        slots[BAG_SLOT] = bag;
+        rig.hold(slots);
+        rig.settings().set(Map.of("allowBreak", false, "allowPlace", true));
+        rig.sync(20);
+        return rig;
+    }
+
+    /** Up five blocks, held within three of the start column. */
+    private static Climbed leashedClimb(ClientRig rig, Plot plot) {
+        BlockPos start = plot.at(0, 1, 0);
+        return climb(
+                rig,
+                Targets.level(plot.at(0, 6, 0).getY()),
+                Optional.of(Routes.plain()
+                        .leashColumn(start.getX(), start.getZ(), 3)
+                        .build()));
+    }
+
     /** The pit, the player at its bottom holding {@code hand} in slot 0 and {@code bag} in slot 20, digging off. */
     private static ClientRig pit(Game game, Client client, Player player, Plot plot, ItemStack hand, ItemStack bag) {
         plot.fill(-4, 0, -4, 4, 2, 4, Blocks.STONE);
@@ -163,13 +217,17 @@ class ClientFootingTest {
 
     /** Walk to the rim two cells east of the pit, under {@code route}. */
     private static Climbed climb(ClientRig rig, Plot plot, Optional<RouteContracts.Route> route) {
-        GotoContracts.Target rim = Targets.block(plot.at(2, 3, 0));
+        return climb(rig, Targets.block(plot.at(2, 3, 0)), route);
+    }
+
+    /** Walk to {@code target} under {@code route}. */
+    private static Climbed climb(ClientRig rig, GotoContracts.Target target, Optional<RouteContracts.Route> route) {
         String id = Calls.started(
-                        "goto the rim",
+                        "goto " + target,
                         rig.tasks()
                                 .goTo(new GotoContracts.Params(
                                         SELF,
-                                        Optional.of(rim),
+                                        Optional.of(target),
                                         false,
                                         route,
                                         Optional.empty(),

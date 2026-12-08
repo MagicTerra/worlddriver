@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **A walk that fails with nothing to place says so.** The message reads `no path (expanded=N, no block to place)`
+  when the body carried no block the walk could place, which is what a climb or a bridge needs; before, the caller saw
+  a bare `no path` and had to guess at the terrain.
 - **`mc.bot.bunker` seals with the dirt it dug.** The plug waits up to two seconds for the drops around it to reach
   the bag before it picks a block. It used to pick at once, while the shaft's dirt still lay on the ground: with a
   `buildBlockWhitelist` naming dirt and stone it found nothing and ended unsealed, and without one it spent logs.

@@ -153,6 +153,11 @@ public final class Routes {
         return leash(new RouteContracts.EntityAnchor(entity), radius, hard, weight);
     }
 
+    /** Keep every cell within {@code radius} of the column at {@code x}, {@code z}, at any height. */
+    public Routes leashColumn(int x, int z, double radius) {
+        return leash(new RouteContracts.ColumnAnchor(x, z), radius, true, 0);
+    }
+
     private Routes leash(RouteContracts.LeashAnchor anchor, double radius, boolean hard, double weight) {
         Route b = current();
         return with(new Route(
