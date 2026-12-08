@@ -848,6 +848,7 @@ public final class BotBrain {
                 process,
                 GotoOrders.trip(
                         self,
+                        process,
                         plan.goals.get(plan.goals.size() - 1).toString(),
                         plan.goals.size() - 1,
                         GotoContracts.Travel.WALK,

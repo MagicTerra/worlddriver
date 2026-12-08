@@ -20,6 +20,7 @@ import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
 import net.magicterra.worlddriver.bot.behavior.BotProcess;
 import net.magicterra.worlddriver.bot.behavior.Intent;
 import net.magicterra.worlddriver.bot.behavior.IntentProcess;
+import net.magicterra.worlddriver.bot.behavior.Navigating;
 import net.magicterra.worlddriver.bot.behavior.RouteEvents;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.game.body.BlockEdits;
@@ -47,13 +48,26 @@ public final class GotoOrders {
     public record Start(BotProcess process, Supplier<Trip> trip) implements Order {}
 
     /**
-     * The trip a walk by {@code self} reports: these fields, and the blocks {@code self} placed and broke from now
-     * until the supplier is read.
+     * The trip {@code process} walking {@code self} reports: these fields, the blocks {@code self} placed and broke
+     * from now until the supplier is read, and where it then stands.
      */
     public static Supplier<Trip> trip(
-            LivingEntity self, String goal, int via, Travel travel, Optional<GotoContracts.Adoption> plan) {
+            LivingEntity self,
+            BotProcess process,
+            String goal,
+            int via,
+            Travel travel,
+            Optional<GotoContracts.Adoption> plan) {
         Edits edits = Edits.from(self);
-        return () -> new Trip(goal, via, travel, plan, edits.placed(), edits.dug(e -> true));
+        return () -> new Trip(
+                goal,
+                via,
+                travel,
+                plan,
+                edits.placed(),
+                edits.dug(e -> true),
+                Positions.position(self.blockPosition()),
+                process instanceof Navigating n && n.navigator().result().goalSnapped());
     }
 
     /** Where {@code body}'s logs of placed and broken blocks stood when an order started. */
@@ -140,9 +154,9 @@ public final class GotoOrders {
         RouteParams.Parsed route = r.route();
         Optional<Mover> mover = MobBot.moverOf(self);
         if (mover.isPresent() && MoverProcess.covers(targets(r))) {
+            MoverProcess moved = new MoverProcess(mover.get(), targets(r));
             return new Start(
-                    new MoverProcess(mover.get(), targets(r)),
-                    trip(self, r.goal().toString(), route.via().size(), Travel.MOVER, Optional.empty()));
+                    moved, trip(self, moved, r.goal().toString(), route.via().size(), Travel.MOVER, Optional.empty()));
         }
         IntentProcess walk = new IntentProcess(
                 new Intent(
@@ -152,7 +166,8 @@ public final class GotoOrders {
                         route.profile().constraints(),
                         route.entityLeash()),
                 events);
-        return new Start(walk, trip(self, r.goal().toString(), route.via().size(), Travel.WALK, Optional.empty()));
+        return new Start(
+                walk, trip(self, walk, r.goal().toString(), route.via().size(), Travel.WALK, Optional.empty()));
     }
 
     /**
@@ -187,6 +202,7 @@ public final class GotoOrders {
                         s.process(),
                         trip(
                                 self,
+                                s.process(),
                                 goal.toString(),
                                 0,
                                 s.process() instanceof IntentProcess ? Travel.WALK_WITHOUT_ELYTRA : Travel.FLY,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-09
 
+- **A walk's result says where it ended and whether its target could be stood in.** A goto to a cell with stone at
+  head height succeeded in the standable cell nearest it, which could be where the bot already stood, and its answer
+  read the same as an arrival. `Trip` now carries `at`, the cell the feet ended in, and `snapped`, true when the
+  target could not be stood in.
 - **A running action says what holds it off.** A goto that a reflex paused answered `running`, and a two-minute wait
   on it came back with nothing more; the reason was only in `mc.bot.status`. The running answer now carries
   `suspendedBy`, the chain that has the bot, and drops it when the action has the bot back.

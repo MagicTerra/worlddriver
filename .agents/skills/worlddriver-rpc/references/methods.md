@@ -1435,6 +1435,10 @@ type ActionResult =
         placed: BlockAt[];
         /** The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never breaks a bed, a container, a furnace, a crafting table or another block made to be used. */
         dug: BlockAt[];
+        /** The cell the feet are in where the walk ended. */
+        at: BlockPosition;
+        /** The target cell could not be stood in, so the walk ended in the standable cell nearest it and succeeded there; at says which. */
+        snapped: boolean;
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */
@@ -2136,6 +2140,10 @@ type GotoResult =
         placed: BlockAt[];
         /** The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never breaks a bed, a container, a furnace, a crafting table or another block made to be used. */
         dug: BlockAt[];
+        /** The cell the feet are in where the walk ended. */
+        at: BlockPosition;
+        /** The target cell could not be stood in, so the walk ended in the standable cell nearest it and succeeded there; at says which. */
+        snapped: boolean;
     }
     | { kind: 'routePreview';
         /** Pass to goto within 60 s to walk this route. */

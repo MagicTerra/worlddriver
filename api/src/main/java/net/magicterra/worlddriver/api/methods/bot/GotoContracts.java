@@ -406,7 +406,14 @@ public final class GotoContracts {
             @Doc("The blocks the walk broke to pass, oldest first; the latest 256 when there were more. It never "
                     + "breaks a bed, a container, a furnace, a crafting table or another block made to be used.")
             @Length(max = 256)
-            List<BlockAt> dug)
+            List<BlockAt> dug,
+
+            @Doc("The cell the feet are in where the walk ended.")
+            BlockPosition at,
+
+            @Doc("The target cell could not be stood in, so the walk ended in the standable cell nearest it and"
+                    + " succeeded there; at says which.")
+            boolean snapped)
             implements Result {}
 
     /** A block a walk placed or broke: where, and which. */

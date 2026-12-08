@@ -58,6 +58,38 @@ class WalkEditsTest {
         assertFalse(ended instanceof Responses.Succeeded<?>, "the walk arrived past a chest it may not dig: " + ended);
     }
 
+    /**
+     * A target cell with stone at head height cannot be stood in: the walk ends in the standable cell nearest it and
+     * succeeds, and says so, with the cell it ended in. A recorded run answered success with the bot where it started
+     * and nothing to tell it from an arrival.
+     */
+    @Test
+    void walkToACellNoBodyFitsSaysWhereItStopped(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game)
+                .set("navigatorDebug", false)
+                .set("allowBreak", false)
+                .set("allowPlace", false)
+                .set("navigatorHoldLastNodeUntilStanding", true);
+        plot.fill(-7, 0, -3, 7, 0, 3, Blocks.STONE);
+        plot.fill(-7, 1, -3, 7, 4, 3, Blocks.AIR);
+        plot.place(4, 2, 0, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, -4, 1, 0);
+        BlockPos target = plot.at(4, 1, 0);
+        String id = game.onServer(s -> bot.goTo(Targets.block(target)).actionId());
+        game.await().within(400).as("the walk ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        BlockPos feet = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof GotoContracts.Trip trip
+                        && trip.snapped()
+                        && Targets.cell(trip.at()).equals(feet)
+                        && !feet.equals(target)
+                        && feet.distManhattan(target) <= 2,
+                "the walk did not say it stopped short of a cell no body fits, at " + feet.toShortString() + ": "
+                        + ended);
+    }
+
     /** A walk that digs dirt with a sword in hand digs bare-handed, as fast, and the sword keeps its edge. */
     @Test
     void walkDigsDirtWithoutWearingTheSword(Game game, @Plot.Centered Plot plot) {
