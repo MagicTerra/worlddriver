@@ -121,12 +121,12 @@ A dig a claim cancels and a dig too hard to finish both fail as `process_failed`
 cross-country course at 1537,73,-183 and 1399,109,-608). Accepting the corner was measured slower once; a change needs
 full cross-country runs with and without it.
 
-### The navigator spends its last node a block short after a detour
+### The scene baseline walks a block short of exact goals
 
-`RouteTest.routeReplansWhenTheWayAheadIsWalledOff` ends `GAVE_UP` (`path-consumed`, 1.0 short) and
-the bot then slides onto the goal cell; its check C tolerates 1.5 blocks. Likely the scene baseline's
-`navigatorHoldLastNodeUntilStanding=false`: a straight walk under that baseline ends the same way, and with
-the hold on as shipped it arrives. Rerun RouteTest with the hold on before looking at `ProgressPhase`.
+The scene baseline (`BotConfig`) turns `navigatorHoldLastNodeUntilStanding` off though players have it on, so
+walks to an exact cell end `path-consumed` a block short: `WalkEditsTest` and `ExploreTest` (8 of 9 chunks
+missed) both pass only with the hold set back on, and `RouteTest.routeReplansWhenTheWayAheadIsWalledOff`
+tolerates 1.5 blocks for the same reason. Decide whether the baseline should follow the shipped default.
 
 ### The shore scan gives up in wide water
 
