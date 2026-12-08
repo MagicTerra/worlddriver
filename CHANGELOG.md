@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fall, the bot steered at the way ahead, which there pointed back along the ledge; it walked off its path, planned the
   same way again and did it again, and a mine gave up on a stone in reach for five seconds. On the lip of a dry fall the
   bot now steers at the landing.
+- **The footwork of a melee no longer steps toward a drop that hurts.** The press toward a target and the crit jumps
+  stood off walls and rises but not ledges: a sheep a few blocks down a slope was in reach, the body hung over the edge
+  beside it and fell seven blocks. An open cell with more than three blocks of air under it now counts as a wall.
 - **A mine that finds nothing in its range says so, and how far it looked.** `mc.bot.mine` scans `radius` across but
   only `mine.searchVerticalRadius` (8) up and down, and a mine with logs twelve blocks up a slope failed with "no
   reachable target" though it had never seen them; a goto then reached them at once. It now fails with "nothing to

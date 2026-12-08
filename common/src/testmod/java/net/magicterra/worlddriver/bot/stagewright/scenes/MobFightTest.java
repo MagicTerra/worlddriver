@@ -1323,6 +1323,46 @@ class MobFightTest {
                 "the walk still said it was held off with the creeper gone: " + after);
     }
 
+    /**
+     * A zombie on a pillar across a pit seven deep, in sword reach of the ledge: the footwork's press toward it and its
+     * crit jumps stay on the ledge, where they used to step the body off into the pit.
+     */
+    @Test
+    void meleeAcrossAPitStaysOnTheLedge(Game game, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 16) Plot plot) {
+        Settings.pinUntimed(game)
+                .set(NAVIGATOR_DEBUG, false)
+                .set("allowBreak", false)
+                .set("allowPlace", false);
+        plot.fill(-6, -8, -4, 6, -8, 4, Blocks.STONE);
+        plot.fill(-6, -7, -4, 6, 1, 4, Blocks.AIR);
+        plot.fill(-6, -7, -4, -1, -1, 4, Blocks.STONE);
+        plot.fill(2, -7, 0, 2, -1, 0, Blocks.STONE);
+        BlockPos ledge = plot.at(-1, -1, 0);
+        SceneBot bot = fighter(game, plot, ledge.getX(), ledge.getY(), ledge.getZ(), Items.WOODEN_SWORD);
+        Zombie zombie = still(game, plot, plot.at(2, 0, 0));
+        game.runOnServer(s -> kill(bot, "minecraft:zombie"));
+        double[] lowest = {Double.MAX_VALUE};
+        double[] furthest = {-Double.MAX_VALUE};
+        int[] t = {0};
+        game.await().within(700).as("the fight").until(() -> {
+            bot.tick();
+            zombie.invulnerableTime = 0;
+            // Only while the zombie stands: the sweep for its drops afterwards may leap the gap onto its pillar.
+            if (zombie.isAlive()) {
+                lowest[0] = Math.min(lowest[0], bot.player().getY());
+                furthest[0] = Math.max(furthest[0], bot.player().getBoundingBox().maxX);
+            }
+            return ++t[0] >= 600 || !bot.busy();
+        });
+        boolean dead = game.onServer(s -> !zombie.isAlive());
+        double over = furthest[0] - (ledge.getX() + 1);
+        assertTrue(
+                lowest[0] >= ledge.getY() + 1 - 0.01 && over <= 0.1,
+                "the bot hung " + over + " over the pit and dropped to y " + lowest[0] + " off a ledge at "
+                        + (ledge.getY() + 1) + ", zombie dead: " + dead);
+        assertTrue(dead, "the zombie across the pit is still alive after " + t[0] + " ticks");
+    }
+
     private static Sheep stillSheep(Game game, Plot plot, BlockPos feet) {
         Sheep sheep = game.onServer(s -> {
             ServerLevel level = s.getLevel(plot.dimension());

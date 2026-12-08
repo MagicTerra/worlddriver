@@ -29,6 +29,9 @@ final class MeleeFooting {
     /** How far past the body's side the cell ahead is looked for: a little over a tick of a walk. */
     private static final double PROBE = 0.3;
 
+    /** The deepest fall, in blocks, that costs no health: the game takes the distance less three. */
+    private static final int SAFE_DROP = 3;
+
     /** Below this, a world-frame impulse is no step at all. */
     private static final double STILL = 1e-3;
 
@@ -148,8 +151,11 @@ final class MeleeFooting {
     }
 
     private static Face face(WorldView w, BlockPos feet, BlockPos ahead) {
-        if (ahead.equals(feet) || w.isPassable(ahead)) {
+        if (ahead.equals(feet)) {
             return Face.OPEN;
+        }
+        if (w.isPassable(ahead)) {
+            return hurtingDrop(w, ahead) ? Face.WALL : Face.OPEN;
         }
         // A rise is a block the body can stand on top of: the two cells above it free, and room overhead to jump.
         boolean rise = w.isSolid(ahead)
@@ -157,6 +163,21 @@ final class MeleeFooting {
                 && w.isPassable(ahead.above(2))
                 && w.isPassable(feet.above(2));
         return rise ? Face.RISE : Face.WALL;
+    }
+
+    /**
+     * Whether stepping into the open cell {@code ahead} falls further than a body takes without harm: no floor, water
+     * or ladder within {@link #SAFE_DROP} blocks under it. Stood off like a wall: a sheep four blocks down a slope was
+     * in sword reach, and the footwork walked the body off the ledge beside it into a column seven deep.
+     */
+    private static boolean hurtingDrop(WorldView w, BlockPos ahead) {
+        for (int down = 1; down <= SAFE_DROP + 1; down++) {
+            BlockPos cell = ahead.below(down);
+            if (!w.isPassable(cell) || w.isWater(cell) || w.isClimbable(cell)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
