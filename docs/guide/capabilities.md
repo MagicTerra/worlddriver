@@ -371,6 +371,9 @@ and answers with the action as it then stands; `waitTimedOut: true` says it was 
 `state` is `running`, `succeeded` (with a `result` whose `kind` names the verb and whose
 fields say what it did — `broken`, `placed`, `crafted`, …), `failed` (with a `message`),
 `cancelled` or `superseded`. A body runs one task at a time, so a new one supersedes the old.
+A running action that something else holds off carries `suspendedBy`, the name of the chain that took the bot
+(`dodge`, `panic` or `drownEscape`); the action goes on when it lets go. An ordered fight is a task of its own and
+supersedes the action instead.
 
 **Poll the status.** Call `mc.bot.status` and read `status.slots`. Each slot carries `active`,
 `pathLen`, `pathStep` and `lastError`. A slot's `lastError` is not a failure flag on its own:

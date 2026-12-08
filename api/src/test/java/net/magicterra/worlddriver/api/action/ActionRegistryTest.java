@@ -46,6 +46,19 @@ class ActionRegistryTest {
     }
 
     @Test
+    void aRunningActionSaysWhatHoldsItOffUntilItEnds() {
+        ActionHandle h = handle(PLAYER_A, null);
+        h.suspendedBy("combat");
+        assertEquals(new Running<>(h.id(), PLAYER_A, Optional.of("combat")), registry.snapshot(h.id()));
+        h.suspendedBy(null);
+        assertEquals(new Running<>(h.id(), PLAYER_A), h.snapshot());
+        h.suspendedBy("dodge");
+        h.fail("gave up");
+        h.suspendedBy("panic");
+        assertInstanceOf(Failed.class, h.snapshot());
+    }
+
+    @Test
     void theResultIsReadWhenTheActionSucceeds() {
         int[] done = {0};
         ActionHandle h = ((ActionRegistry.Admitted)

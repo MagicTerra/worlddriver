@@ -181,7 +181,20 @@ public final class Responses {
     /** The action is still running. */
     @Variant("running")
     public record Running<R>(
-            @ActionId String actionId, @BotRef String bot) implements ActionSnapshot<R> {}
+            @ActionId String actionId,
+            @BotRef String bot,
+
+            @Doc("Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action"
+                    + " goes on when it lets go.")
+            @Length(max = 64)
+            Optional<String> suspendedBy)
+            implements ActionSnapshot<R> {
+
+        /** A running action that nothing holds off. */
+        public Running(String actionId, String bot) {
+            this(actionId, bot, Optional.empty());
+        }
+    }
 
     /** The action ended well; {@code result} is the method's own result. */
     @Variant("succeeded")

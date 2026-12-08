@@ -59,5 +59,10 @@ public final class ActionTickets {
         public boolean supersede(String replacementId) {
             return handle.supersede(replacementId);
         }
+
+        @Override
+        public void suspendedBy(String chain) {
+            handle.suspendedBy(chain);
+        }
     }
 }

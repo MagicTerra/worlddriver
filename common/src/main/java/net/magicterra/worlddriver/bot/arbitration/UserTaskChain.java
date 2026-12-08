@@ -384,6 +384,11 @@ public final class UserTaskChain implements Chain {
                 process.letGo(held);
             }
         }
+        // A wait on the action otherwise sees only "running" for as long as the other chain holds the bot.
+        Ticket paused = action;
+        if (paused != null && by != null) {
+            paused.suspendedBy(by.name());
+        }
         interrupted = true;
     }
 
@@ -396,6 +401,10 @@ public final class UserTaskChain implements Chain {
     public void onResume() {
         if (interrupted && process != null) {
             process.onResume();
+        }
+        Ticket resumed = action;
+        if (interrupted && resumed != null) {
+            resumed.suspendedBy(null);
         }
         interrupted = false;
     }

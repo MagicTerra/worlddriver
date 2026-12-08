@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.api.action;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicReference;
@@ -83,6 +84,16 @@ public final class ActionHandle {
     /** The current state: running, or the one terminal state the action ended in. */
     public ActionSnapshot<Object> snapshot() {
         return state.get();
+    }
+
+    /**
+     * The executor says what holds the action off, by the name of the chain that took the bot, or null once it has the
+     * bot back. Read through the running snapshot; an ended action keeps its ending.
+     */
+    public void suspendedBy(String chain) {
+        Optional<String> by = Optional.ofNullable(chain);
+        state.updateAndGet(
+                s -> s instanceof Running<Object> r && !r.suspendedBy().equals(by) ? new Running<>(id, bot, by) : s);
     }
 
     /** Whether the action has not ended yet. */

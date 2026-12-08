@@ -24,6 +24,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.SceneArena;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Staging;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.magicterra.worlddriver.testcontent.TestMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.Item;
@@ -1264,6 +1266,61 @@ class MobFightTest {
                 .size());
         assertTrue(java.util.Arrays.stream(sheep).noneMatch(Sheep::isAlive), "the hunt left a sheep alive in " + t[0]);
         assertEquals(2, wool, "the hunt banked " + wool + " of two sheep's wool and left " + left + " drops lying");
+    }
+
+    /**
+     * A reflex that takes the bot mid-walk holds the walk off: while the creeper is near the walk's running answer
+     * names {@code panic}, and once it is gone the walk runs on without it. An ordered fight is a new task and replaces
+     * the walk instead.
+     */
+    @Test
+    void aWalkHeldOffByAReflexSaysSo(Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot) {
+        Settings.pinUntimed(game)
+                .set(NAVIGATOR_DEBUG, false)
+                .set("allowBreak", false)
+                .set("autoDodge", true);
+        leashedArena(game, plot);
+        SceneBot bot = fighter(
+                game,
+                plot,
+                plot.at(0, 0, 0).getX(),
+                plot.at(0, 0, 0).getY(),
+                plot.at(0, 0, 0).getZ(),
+                Items.DIAMOND_SWORD);
+        Creeper creeper = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Creeper c = new Creeper(EntityType.CREEPER, level);
+            c.setNoAi(true);
+            c.setPersistenceRequired();
+            BlockPos at = plot.at(-3, 1, 1);
+            c.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            level.addFreshEntity(c);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        String walk =
+                game.onServer(s -> bot.goTo(Targets.block(plot.at(-25, 1, 0))).actionId());
+        String[] heldBy = {null};
+        game.await().within(200).as("the creeper takes the bot").until(() -> {
+            bot.tick();
+            if (bot.ending(walk) instanceof Responses.Running<Object> r
+                    && r.suspendedBy().isPresent()) {
+                heldBy[0] = r.suspendedBy().get();
+            }
+            return heldBy[0] != null;
+        });
+        game.runOnServer(s -> creeper.discard());
+        game.await().within(40).as("the walk has the bot back").until(() -> {
+            bot.tick();
+            return !(bot.ending(walk) instanceof Responses.Running<Object> r)
+                    || r.suspendedBy().isEmpty();
+        });
+        Responses.ActionSnapshot<Object> after = game.onServer(s -> bot.ending(walk));
+        assertEquals("panic", heldBy[0], "the walk did not name the reflex that held it off: " + after);
+        assertTrue(
+                !(after instanceof Responses.Running<Object> r)
+                        || r.suspendedBy().isEmpty(),
+                "the walk still said it was held off with the creeper gone: " + after);
     }
 
     private static Sheep stillSheep(Game game, Plot plot, BlockPos feet) {

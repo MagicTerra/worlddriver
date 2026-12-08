@@ -27,6 +27,9 @@ public interface Ticket {
     /** Ends this as replaced by the action {@code replacementId}. */
     boolean supersede(String replacementId);
 
+    /** The chain that holds this action off, by name, or null once it runs again. */
+    void suspendedBy(String chain);
+
     /** Why a running action was cancelled. */
     enum Stop {
         REQUESTED,

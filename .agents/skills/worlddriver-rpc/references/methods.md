@@ -1307,7 +1307,12 @@ type BuildResult =
 type FailureReason = 'process_failed';
 type CancelReason = 'requested' | 'world_closed' | 'bot_removed' | 'test_reset' | 'connection_closed';
 type BuildAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: BuildResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1335,7 +1340,12 @@ interface BunkerParams {
 type BunkerResult =
     | { kind: 'bunker'; depth: number; sealed: boolean; };
 type BunkerAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: BunkerResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1504,7 +1514,12 @@ type ActionResult =
     | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; }
     | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
 type AnyAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ActionResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1556,7 +1571,12 @@ type ClearAreaSummary =
         widthBias?: WidthBias;
     };
 type ClearAreaAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ClearAreaSummary; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1600,7 +1620,12 @@ type CombatResult =
         kills: number;
     };
 type CombatAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: CombatResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1654,7 +1679,12 @@ type ConstructResult =
         placed: number;
     };
 type ConstructAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ConstructResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1693,7 +1723,12 @@ type CraftResult =
         station?: Station;
     };
 type CraftAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: CraftResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1740,7 +1775,12 @@ interface ElytraFlyParams {
 type ElytraFlyResult =
     | { kind: 'elytraFly'; mode: FlightMode; fireworks: boolean; };
 type ElytraFlyAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ElytraFlyResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1795,7 +1835,12 @@ interface EscapeParams {
 type EscapeResult =
     | { kind: 'escape'; direction: Vertical; targetY: number; y: number; };
 type EscapeAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: EscapeResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1825,7 +1870,12 @@ interface ExploreParams {
 type ExploreResult =
     | { kind: 'explore'; centerX: number; centerZ: number; maxChunks: number; visited: number; };
 type ExploreAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: ExploreResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -1856,7 +1906,12 @@ interface FarmParams {
 type FarmResult =
     | { kind: 'farm'; from: BlockPosition; to: BlockPosition; crops: Crop[]; replant: boolean; harvested: number; replanted: number; };
 type FarmAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: FarmResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -2000,7 +2055,12 @@ interface FollowParams {
 type FollowResult =
     | { kind: 'follow'; target: FollowTarget; radius: number; };
 type FollowAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: FollowResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -2094,7 +2154,12 @@ type GotoResult =
         path?: BlockPosition[];
     };
 type GotoAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: GotoResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -2147,7 +2212,12 @@ type LookAtResult =
     | { kind: 'lookAt'; yaw: number; pitch: number; }
     | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; };
 type LookAtAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: LookAtResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -2196,7 +2266,12 @@ type MineResult =
         dug: BlockAt[];
     };
 type MineAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: MineResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -2284,7 +2359,12 @@ interface RunAwayParams {
 type RunAwayResult =
     | { kind: 'runAway'; from: BlockPosition; minDist: number; at: BlockPosition; };
 type RunAwayAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: RunAwayResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -3058,7 +3138,12 @@ interface SleepParams {
 type SleepResult =
     | { kind: 'sleep'; bed: BlockPosition; };
 type SleepAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: SleepResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -3098,7 +3183,12 @@ type SmeltResult =
         station?: Station;
     };
 type SmeltAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: SmeltResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }
@@ -3258,7 +3348,12 @@ interface UseItemParams {
 type UseItemResult =
     | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
 type UseItemAction =
-    | { state: 'running'; actionId: string; bot: BotRef; }
+    | { state: 'running';
+        actionId: string;
+        bot: BotRef;
+        /** Present while a reflex holds the bot and the action waits: dodge, panic or drownEscape. The action goes on when it lets go. */
+        suspendedBy?: string;
+    }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: UseItemResult; }
     | { state: 'failed'; actionId: string; bot: BotRef; reason: FailureReason; message: string; }
     | { state: 'cancelled'; actionId: string; bot: BotRef; reason: CancelReason; }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-09
 
+- **A running action says what holds it off.** A goto that a reflex paused answered `running`, and a two-minute wait
+  on it came back with nothing more; the reason was only in `mc.bot.status`. The running answer now carries
+  `suspendedBy`, the chain that has the bot, and drops it when the action has the bot back.
 - **`useItem`'s answer no longer carries `consumed`.** It meant "the click did something", the game's own reading,
   and callers took it for "the item was used up": true for food that had only started being eaten and for a furnace
   that had only opened. `result` already says the same thing in the game's words and is the one field to read.
