@@ -11,6 +11,7 @@ import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.BuildContracts;
 import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
@@ -97,6 +98,41 @@ class ClientFootingTest {
         int dirt = ClientWalk.count(rig, Items.DIRT);
         game.check(dirt == 30, "dirt was spent though footing named only wool: dirt " + dirt);
         game.check(!onTop(rig, plot), "the player got out of the pit without a block: " + end + "; " + rig.where());
+    }
+
+    /**
+     * A bunker on dirt ground with no block carried but logs, and the build whitelist naming dirt and stone only: the
+     * plug is the dirt the shaft just gave, which lands as drops a few ticks before it reaches the bag. Choosing the
+     * plug block before then found nothing the whitelist allows and ended unsealed, or, with no whitelist, spent logs.
+     */
+    @Test
+    void clientBunkerSealsWithTheDirtItDug(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 16) Plot plot) {
+        plot.fill(-6, -8, -6, 6, -1, 6, Blocks.DIRT);
+        plot.fill(-6, 0, -6, 6, 0, 6, Blocks.GRASS_BLOCK);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        rig.hold(new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.OAK_LOG, 8));
+        rig.settings()
+                .set(Map.of(
+                        "allowBreak",
+                        true,
+                        "allowPlace",
+                        true,
+                        "buildBlockWhitelist",
+                        List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:stone")));
+        rig.sync(20);
+        String id = Calls.started(
+                        "bunker", rig.tasks().bunker(new BuildContracts.BunkerParams(SELF, Optional.empty(), false, 0)))
+                .actionId();
+        rig.awaitIdle(WALK_TICKS, null);
+        Responses.ActionSnapshot<Object> ended = ending(client, id);
+        int logs = ClientWalk.count(rig, Items.OAK_LOG);
+        game.check(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof BuildContracts.Bunkered b
+                        && b.sealed(),
+                "the bunker did not seal: " + ended + "; " + rig.where());
+        game.check(logs == 8, "the plug spent logs: " + logs + " left");
     }
 
     /** The pit, the player at its bottom holding {@code hand} in slot 0 and {@code bag} in slot 20, digging off. */

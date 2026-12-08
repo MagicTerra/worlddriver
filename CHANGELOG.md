@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **`mc.bot.bunker` seals with the dirt it dug.** The plug waits up to two seconds for the drops around it to reach
+  the bag before it picks a block. It used to pick at once, while the shaft's dirt still lay on the ground: with a
+  `buildBlockWhitelist` naming dirt and stone it found nothing and ended unsealed, and without one it spent logs.
 - **A walk and a mine say what they placed.** The results of `mc.bot.goto` and `mc.bot.mine` carry `placed`, each
   block the walks placed to stand on or to cross with its cell, oldest first. A walk used to spend the inventory
   without a word, so blocks the player was collecting went into the ground unnoticed.

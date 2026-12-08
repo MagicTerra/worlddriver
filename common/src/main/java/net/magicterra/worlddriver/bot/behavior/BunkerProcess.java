@@ -14,6 +14,7 @@ import net.magicterra.worlddriver.game.body.Equipment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -33,6 +34,12 @@ import net.minecraft.world.phys.AABB;
  */
 public final class BunkerProcess implements BotProcess {
     private static final int MAX_EXTRA_DEPTH = 4;
+
+    /** The longest PLUG waits for the dug blocks still on the ground to reach the bag: two seconds. */
+    private static final int PICKUP_WAIT_TICKS = 40;
+
+    /** How near a drop must lie to count as one the bot is about to pick up. */
+    private static final double PICKUP_REACH = 2.5;
 
     /** This tick's hands, bound at the top of {@link #tick}, which is the one place they can be absent. */
     private Equipment equipment;
@@ -62,6 +69,9 @@ public final class BunkerProcess implements BotProcess {
      * place timeout and abort the bunker DONE-but-UNSEALED.
      */
     private int plugTicks = 0;
+
+    /** Ticks PLUG has waited for drops to be picked up; see {@link #PICKUP_WAIT_TICKS}. */
+    private int pickupTicks = 0;
 
     private Direction nicheDir = null; // horizontal direction of the niche
 
@@ -465,6 +475,13 @@ public final class BunkerProcess implements BotProcess {
         return false;
     }
 
+    /** Whether item drops lie within {@link #PICKUP_REACH} of {@code p}, about to be picked up. */
+    private static boolean dropsAtHand(LivingEntity p) {
+        return !p.level()
+                .getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(PICKUP_REACH))
+                .isEmpty();
+    }
+
     private static String fmt(double v) {
         return String.format(Locale.ROOT, "%.2f", v);
     }
@@ -482,6 +499,12 @@ public final class BunkerProcess implements BotProcess {
             sealedOk = true;
             a.releaseInputs();
             return false; // sealed → hold the pocket (GAP #22)
+        }
+        // The shaft's own dirt is what the plug is made of, and it lands as drops a few ticks before it reaches the
+        // bag. Choosing a block before then finds none and gives up, or spends gathered logs instead.
+        if (pickupTicks < PICKUP_WAIT_TICKS && dropsAtHand(p)) {
+            pickupTicks++;
+            return false;
         }
         if (!equipment.holdPlaceable()) {
             dbg("PLUG no placeable block in hand → DONE UNSEALED target={}", target);
