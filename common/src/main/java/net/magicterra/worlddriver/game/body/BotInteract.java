@@ -582,135 +582,47 @@ public final class BotInteract {
     }
 
     /**
-     * A BlockItem that forms a SOLID footing when placed over air — what the pillar / bridge / parkour-place actuators
-     * must stand on. Excludes FallingBlock (sand/gravel drop away over the gap) AND non-collidable blocks (sapling,
-     * flower, torch, …): placing one leaves nothing to stand on, so the actuator bobs forever with the place cell still
-     * air (pend=true) — observed live, the bot held an oak_sapling and pillared saplings it then couldn't climb.
-     * Mirrors {@code PlayerWorldView.hasPlaceableBlock} so the planner's canPlace and the actuator's block-selection
-     * agree on what counts as buildable.
-     */
-    public static boolean isSupportBlock(ItemStack stk) {
-        if (stk.isEmpty() || !(stk.getItem() instanceof BlockItem bi)) {
-            return false;
-        }
-        return BuildBlocks.isUsableBuildBlock(bi.getBlock());
-    }
-
-    /**
-     * Like {@link #isSupportBlock} but ALSO excludes gathered-wood resources (see
-     * {@link net.magicterra.worlddriver.game.observe.BuildBlocks#isValuablePlacementBlock}) — a support block the
-     * picker may spend as disposable filler without eating something the bot deliberately gathered (gap#81). Delegates
-     * to the dist-neutral {@link net.magicterra.worlddriver.game.observe.BuildBlocks#isThrowawaySupportBlock} core
-     * (this class mixes in unrelated client-only methods, so IT cannot be loaded on a dedicated server — the pure logic
-     * lives where it's gametestable).
-     */
-    public static boolean isThrowawaySupportBlock(ItemStack stk) {
-        return BuildBlocks.isThrowawaySupportBlock(stk);
-    }
-
-    /**
-     * Like {@link #isSupportBlock} but accepts supported FallingBlocks (sand/gravel) — for a strictly vertical
-     * pillar-up only (see {@link net.magicterra.worlddriver.game.observe.BuildBlocks#isUsablePillarBlock}).
-     */
-    public static boolean isPillarBlock(ItemStack stk) {
-        if (stk.isEmpty() || !(stk.getItem() instanceof BlockItem bi)) {
-            return false;
-        }
-        return BuildBlocks.isUsablePillarBlock(bi.getBlock());
-    }
-
-    /**
-     * Hold (or swap to) a SOLID-support BlockItem in the hotbar (see {@link #isSupportBlock}). Creative can pull from
-     * main inventory. Returns false when none is available.
+     * Hold the footing {@link BuildBlocks#bestFootingSlot} picks from the whole inventory: dug stone and dirt first,
+     * then any other usable block, gathered wood last. False when there is none.
      *
-     * <p><b>Cheap filler first, gathered resources only as a last resort.</b> {@code gap#81} put the intent in a
-     * predicate — {@link net.magicterra.worlddriver.game.observe.BuildBlocks#isValuablePlacementBlock} says gathered
-     * wood "must not be spent as disposable pillar/scaffold filler" — and then only ONE of the fourteen callers in this
-     * repo ever asked for it, via {@code holdThrowawayPlaceable()}. An invariant that lives in a predicate almost
-     * nobody consults is not an invariant. Measured 2026-08-22 on the real-client ladder, rung 3: 121 {@code pillarUp}
-     * events, and the run's carried log count fell from 7 to 6 while the rung's own bill was 8 — the navigator was
-     * building its scaffolding out of the very thing the rung existed to collect, and the rung then failed for being
-     * two short.
-     *
-     * <p>Two passes rather than a ban, because a bot holding nothing but logs must still be able to place: a fix for
-     * waste that can strand a bot on a ledge has bought one bug with another. The hard refusal is still available and
-     * still correct where the caller wants it — that is what {@code ensureHoldingPlaceableAny(mc, true)} is for.
+     * <p>The bag counts. A hotbar of wool with dirt in the bag spent the wool, which was what the player was
+     * collecting, and a hotbar of logs with cobble in the bag spent the logs a rung existed to collect.
      */
     public static boolean ensureHoldingPlaceableAny(Minecraft mc) {
-        return ensureHoldingPlaceableAny(mc, true) || ensureHoldingPlaceableAny(mc, false);
+        return holdFooting(mc, false, BuildBlocks.GATHERED);
     }
 
     /**
-     * Like {@link #ensureHoldingPlaceableAny(Minecraft)} but with an extra {@code avoidValuable} gate: when true, the
-     * slot test excludes gathered-wood resources (see {@link #isThrowawaySupportBlock}) so the ROUTINE pillar/scaffold
-     * picker never spends a block the bot deliberately gathered (gap#81). When {@code avoidValuable} is true and NO
-     * non-valuable support block exists anywhere, this returns false — it deliberately does NOT fall back to a valuable
-     * block; the caller's gate then skips the placement and the bot keeps its resource.
+     * Like {@link #ensureHoldingPlaceableAny(Minecraft)}, and with {@code avoidValuable} never gathered wood: false
+     * rather than spend it, so the caller's gate skips the placement and the bot keeps its resource.
      */
     public static boolean ensureHoldingPlaceableAny(Minecraft mc, boolean avoidValuable) {
-        LocalPlayer p = mc.player;
-        if (p == null) {
-            return false;
-        }
-        Predicate<ItemStack> ok = avoidValuable ? BotInteract::isThrowawaySupportBlock : BotInteract::isSupportBlock;
-        return holdFromHotbar(p, ok) || creativePick(p, ok);
+        return holdFooting(mc, false, avoidValuable ? BuildBlocks.OTHER : BuildBlocks.GATHERED);
     }
 
     /**
-     * Hold (or swap to) a pillar-safe BlockItem (support block OR supported sand/gravel; see {@link #isPillarBlock}).
-     * Mirror of {@link #ensureHoldingPlaceableAny}; use ONLY for an in-place vertical pillar-up where the placement is
-     * supported below.
-     *
-     * <p>Cheap filler first, gathered resources only as a last resort — see
-     * {@link #ensureHoldingPlaceableAny(Minecraft)} for the measurement that made this two passes. A pillar is the
-     * single biggest consumer of blocks the navigator has, so this is the site where the gap#81 intent mattered most
-     * and was honoured least.
-     *
-     * <p><b>Both passes reach the main inventory here, and that is the half that matters.</b> The survival
-     * {@code swapFromMainInv} tail sits inside the parameterised method, so pass 1 sees cobble sitting in slot 9
-     * exactly as pass 2 would. Its sibling {@link #ensureHoldingPlaceableAny(Minecraft, boolean)} has no such tail at
-     * all — in survival it only ever looks at the nine hotbar slots — so a bot whose hotbar holds nothing but logs will
-     * fail pass 1 there and spend a log on pass 2 even with cobble in the bag. That asymmetry predates the two passes
-     * and is left alone deliberately: giving that method main-inventory reach widens where a survival bot may place,
-     * which is a behaviour change wanting its own measurement, not a rider on a waste fix.
+     * Like {@link #ensureHoldingPlaceableAny(Minecraft)} but also sand and gravel, for an in-place vertical pillar-up
+     * only, where the block rests on the one below.
      */
     public static boolean ensureHoldingPillarBlock(Minecraft mc) {
-        return ensureHoldingPillarBlock(mc, true) || ensureHoldingPillarBlock(mc, false);
+        return holdFooting(mc, true, BuildBlocks.GATHERED);
     }
 
-    private static boolean ensureHoldingPillarBlock(Minecraft mc, boolean avoidValuable) {
+    private static boolean holdFooting(Minecraft mc, boolean pillar, int maxRank) {
         LocalPlayer p = mc.player;
         if (p == null) {
             return false;
         }
-        Predicate<ItemStack> ok = avoidValuable ? BotInteract::isThrowawayPillarBlock : BotInteract::isPillarBlock;
-        if (holdFromHotbar(p, ok)) {
-            return true;
-        }
-        if (p.isCreative()) {
-            return creativePick(p, ok);
-        }
-        // Survival: a pillar block may sit in the MAIN INVENTORY (menu slots 9-35) while the hotbar
-        // holds only non-pillar items — the creative pickSlot above is creative-only, so without this
-        // a survival bot that mined cobble into the inventory could NEVER pillar-recover off a steep
-        // slide-back. THAT is the dominant steep-climb churn (cannot jump up the slope, pinned against the wall): the
-        // fellBelowRoute pillar
-        // gate (holdPillarBlock) silently no-op'd, so the bot foot-search-looped after sliding off the
-        // climb (live replay 2026-06-24: ~28 drift-stalls/climb with the cobble stranded in slot 9 → 2
-        // once it was reachable). Pull it to the hotbar via a SWAP click (mirrors AutoEquip's inv→hotbar
-        // swap). InventoryMenu slots: 9-35 = main inventory, 36-44 = hotbar.
-        return swapFromMainInv(mc, p, ok);
-    }
-
-    /**
-     * A pillar block the run did not go and get: usable for a strictly vertical pillar, and not one of the resources
-     * {@code isValuablePlacementBlock} names.
-     */
-    public static boolean isThrowawayPillarBlock(ItemStack stk) {
-        if (stk.isEmpty() || !(stk.getItem() instanceof BlockItem bi)) {
+        int slot = BuildBlocks.bestFootingSlot(p.getInventory(), pillar, maxRank);
+        if (slot < 0) {
             return false;
         }
-        return BuildBlocks.isUsablePillarBlock(bi.getBlock()) && !BuildBlocks.isValuablePlacementBlock(bi.getBlock());
+        if (slot < Inventory.getSelectionSize()) {
+            selectHotbar(p, slot);
+            return true;
+        }
+        ItemStack want = p.getInventory().items.get(slot);
+        return swapFromMainInv(mc, p, stk -> stk == want);
     }
 
     /** First hotbar slot (0-8) holding {@code item}, or -1: {@link Hotbar#slotOf}. */
@@ -767,25 +679,9 @@ public final class BotInteract {
         return false;
     }
 
-    /** Creative only: pick a matching stack up from the main inventory into the hand. */
-    private static boolean creativePick(LocalPlayer p, Predicate<ItemStack> want) {
-        if (!p.isCreative()) {
-            return false;
-        }
-        Inventory inv = p.getInventory();
-        for (int s = Inventory.getSelectionSize(); s < inv.items.size(); s++) {
-            if (want.test(inv.items.get(s))) {
-                inv.pickSlot(s);
-                return want.test(inv.getSelected());
-            }
-        }
-        return false;
-    }
-
     /**
-     * Pull the first main-inventory stack matching {@code want} into the hotbar via a SWAP click and select it (the
-     * {@link #ensureHoldingPillarBlock} survival path, extracted). InventoryMenu slots: 9-35 = main inventory, 36-44 =
-     * hotbar. Prefers an empty hotbar slot so tools are kept.
+     * Pull the first main-inventory stack matching {@code want} into the hotbar via a SWAP click and select it.
+     * InventoryMenu slots: 9-35 = main inventory, 36-44 = hotbar. Prefers an empty hotbar slot so tools are kept.
      */
     public static boolean swapFromMainInv(Minecraft mc, LocalPlayer p, Predicate<ItemStack> want) {
         Inventory inv = p.getInventory();

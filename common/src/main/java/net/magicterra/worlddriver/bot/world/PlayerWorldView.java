@@ -20,7 +20,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -133,9 +132,6 @@ public final class PlayerWorldView implements StateWorldView {
     private WorldModel worldModel;
 
     private java.util.function.IntSupplier chunkRadius; // the client's effective view distance, see setChunkRadius
-
-    /** How many inventory slots the executor reaches for a block to place; see {@link #setPlaceReach}. */
-    private int placeReach = Inventory.getSelectionSize();
 
     /**
      * HazardField snapshotted at the start of each search (beginSearch) so dangerCost queries are consistent across the
@@ -259,15 +255,6 @@ public final class PlayerWorldView implements StateWorldView {
 
     public void setWorldModel(WorldModel wm) {
         this.worldModel = wm;
-    }
-
-    /**
-     * Count placeable blocks over the whole inventory instead of the hotbar. The planner must count what its executor
-     * can hold: the client's {@code BotInteract.ensureHoldingPlaceableAny} reaches only the hotbar in survival, while a
-     * server player's {@code ServerPlayerBody.holdPlaceable} swaps a stack up from the bag.
-     */
-    public void setPlaceReach(boolean wholeInventory) {
-        this.placeReach = wholeInventory ? Integer.MAX_VALUE : Inventory.getSelectionSize();
     }
 
     /** Where {@link #chunkRadius} comes from: the client's effective view distance. Unset, it answers -1. */
@@ -554,12 +541,11 @@ public final class PlayerWorldView implements StateWorldView {
     }
 
     /**
-     * A placeable, NON-FALLING BlockItem is within the executor's reach ({@link #setPlaceReach}; creative can pull from
-     * anywhere). Falling blocks (sand/gravel/concrete_powder) are excluded: a BRIDGE or PARKOUR place sets a block over
-     * air/water, where a falling block immediately drops away — so it can never form the footing those moves rely on.
-     * Counting sand as placeable made A* plan a pillar-up the bot then couldn't build (it bobbed in place forever).
-     * With none, A* falls back to the break-to-ascend moves (StairUpBreak / SwimAshoreBreak), which need no placed
-     * blocks.
+     * A placeable, NON-FALLING BlockItem is anywhere in the inventory, all of which the footing pickers reach. Falling
+     * blocks (sand/gravel/concrete_powder) are excluded: a BRIDGE or PARKOUR place sets a block over air/water, where a
+     * falling block immediately drops away — so it can never form the footing those moves rely on. Counting sand as
+     * placeable made A* plan a pillar-up the bot then couldn't build (it bobbed in place forever). With none, A* falls
+     * back to the break-to-ascend moves (StairUpBreak / SwimAshoreBreak), which need no placed blocks.
      *
      * <p><b>This list said PillarUp too, and for PillarUp the reason is false.</b> A pillar sets its block on the solid
      * rung the bot is standing on, so nothing drops away — {@code BuildBlocks#isUsablePillarBlock} exists precisely to
@@ -569,11 +555,10 @@ public final class PlayerWorldView implements StateWorldView {
      * <ul>
      *   <li>{@code PillarUp.eval} gates on {@link #canPlace()}, i.e. on THIS scan, while the navigator's pillar
      *       actuators gate on {@code net.magicterra.worlddriver.game.body.Equipment#holdPillarBlock} →
-     *       {@code BotInteract.ensureHoldingPillarBlock}, which accepts falling blocks AND reaches menu slots 9-35
-     *       through {@code swapFromMainInv}. So a bot carrying only sand — deserts, beaches, rivers — gets zero planned
-     *       PillarUp edges for a climb its own recovery path would pillar out of. {@code DrivePhase} and
-     *       {@code StallDetectPhase} both already say in so many words "gate on holdPillarBlock (not world.canPlace)";
-     *       that knowledge simply never reached this javadoc.
+     *       {@code BuildBlocks.footingRank} with {@code pillar}, which accepts falling blocks. So a bot carrying only
+     *       sand — deserts, beaches, rivers — gets zero planned PillarUp edges for a climb its own recovery path would
+     *       pillar out of. {@code DrivePhase} and {@code StallDetectPhase} both already say in so many words "gate on
+     *       holdPillarBlock (not world.canPlace)"; that knowledge simply never reached this javadoc.
      *   <li>The "bobbed in place forever" measurement is still real, but it dates from before
      *       {@code isUsablePillarBlock} existed and does not license the stated reason.
      * </ul>
@@ -589,9 +574,7 @@ public final class PlayerWorldView implements StateWorldView {
         if (pl.isCreative()) {
             return true;
         }
-        Inventory inv = pl.getInventory();
-        for (int slot = 0; slot < Math.min(placeReach, inv.items.size()); slot++) {
-            ItemStack stk = inv.items.get(slot);
+        for (ItemStack stk : pl.getInventory().items) {
             if (stk.isEmpty() || !(stk.getItem() instanceof BlockItem bi)) {
                 continue;
             }
@@ -603,8 +586,8 @@ public final class PlayerWorldView implements StateWorldView {
     }
 
     /**
-     * Total count of placeable, non-falling blocks the executor reaches ({@link #setPlaceReach}) — the placement budget
-     * (see {@link WorldView#placeableBlockCount}). Creative = unbounded.
+     * Total count of placeable, non-falling blocks in the whole inventory, which both bodies' footing pickers reach —
+     * the placement budget (see {@link WorldView#placeableBlockCount}). Creative = unbounded.
      */
     @Override
     public int placeableBlockCount() {
@@ -616,7 +599,7 @@ public final class PlayerWorldView implements StateWorldView {
             return Integer.MAX_VALUE;
         }
         List<ItemStack> items = pl.getInventory().items;
-        return BuildBlocks.placeableCount(items.subList(0, Math.min(placeReach, items.size())));
+        return BuildBlocks.placeableCount(items);
     }
 
     /**

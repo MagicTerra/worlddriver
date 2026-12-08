@@ -10,6 +10,18 @@ import net.magicterra.worlddriver.config.GameConfig;
  * class-init state, so the move carries none of the persistence block's clinit trap.
  */
 public final class BuildBlocks {
+    /** Footing rank of a block the digging itself yields: spent first. */
+    public static final int DUG = 0;
+
+    /** Footing rank of any other usable block, wool or glass or bricks: spent once nothing dug is left. */
+    public static final int OTHER = 1;
+
+    /** Footing rank of gathered wood: spent only when nothing else is left. */
+    public static final int GATHERED = 2;
+
+    /** Not a footing at all. */
+    public static final int UNUSABLE = -1;
+
     private BuildBlocks() {}
 
     /**
@@ -145,5 +157,59 @@ public final class BuildBlocks {
             return false;
         }
         return isUsableBuildBlock(bi.getBlock()) && !isValuablePlacementBlock(bi.getBlock());
+    }
+
+    /**
+     * How readily {@code stk} is spent as footing, lower first: {@link #DUG}, {@link #OTHER}, {@link #GATHERED}, or
+     * {@link #UNUSABLE}. With {@code pillar} a falling block counts, as a pillar's block rests on the one below.
+     */
+    public static int footingRank(net.minecraft.world.item.ItemStack stk, boolean pillar) {
+        if (stk.isEmpty() || !(stk.getItem() instanceof net.minecraft.world.item.BlockItem bi)) {
+            return UNUSABLE;
+        }
+        net.minecraft.world.level.block.Block block = bi.getBlock();
+        if (!(pillar ? isUsablePillarBlock(block) : isUsableBuildBlock(block))) {
+            return UNUSABLE;
+        }
+        if (isValuablePlacementBlock(block)) {
+            return GATHERED;
+        }
+        return isDug(block.defaultBlockState()) ? DUG : OTHER;
+    }
+
+    /** What a pick or a shovel brings up from the ground in any dimension, kept by the stack in the thousands. */
+    private static boolean isDug(net.minecraft.world.level.block.state.BlockState st) {
+        return st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                || st.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER)
+                || st.is(net.minecraft.tags.BlockTags.DIRT)
+                || st.is(net.minecraft.tags.BlockTags.SAND)
+                || st.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)
+                || st.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE)
+                || st.is(net.minecraft.world.level.block.Blocks.GRAVEL)
+                || st.is(net.minecraft.world.level.block.Blocks.END_STONE);
+    }
+
+    /**
+     * The inventory slot (0..35) of the footing to hold, or -1: the lowest {@link #footingRank} at most
+     * {@code maxRank}, and among equals the held slot, then the hotbar, then the bag, so a stack already to hand is not
+     * swapped for an equal one.
+     */
+    public static int bestFootingSlot(net.minecraft.world.entity.player.Inventory inv, boolean pillar, int maxRank) {
+        int best = -1;
+        int bestRank = maxRank + 1;
+        int held = inv.selected;
+        int heldRank = footingRank(inv.items.get(held), pillar);
+        if (heldRank != UNUSABLE && heldRank <= maxRank) {
+            best = held;
+            bestRank = heldRank;
+        }
+        for (int slot = 0; slot < inv.items.size() && bestRank > DUG; slot++) {
+            int rank = footingRank(inv.items.get(slot), pillar);
+            if (rank != UNUSABLE && rank < bestRank) {
+                best = slot;
+                bestRank = rank;
+            }
+        }
+        return best;
     }
 }

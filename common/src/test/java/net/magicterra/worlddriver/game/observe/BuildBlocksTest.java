@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import net.magicterra.worlddriver.VanillaBoot;
 import net.magicterra.worlddriver.config.GameConfig;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -136,6 +137,42 @@ class BuildBlocksTest {
                 "whitelisted bamboo must be usable when explicitly listed");
         assertFalse(BuildBlocks.isUsableBuildBlock(Blocks.DIRT), "dirt must be rejected when whitelist excludes it");
         assertEquals(20, BuildBlocks.placeableCount(bag), "whitelist=[bamboo] → count should be the 20 bamboo");
+    }
+
+    /** Dug stone and dirt go first, wool and the like next, gathered wood last; sand and gravel only on a pillar. */
+    @Test
+    void footingRanksDugBeforeOtherBeforeGathered() {
+        assertEquals(BuildBlocks.DUG, BuildBlocks.footingRank(new ItemStack(Items.DIRT), false));
+        assertEquals(BuildBlocks.DUG, BuildBlocks.footingRank(new ItemStack(Items.COBBLESTONE), false));
+        assertEquals(BuildBlocks.DUG, BuildBlocks.footingRank(new ItemStack(Items.NETHERRACK), false));
+        assertEquals(BuildBlocks.OTHER, BuildBlocks.footingRank(new ItemStack(Items.WHITE_WOOL), false));
+        assertEquals(BuildBlocks.GATHERED, BuildBlocks.footingRank(new ItemStack(Items.OAK_LOG), false));
+        assertEquals(BuildBlocks.UNUSABLE, BuildBlocks.footingRank(new ItemStack(Items.SAND), false));
+        assertEquals(BuildBlocks.DUG, BuildBlocks.footingRank(new ItemStack(Items.SAND), true));
+        assertEquals(BuildBlocks.UNUSABLE, BuildBlocks.footingRank(new ItemStack(Items.CRAFTING_TABLE), false));
+    }
+
+    /** Dirt in the bag beats wool in the hand; among equals the stack to hand stays. */
+    @Test
+    void bestFootingReachesTheBagForACheaperBlock() {
+        Inventory inv = new Inventory(null);
+        inv.items.set(0, new ItemStack(Items.WHITE_WOOL, 6));
+        inv.items.set(4, new ItemStack(Items.OAK_PLANKS, 8));
+        inv.items.set(20, new ItemStack(Items.DIRT, 30));
+        inv.selected = 0;
+        assertEquals(20, BuildBlocks.bestFootingSlot(inv, false, BuildBlocks.GATHERED), "the dirt in the bag");
+
+        inv.items.set(20, ItemStack.EMPTY);
+        assertEquals(0, BuildBlocks.bestFootingSlot(inv, false, BuildBlocks.GATHERED), "the wool before the planks");
+
+        inv.items.set(0, ItemStack.EMPTY);
+        assertEquals(4, BuildBlocks.bestFootingSlot(inv, false, BuildBlocks.GATHERED), "the planks as a last resort");
+        assertEquals(-1, BuildBlocks.bestFootingSlot(inv, false, BuildBlocks.OTHER), "no planks when wood is kept");
+
+        inv.items.set(7, new ItemStack(Items.COBBLESTONE, 3));
+        inv.items.set(30, new ItemStack(Items.DIRT, 3));
+        inv.selected = 7;
+        assertEquals(7, BuildBlocks.bestFootingSlot(inv, false, BuildBlocks.GATHERED), "the held cobble stays");
     }
 
     /** What {@code mc.debug.cells} reports as {@code throwaway} for a block standing in a cell. */

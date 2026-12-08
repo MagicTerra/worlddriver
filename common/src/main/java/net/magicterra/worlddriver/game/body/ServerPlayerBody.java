@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.config.Mod;
+import net.magicterra.worlddriver.game.observe.BuildBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -16,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.FallingBlock;
@@ -497,46 +499,65 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
         // Rung 20 walks its End segments with the haul wherever picking it up put it, which is why the
         // ladder logged five footing pins and not one support placement. Swapping up from the bag is what the
         // tool selector below has always done for exactly the same reason.
-        return holdMatching(ServerPlayerBody::isSupport);
+        return holdSlot(BuildBlocks.bestFootingSlot(fp.getInventory(), false, BuildBlocks.GATHERED));
+    }
+
+    @Override
+    public boolean holdPillarBlock() {
+        return holdSlot(BuildBlocks.bestFootingSlot(fp.getInventory(), true, BuildBlocks.GATHERED));
+    }
+
+    @Override
+    public boolean holdThrowawayPlaceable() {
+        return holdSlot(BuildBlocks.bestFootingSlot(fp.getInventory(), false, BuildBlocks.OTHER));
     }
 
     /**
      * The first stack {@code want} accepts into the main hand: the held one, else a hotbar slot, else one swapped up
-     * from the bag into an empty hotbar slot, or into the held slot when none is empty. The client's
-     * {@code BotInteract.swapFromMainInv} keeps the same order, so both bodies hold the same slot. Contents only, so
-     * the swap rides broadcastChanges.
+     * from the bag.
      */
     private boolean holdMatching(Predicate<ItemStack> want) {
         var inv = fp.getInventory();
         if (want.test(inv.getSelected())) {
             return true;
         }
-        for (int slot = 0; slot < 9; slot++) {
+        for (int slot = 0; slot < inv.items.size(); slot++) {
             if (want.test(inv.items.get(slot))) {
-                carryTo(slot);
-                return true;
-            }
-        }
-        for (int slot = 9; slot < inv.items.size(); slot++) {
-            if (want.test(inv.items.get(slot))) {
-                int to = inv.selected;
-                for (int h = 0; h < 9; h++) {
-                    if (inv.items.get(h).isEmpty()) {
-                        to = h;
-                        break;
-                    }
-                }
-                ItemStack bag = inv.items.get(slot);
-                inv.items.set(slot, inv.items.get(to));
-                inv.items.set(to, bag);
-                // `to` starts AS the selected slot and only moves if an empty hotbar slot was found, so
-                // this is often a no-op write; carryTo's equality guard is what keeps it from putting a
-                // pointless packet on the wire.
-                carryTo(to);
-                return true;
+                return holdSlot(slot);
             }
         }
         return false;
+    }
+
+    /**
+     * Slot {@code slot} into the main hand, false for -1: a hotbar slot is selected, a bag stack swapped up into an
+     * empty hotbar slot, or into the held slot when none is empty. The client's {@code BotInteract.swapFromMainInv}
+     * keeps the same order, so both bodies hold the same slot. Contents only, so the swap rides broadcastChanges.
+     */
+    private boolean holdSlot(int slot) {
+        if (slot < 0) {
+            return false;
+        }
+        var inv = fp.getInventory();
+        if (slot < Inventory.getSelectionSize()) {
+            carryTo(slot);
+            return true;
+        }
+        int to = inv.selected;
+        for (int h = 0; h < Inventory.getSelectionSize(); h++) {
+            if (inv.items.get(h).isEmpty()) {
+                to = h;
+                break;
+            }
+        }
+        ItemStack bag = inv.items.get(slot);
+        inv.items.set(slot, inv.items.get(to));
+        inv.items.set(to, bag);
+        // `to` starts AS the selected slot and only moves if an empty hotbar slot was found, so
+        // this is often a no-op write; carryTo's equality guard is what keeps it from putting a
+        // pointless packet on the wire.
+        carryTo(to);
+        return true;
     }
 
     /**
@@ -546,13 +567,6 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
     private boolean heldPlaceableAsIs() {
         ItemStack held = fp.getMainHandItem();
         return !held.isEmpty() && held.getItem() instanceof BlockItem bi && !(bi.getBlock() instanceof FallingBlock);
-    }
-
-    private static boolean isSupport(ItemStack stk) {
-        return !stk.isEmpty()
-                && stk.getItem() instanceof BlockItem bi
-                && !(bi.getBlock() instanceof FallingBlock)
-                && bi.getBlock().defaultBlockState().blocksMotion();
     }
 
     /**

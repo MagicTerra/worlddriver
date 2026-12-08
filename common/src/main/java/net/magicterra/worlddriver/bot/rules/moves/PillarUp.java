@@ -18,22 +18,20 @@ import net.minecraft.core.BlockPos;
  * the PLANNER's inventory question, and the two views answer it differently from each other and from the executor:
  *
  * <ul>
- *   <li>{@code PlayerWorldView.hasPlaceableBlock} reads hotbar slots 0..8 and applies
+ *   <li>{@code PlayerWorldView.hasPlaceableBlock} reads the whole inventory 0..35 and applies
  *       {@code BuildBlocks.isUsableBuildBlock}, which EXCLUDES falling blocks;
  *   <li>{@code LevelWorldView.placeableBlockCount} reads the whole inventory 0..35 with the same exclusion, and drops
  *       {@code WorldConfig.allowPlace} altogether — see the note on it;
- *   <li>the client executor — {@code ClientPlayerBody#holdPillarBlock} → {@code BotInteract.ensureHoldingPillarBlock} —
- *       applies {@code isUsablePillarBlock}, which ACCEPTS supported falling blocks, and ends in
- *       {@code swapFromMainInv}, so in survival it reaches 9..35 as well. (The server avatar takes {@code Equipment}'s
- *       default, i.e. plain {@code holdPlaceable()}, so this axis is a client-side gap.)
+ *   <li>both executors' {@code holdPillarBlock} rank through {@code BuildBlocks.footingRank} with {@code pillar}, which
+ *       ACCEPTS supported falling blocks, over the whole inventory.
  * </ul>
  *
- * <p>On a client the planner is therefore STRICTER than the actuator on both axes at once: a bot carrying only sand and
- * gravel, or with its cobble stranded in slot 9, makes {@code canPlace()} false and A* emits no pillar edge at all —
- * while {@code DrivePhase} and {@code StallDetectPhase} pillar out of exactly that situation, which is why both gate on
- * {@code holdPillarBlock} and say "not world.canPlace" in as many words. Stricter is the safe direction here (a route
- * never found, rather than one that cannot be walked), so this is a note and not a fix: closing it means handing the
- * planner the executor's predicate, which changes what A* plans and wants its own measurement.
+ * <p>The planner is therefore STRICTER than the actuator on one axis: a bot carrying only sand and gravel makes
+ * {@code canPlace()} false and A* emits no pillar edge at all — while {@code DrivePhase} and {@code StallDetectPhase}
+ * pillar out of exactly that situation, which is why both gate on {@code holdPillarBlock} and say "not world.canPlace"
+ * in as many words. Stricter is the safe direction here (a route never found, rather than one that cannot be walked),
+ * so this is a note and not a fix: closing it means handing the planner the executor's predicate, which changes what A*
+ * plans and wants its own measurement.
  */
 public final class PillarUp extends Move {
     /** Climbs straight up one block, building the step under the feet. */

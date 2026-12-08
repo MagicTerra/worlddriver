@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **A walk builds its footing from dug stone and dirt first, from anywhere in the inventory.** Every body now picks
+  the block it places to stand on by one order: what digging yields (stone, cobblestone, deepslate, netherrack,
+  dirt, end stone, and sand or gravel for a pillar), then any other usable block such as wool or glass, and logs and
+  planks only when nothing else is left. The client player used to look at the hotbar alone, so with wool there and
+  dirt in the bag it spent the wool a player was collecting; a server bot took the first block it found and could
+  place a crafting table. The planner counts the whole inventory for both bodies.
 - **`mc.bot.useItem` takes the item and uses it in one tick, and says what was in hand.** With `item` it takes that
   item into the main hand from anywhere in the inventory in the same game tick as the click or hold, so a reflex that
   raises a shield or drinks a potion cannot change the hand between a `holdItem` and the use, which left a bed
