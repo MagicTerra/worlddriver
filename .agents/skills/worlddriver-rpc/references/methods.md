@@ -1091,7 +1091,7 @@ interface EntityQueryFilter {
     /** true drops items, XP orbs and the like; false keeps only those. */
     is_living?: boolean;
 }
-type EntityField = 'pos' | 'blockPos' | 'type' | 'uuid' | 'id' | 'health' | 'effects' | 'hostile' | 'maxHealth' | 'distance';
+type EntityField = 'pos' | 'blockPos' | 'type' | 'uuid' | 'id' | 'health' | 'effects' | 'hostile' | 'maxHealth' | 'distance' | 'item';
 type QueryParams =
     | { q: 'blocks';
         /** Omitted: mc.system.testOrigin; on a client with no server, its player. */
@@ -1120,6 +1120,16 @@ interface MobEffect {
     /** -1: infinite. */
     durationTicks: number;
 }
+interface ItemStack {
+    id: string;
+    count: number;
+    /** Damageable items only. */
+    maxDamage?: number;
+    /** Damageable items only. */
+    damage?: number;
+    /** Points left (maxDamage - damage); damageable items only. Unbreaking stretches a point over several uses. */
+    durability?: number;
+}
 interface EntityRow {
     pos?: Point;
     /** The cell pos is in. */
@@ -1133,12 +1143,13 @@ interface EntityRow {
     health?: number;
     /** Living entities, server only: a client is not told other entities' effects. */
     effects?: MobEffect[];
-    /** Client fallback only. */
     hostile?: boolean;
-    /** Client fallback only. */
+    /** Living entities only. */
     maxHealth?: number;
-    /** From the center; client fallback only. */
+    /** From the center cell's middle, or from the player when a client with no server has no center. */
     distance?: number;
+    /** Dropped items only: the stack lying there. */
+    item?: ItemStack;
 }
 type QueryReply =
     | { q: 'blocks';
@@ -3302,16 +3313,6 @@ interface ClientAttackReadiness {
     cooldownTicks: number;
     /** The held weapon's whole recharge. */
     fullCooldownTicks: number;
-}
-interface ItemStack {
-    id: string;
-    count: number;
-    /** Damageable items only. */
-    maxDamage?: number;
-    /** Damageable items only. */
-    damage?: number;
-    /** Points left (maxDamage - damage); damageable items only. Unbreaking stretches a point over several uses. */
-    durability?: number;
 }
 interface InventorySlot {
     /** Vanilla inventory index: 0-8 hotbar, 9-35 main, 36-39 armour, 40 offhand. */

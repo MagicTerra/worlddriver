@@ -64,7 +64,7 @@ test("59_query_projections", { scene: ["wd.validation", "wd.validationIntegrated
                         (y + 2) +
                         " " +
                         z +
-                        ' {Item:{id:"minecraft:stone",count:1},Tags:["t59"]}',
+                        ' {Item:{id:"minecraft:stone",count:3},Tags:["t59"]}',
                 });
                 t.assertEqual(s.success, true, "item summon should succeed");
 
@@ -85,6 +85,13 @@ test("59_query_projections", { scene: ["wd.validation", "wd.validationIntegrated
                 t.assertEqual(nonLiving[0].type, "minecraft:item");
                 t.assertFalse("health" in nonLiving[0], "non-living rows carry no health");
                 t.assertFalse("effects" in nonLiving[0], "non-living rows carry no effects");
+                // A drop says what it is and how far it lies, on the server as on a client.
+                t.assertHasKey(nonLiving[0], "item");
+                t.assertEqual(nonLiving[0].item.id, "minecraft:stone");
+                t.assertEqual(nonLiving[0].item.count, 3);
+                t.assertHasKey(nonLiving[0], "distance");
+                t.assertTrue(nonLiving[0].distance < 4, "the drop lies within the query, got " + nonLiving[0].distance);
+                t.assertEqual(nonLiving[0].hostile, false);
             });
 
             ScriptTest.run("59_proj: unknown select key is rejected", function (t) {

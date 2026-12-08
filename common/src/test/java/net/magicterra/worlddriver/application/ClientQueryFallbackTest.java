@@ -55,7 +55,8 @@ class ClientQueryFallbackTest {
                 Optional.empty(),
                 Optional.of(hostile),
                 health == null ? Optional.empty() : Optional.of(20.0),
-                Optional.of(1.0 * id));
+                Optional.of(1.0 * id),
+                Optional.empty());
     }
 
     /** A client impl whose entity scan answers the way ClientObserve does: every field but effects. */

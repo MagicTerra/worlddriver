@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **An entity query says what a dropped item is.** `mc.query` entity rows carry `item`, the stack a dropped item
+  holds, and the server fills `distance`, `hostile` and `maxHealth` as a client always did. A caller looking for its
+  lost meat among a dozen drops used to see only `minecraft:item` rows and asked for a `distance` that never came.
+  Distance is measured from the center cell's middle on both sides.
 - **The view can stay on something while the body walks.** `mc.bot.lookAt` with `hold` keeps the view on an entity,
   a block or fixed angles as an action beside the body's task, so a bot fleeing with `mc.bot.runAway` keeps watching
   what follows it. The walk steers with the movement keys alone on level ground, drops and one-block steps, and takes

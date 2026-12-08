@@ -102,9 +102,10 @@ final class QueryService implements QueryApi {
                             Optional.of(e.getId()),
                             le == null ? Optional.empty() : Optional.of((double) le.getHealth()),
                             le == null ? Optional.empty() : Optional.of(PlayerSnapshots.effects(le)),
-                            Optional.empty(),
-                            Optional.empty(),
-                            Optional.empty()),
+                            Optional.of(e instanceof Enemy),
+                            le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
+                            Optional.of(Math.sqrt(e.distanceToSqr(center.getCenter()))),
+                            ItemSnap.droppedStack(e)),
                     q.select()));
         }
         return out;
@@ -126,7 +127,8 @@ final class QueryService implements QueryApi {
                 keep(s, EntityField.EFFECTS, r.effects()),
                 keep(s, EntityField.HOSTILE, r.hostile()),
                 keep(s, EntityField.MAX_HEALTH, r.maxHealth()),
-                keep(s, EntityField.DISTANCE, r.distance()));
+                keep(s, EntityField.DISTANCE, r.distance()),
+                keep(s, EntityField.ITEM, r.item()));
     }
 
     private static <T> Optional<T> keep(List<EntityField> select, EntityField f, Optional<T> v) {

@@ -8,6 +8,8 @@ import java.util.Optional;
 import net.magicterra.worlddriver.api.methods.client.ClientContracts;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -42,6 +44,16 @@ public final class ItemSnap {
             return ClientContracts.Wear.NONE;
         }
         return ClientContracts.Wear.of(s.getMaxDamage(), s.getDamageValue());
+    }
+
+    /** The stack a dropped item carries, for an {@code mc.query} entity row; empty for any other entity. */
+    public static Optional<ClientContracts.Stack> droppedStack(Entity e) {
+        if (!(e instanceof ItemEntity drop) || drop.getItem().isEmpty()) {
+            return Optional.empty();
+        }
+        ItemStack s = drop.getItem();
+        return Optional.of(new ClientContracts.Stack(
+                BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), wear(s)));
     }
 
     /** One {@code mc.observe.container} slot, read from a block entity or from a client's menu. */

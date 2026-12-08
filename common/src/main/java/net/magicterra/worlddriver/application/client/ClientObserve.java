@@ -241,7 +241,8 @@ public final class ClientObserve {
                         Optional.empty(),
                         Optional.of(hostile),
                         le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
-                        Optional.of(Math.sqrt(e.distanceToSqr(dx, dy, dz)))));
+                        Optional.of(Math.sqrt(e.distanceToSqr(dx, dy, dz))),
+                        ItemSnap.droppedStack(e)));
             }
             return entities;
         });

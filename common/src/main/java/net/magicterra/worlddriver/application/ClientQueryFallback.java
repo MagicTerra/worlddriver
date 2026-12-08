@@ -66,12 +66,15 @@ final class ClientQueryFallback {
     }
 
     /**
-     * The client scan as the server's rows, with the filters the scan itself does not take applied here. The client
-     * knows what the server does not (hostile, maxHealth, distance) and is not told other entities' effects.
+     * The client scan as the server's rows, with the filters the scan itself does not take applied here. The client is
+     * not told other entities' effects.
      */
     private static Rows entities(ClientDriverApi c, Entities e) {
         EntityFilter f = e.filter();
-        Point center = e.center().map(p -> new Point(p.x(), p.y(), p.z())).orElse(null);
+        // The cell's middle, as the server measures distance from.
+        Point center = e.center()
+                .map(p -> new Point(p.x() + 0.5, p.y() + 0.5, p.z() + 0.5))
+                .orElse(null);
         List<EntityRow> scan = c.queryEntities(
                 f.inRadius(),
                 center == null ? null : center.x(),

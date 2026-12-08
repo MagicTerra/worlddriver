@@ -7,6 +7,7 @@ import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.magicterra.worlddriver.api.methods.client.ClientContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts.Effect;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockOrTag;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
@@ -88,7 +89,8 @@ public final class QueryContracts {
         EFFECTS("effects"),
         HOSTILE("hostile"),
         MAX_HEALTH("maxHealth"),
-        DISTANCE("distance");
+        DISTANCE("distance"),
+        ITEM("item");
 
         private final String wire;
 
@@ -163,7 +165,7 @@ public final class QueryContracts {
             Optional<BlockPosition> center,
 
             @Default("{\"in_radius\":16}") EntityFilter filter,
-            @Doc("Keep only these row fields.") Optional<@Length(max = 10) List<EntityField>> select)
+            @Doc("Keep only these row fields.") Optional<@Length(max = 11) List<EntityField>> select)
             implements Query {}
 
     /** One matched block; a field left out of {@code select} is absent. */
@@ -191,11 +193,14 @@ public final class QueryContracts {
             @Doc("Living entities, server only: a client is not told other entities' effects.")
             Optional<@Length(max = 256) List<Effect>> effects,
 
-            @Doc("Client fallback only.") Optional<Boolean> hostile,
-            @Doc("Client fallback only.") Optional<Double> maxHealth,
+            Optional<Boolean> hostile,
+            @Doc("Living entities only.") Optional<Double> maxHealth,
 
-            @Doc("From the center; client fallback only.")
-            Optional<@Range(min = 0, max = Double.MAX_VALUE) Double> distance) {}
+            @Doc("From the center cell's middle, or from the player when a client with no server has no center.")
+            Optional<@Range(min = 0, max = Double.MAX_VALUE) Double> distance,
+
+            @Doc("Dropped items only: the stack lying there.")
+            Optional<ClientContracts.Stack> item) {}
 
     /** The reply of {@code mc.query}, tagged with the same {@code q} as the query it answers. */
     @Tag("q")
