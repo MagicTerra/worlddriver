@@ -599,22 +599,21 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
             return;
         }
         var inv = fp.getInventory();
-        ItemStack held = inv.getSelected();
-        float bestSpeed = held.getDestroySpeed(state);
-        boolean bestCorrect = held.isCorrectToolForDrops(state);
+        ItemStack best = inv.getSelected();
+        float bestSpeed = best.getDestroySpeed(state);
+        boolean bestCorrect = best.isCorrectToolForDrops(state);
         int bestSlot = -1;
         for (int slot = 0; slot < inv.items.size(); slot++) {
-            if (slot == inv.selected) {
-                continue;
-            }
             ItemStack candidate = inv.items.get(slot);
-            if (candidate.isEmpty()) {
+            // An empty hotbar slot is the bare hand; an empty bag slot holds nothing to bring.
+            if (slot == inv.selected || candidate.isEmpty() && slot >= 9) {
                 continue;
             }
             float speed = candidate.getDestroySpeed(state);
             boolean correct = candidate.isCorrectToolForDrops(state);
-            if ((correct && !bestCorrect) || (correct == bestCorrect && speed > bestSpeed)) {
+            if (ToolPick.better(candidate, speed, correct, best, bestSpeed, bestCorrect)) {
                 bestSlot = slot;
+                best = candidate;
                 bestSpeed = speed;
                 bestCorrect = correct;
             }

@@ -485,6 +485,15 @@ public final class BotInteract {
         LookController.requestSnap();
     }
 
+    /** Efficiency as this level's registry has it, or null for a data pack without the vanilla enchantment. */
+    private static Holder<Enchantment> efficiency(Level lvl) {
+        try {
+            return lvl.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     /**
      * A stack's destroy speed against {@code bs} including its Efficiency enchant (+level²+1 once the tool already
      * beats bare hand), matching the vanilla Player.getDestroySpeed path the A* breakCost estimates with. {@code eff}
@@ -533,26 +542,22 @@ public final class BotInteract {
         // Efficiency-V wood pick wins here and loses there — deliberate there (it
         // re-decides every tick off mc.hitResult and must not flap), and named here so
         // the three are read as three, not as one implementation copied twice.
-        Holder<Enchantment> eff;
-        try {
-            eff = lvl.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY);
-        } catch (Exception ignored) {
-            eff = null;
-        }
-        // Baseline = currently held item; a candidate wins if it is correct-for-drops
-        // when the current isn't, or an equal-correctness faster one.
+        Holder<Enchantment> eff = efficiency(lvl);
+        // Baseline = currently held item; a candidate wins by ToolPick's order. An empty hotbar slot is the bare hand.
         int bestSlot = -1;
-        float bestSpeed = effSpeed(inv.getSelected(), bs, eff);
-        boolean bestCorrect = inv.getSelected().isCorrectToolForDrops(bs);
+        ItemStack best = inv.getSelected();
+        float bestSpeed = effSpeed(best, bs, eff);
+        boolean bestCorrect = best.isCorrectToolForDrops(bs);
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stk = inv.items.get(slot);
-            if (stk.isEmpty()) {
+            if (slot == inv.selected) {
                 continue;
             }
             float sp = effSpeed(stk, bs, eff);
             boolean cor = stk.isCorrectToolForDrops(bs);
-            if ((cor && !bestCorrect) || (cor == bestCorrect && sp > bestSpeed)) {
+            if (ToolPick.better(stk, sp, cor, best, bestSpeed, bestCorrect)) {
                 bestSlot = slot;
+                best = stk;
                 bestSpeed = sp;
                 bestCorrect = cor;
             }
@@ -562,6 +567,7 @@ public final class BotInteract {
         // real upgrade (no needless swaps when the hotbar already holds an adequate tool).
         AbstractContainerMenu menu = p.inventoryMenu;
         int bestMainMenuSlot = -1;
+        ItemStack mainBest = best;
         float mainSpeed = bestSpeed;
         boolean mainCorrect = bestCorrect;
         for (int ms = 9; ms <= 35; ms++) {
@@ -571,8 +577,9 @@ public final class BotInteract {
             }
             float sp = effSpeed(stk, bs, eff);
             boolean cor = stk.isCorrectToolForDrops(bs);
-            if ((cor && !mainCorrect) || (cor == mainCorrect && sp > mainSpeed)) {
+            if (ToolPick.better(stk, sp, cor, mainBest, mainSpeed, mainCorrect)) {
                 bestMainMenuSlot = ms;
+                mainBest = stk;
                 mainSpeed = sp;
                 mainCorrect = cor;
             }

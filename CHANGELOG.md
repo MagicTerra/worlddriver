@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A dig no tool speeds up spares the tool in hand.** When nothing in the inventory digs a block faster or drops it
+  where the hand would not, the bot digs with something that does not wear, or bare-handed, instead of with the sword
+  it happened to hold; a walk clearing dirt with a stone sword in hand used to spend two points of durability a block.
 - **A walk goes round a player's things and says what it dug.** Pathfinding prices a bed, a chest or any other block
   holding a block entity, a crafting table, an anvil and a villager's workstation as unbreakable, so a walk goes round
   it or finds no path; a walk through a corridor used to dig out the player's own bed. The results of `mc.bot.goto`

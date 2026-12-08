@@ -13,6 +13,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -55,6 +56,27 @@ class WalkEditsTest {
                 game.onServer(s -> bot.level().getBlockState(plot.at(0, 1, 0)).is(Blocks.CHEST));
         assertTrue(chest, "the walk dug the chest: " + ended);
         assertFalse(ended instanceof Responses.Succeeded<?>, "the walk arrived past a chest it may not dig: " + ended);
+    }
+
+    /** A walk that digs dirt with a sword in hand digs bare-handed, as fast, and the sword keeps its edge. */
+    @Test
+    void walkDigsDirtWithoutWearingTheSword(Game game, @Plot.Centered Plot plot) {
+        SceneBot bot = tube(game, plot, Blocks.DIRT);
+        game.runOnServer(s -> {
+            bot.level().setBlockAndUpdate(plot.at(0, 2, 0), Blocks.DIRT.defaultBlockState());
+            bot.player().getInventory().clearContent();
+            bot.player().getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+            bot.player().getInventory().selected = 0;
+        });
+        String id = game.onServer(s -> bot.goTo(Targets.block(plot.at(5, 1, 0))).actionId());
+        game.await().within(600).as("the walk ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        int wear = game.onServer(s -> {
+            ItemStack sword = bot.player().getInventory().getItem(0);
+            return sword.is(Items.IRON_SWORD) ? sword.getDamageValue() : -1;
+        });
+        assertTrue(ended instanceof Responses.Succeeded<?>, "the walk did not get through the dirt: " + ended);
+        assertTrue(wear == 0, "the sword was worn by " + wear + " digging dirt, or left its slot: " + ended);
     }
 
     /**
