@@ -541,8 +541,8 @@ public final class MineProcess implements BotProcess, Navigating {
             // Prefer the tool-block signal when every candidate was skipped only
             // because the bot lacks the harvesting tool — that's the actionable
             // hand-off ("go craft/relocate"), not the ambiguous "no reachable target".
-            st.mine.lastError =
-                    noTargetReason == null ? "no reachable target (broken=" + brokenOfDesired() + ")" : noTargetReason;
+            st.mine.lastError = (noTargetReason == null ? "no reachable target" : noTargetReason) + " (broken="
+                    + brokenOfDesired() + ")";
             // Coming up short is not a reason to walk away from what was already
             // mined. Ask for four ores where the vein holds two and this path used to
             // return straight from SEARCH, so COLLECT never ran and both drops rotted
@@ -556,7 +556,13 @@ public final class MineProcess implements BotProcess, Navigating {
                 pickupWaitTicks = 0;
                 return false;
             }
-            finish(st, p, lvl, noTargetReason == null ? "no reachable target" : "no harvestable target");
+            finish(
+                    st,
+                    p,
+                    lvl,
+                    noTargetReason == null
+                            ? "no reachable target"
+                            : noTargetReason.startsWith("blocked:") ? "no harvestable target" : "nothing in range");
             return true;
         }
         adoptTarget(st, t, lvl);
@@ -1728,15 +1734,44 @@ public final class MineProcess implements BotProcess, Navigating {
                         r,
                         BehaviorConfig.mineSearchVerticalRadius)
                 : null;
-        return noDirectTarget(lvl, foot, nearestUnreachable, toolBlocked, toolBlockedTool, diag);
+        return noDirectTarget(
+                lvl,
+                foot,
+                nearestUnreachable,
+                toolBlocked,
+                toolBlockedTool,
+                diag,
+                targetHits == 0 ? nothingInRange(r, budget < offsets.length ? budget : 0) : null);
+    }
+
+    /**
+     * Nothing matched in the scanned box at all: say how big the box was, since a log twelve blocks up a slope is out
+     * of it and "no reachable target" sent a caller to walk there with goto to find out. {@code cut} is the cell budget
+     * when it cut the box short, else 0.
+     */
+    private String nothingInRange(int r, int cut) {
+        return String.format(
+                java.util.Locale.ROOT,
+                "nothing to mine in range: no %s within %d blocks across and %d up or down%s",
+                String.join(", ", targetIds.stream().sorted().toList()),
+                r,
+                BehaviorConfig.mineSearchVerticalRadius,
+                cut > 0 ? ", nearest " + cut + " cells" : "");
     }
 
     /**
      * The scan found no target it can walk up to: a clearing or dig target for the nearest one it could not reach, or
-     * null with {@link #noTargetReason} set. {@code diag} is the scan's tally, logged when it is not null.
+     * null with {@link #noTargetReason} set. {@code diag} is the scan's tally, logged when it is not null;
+     * {@code emptyBox} is the reason when nothing in the scanned box matched at all, else null.
      */
     private Target noDirectTarget(
-            Level lvl, BlockPos foot, BlockPos nearestUnreachable, BlockPos toolBlocked, String tool, String diag) {
+            Level lvl,
+            BlockPos foot,
+            BlockPos nearestUnreachable,
+            BlockPos toolBlocked,
+            String tool,
+            String diag,
+            String emptyBox) {
         // Nothing directly reachable. If a real target is occluded by leaves we can
         // stand-and-break, return one as a clearing target so mining it opens access.
         if (nearestUnreachable != null) {
@@ -1749,7 +1784,7 @@ public final class MineProcess implements BotProcess, Navigating {
         // If the ONLY candidates we saw were tool-blocked, surface that as the reason so
         // the bot aborts with an actionable "needs <tool>" (→ the planner crafts/relocates)
         // instead of grinding for zero yield or reporting a misleading "no reachable target".
-        noTargetReason = toolBlockedReason(lvl, toolBlocked, tool);
+        noTargetReason = toolBlocked != null ? toolBlockedReason(lvl, toolBlocked, tool) : emptyBox;
         if (diag != null) {
             LOG.info("[mine] scan found no target ({})", diag);
         }

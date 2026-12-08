@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-09
 
+- **A mine that finds nothing in its range says so, and how far it looked.** `mc.bot.mine` scans `radius` across but
+  only `mine.searchVerticalRadius` (8) up and down, and a mine with logs twelve blocks up a slope failed with "no
+  reachable target" though it had never seen them; a goto then reached them at once. It now fails with "nothing to
+  mine in range: no … within R blocks across and V up or down".
 - **A walk's result says where it ended and whether its target could be stood in.** A goto to a cell with stone at
   head height succeeded in the standable cell nearest it, which could be where the bot already stood, and its answer
   read the same as an arrival. `Trip` now carries `at`, the cell the feet ended in, and `snapped`, true when the

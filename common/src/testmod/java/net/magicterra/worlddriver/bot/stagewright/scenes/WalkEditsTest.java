@@ -90,6 +90,29 @@ class WalkEditsTest {
                         + ended);
     }
 
+    /**
+     * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
+     * looked, rather than calling the log unreachable when it never saw it.
+     */
+    @Test
+    void mineSaysHowFarItLookedWhenNothingIsInRange(
+            Game game, @Plot.Centered @Plot.Size(x = 32, y = 24, z = 16) Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-7, 0, -3, 7, 0, 3, Blocks.STONE);
+        plot.fill(-7, 1, -3, 7, 11, 3, Blocks.AIR);
+        plot.place(3, 11, 0, Blocks.OAK_LOG);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        String id =
+                game.onServer(s -> bot.mine(List.of("minecraft:oak_log"), 1, 16).actionId());
+        game.await().within(200).as("the mine ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        assertTrue(
+                ended instanceof Responses.Failed<Object> f
+                        && f.message().contains("nothing to mine in range")
+                        && f.message().contains("16 blocks across and 8 up or down"),
+                "the mine did not say the log was out of its range: " + ended);
+    }
+
     /** A walk that digs dirt with a sword in hand digs bare-handed, as fast, and the sword keeps its edge. */
     @Test
     void walkDigsDirtWithoutWearingTheSword(Game game, @Plot.Centered Plot plot) {
