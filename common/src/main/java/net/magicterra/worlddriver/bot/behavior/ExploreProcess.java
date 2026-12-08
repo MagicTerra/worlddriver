@@ -2,6 +2,7 @@ package net.magicterra.worlddriver.bot.behavior;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.LongPredicate;
 import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
@@ -13,6 +14,9 @@ import net.minecraft.world.entity.LivingEntity;
 
 /** Walks outward from a centre chunk, visiting new chunks until the chunk budget is spent. */
 public final class ExploreProcess implements BotProcess, Navigating {
+    /** Rings searched around the centre before an exploration has nowhere left to go. */
+    private static final int MAX_RING = 32;
+
     private final int centerChunkX;
 
     private final int centerChunkZ;
@@ -127,27 +131,44 @@ public final class ExploreProcess implements BotProcess, Navigating {
         return failure;
     }
 
-    /** Spiral search outward from (centerChunkX, centerChunkZ); skip already-visited. */
     private Long pickNextChunk() {
-        for (int r = 0; r < 32; r++) {
+        int fromX = visitedCount == 0 ? centerChunkX : currentChunkX;
+        int fromZ = visitedCount == 0 ? centerChunkZ : currentChunkZ;
+        return nextChunk(centerChunkX, centerChunkZ, fromX, fromZ, visited::contains);
+    }
+
+    /**
+     * The unvisited chunk on the innermost ring around the centre that still has one, nearest the chunk the bot is in.
+     * Within a ring nearest-first walks round it and steps out where it ends, a spiral of one chunk a step; taking a
+     * ring in row order sent the bot back and forth across it, over twice as far for two rings.
+     */
+    static Long nextChunk(int centerX, int centerZ, int fromX, int fromZ, LongPredicate visited) {
+        for (int r = 0; r < MAX_RING; r++) {
+            Long best = null;
+            long bestD = Long.MAX_VALUE;
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
                         continue;
                     }
-                    int cx = centerChunkX + dx;
-                    int cz = centerChunkZ + dz;
+                    int cx = centerX + dx;
+                    int cz = centerZ + dz;
                     long key = chunkKey(cx, cz);
-                    if (!visited.contains(key)) {
-                        return key;
+                    long d = (long) (cx - fromX) * (cx - fromX) + (long) (cz - fromZ) * (cz - fromZ);
+                    if (!visited.test(key) && d < bestD) {
+                        best = key;
+                        bestD = d;
                     }
                 }
+            }
+            if (best != null) {
+                return best;
             }
         }
         return null;
     }
 
-    private static long chunkKey(int cx, int cz) {
+    static long chunkKey(int cx, int cz) {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
     }
 }

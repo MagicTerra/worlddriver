@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **An exploration walks round each ring of chunks instead of across it.** `mc.bot.explore` took the chunks of each
+  ring in row order, so the bot crossed the ring back and forth: 138 chunks of walking for the first 49 chunks. It now
+  takes the unvisited chunk of the ring nearest where it stands, a spiral of one chunk a step, 48 for the same 49.
 - **A hunt picks up the drops of every kill, not only the last.** The sweep after a fight looked eight blocks around
   the last kill, so a hunt that chased ten sheep across a field left the meat of the first ones lying. It now visits
   each of the fight's last sixteen kill spots, with a hundred ticks of budget for each.
