@@ -594,10 +594,11 @@ public final class BotBrain {
                 VerbOrders.mode(p.mode()),
                 VerbOrders.entityId(p),
                 VerbOrders.entityType(p),
+                VerbOrders.killCount(p),
                 p.force(),
                 VerbOrders.area(p),
                 ActionTickets.of(action),
-                new CombatContracts.Fought(p.mode(), p.target()));
+                kills -> new CombatContracts.Fought(p.mode(), p.target(), kills));
     }
 
     /** {@code mc.bot.equip}: put the best armour (and, unless armour only, weapon and shield) on {@code body}. */

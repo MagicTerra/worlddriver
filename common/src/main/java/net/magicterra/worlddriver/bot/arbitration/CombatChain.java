@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.CombatProcess;
 import net.magicterra.worlddriver.bot.behavior.FightArea;
@@ -29,6 +30,8 @@ public final class CombatChain implements Chain {
 
     private volatile String intentType;
 
+    private volatile int intentCount = Integer.MAX_VALUE; // how many of intentType to kill
+
     /**
      * {@code force:true} on the mc.bot.combat verb overrides the frail-HP entry gate for THIS intent only (the agent
      * has explicitly accepted the risk).
@@ -39,10 +42,13 @@ public final class CombatChain implements Chain {
 
     private CombatProcess process;
 
-    /** The accepted action the explicit intent carries out, and what it reports when won. Client thread only. */
+    /**
+     * The accepted action the explicit intent carries out, and what it reports when won, given the fight's kills.
+     * Client thread only.
+     */
     private Ticket intentAction;
 
-    private Object intentResult;
+    private IntFunction<?> intentResult;
 
     /** Creates the chain over {@code state}, the bot's shared state. */
     public CombatChain(BotState state) {
@@ -70,22 +76,24 @@ public final class CombatChain implements Chain {
      *     has explicitly accepted the risk of fighting at low HP.
      */
     public void engage(CombatProcess.Mode mode, Integer id, String type, boolean force) {
-        engage(mode, id, type, force, null, null, null);
+        engage(mode, id, type, Integer.MAX_VALUE, force, null, null, null);
     }
 
     /**
-     * {@link #engage} for an accepted action, which this chain ends: with {@code result} when the fight is won, failed
-     * when it gives up or the health gate refuses it, superseded by the next explicit fight. A retreat or dodge that
-     * interrupts the fight only pauses it. {@code area} is where the fight stays, or null. Client thread only.
+     * {@link #engage} for an accepted action, which this chain ends: with what {@code result} makes of the kills when
+     * the fight is won, failed when it gives up or the health gate refuses it, superseded by the next explicit fight. A
+     * retreat or dodge that interrupts the fight only pauses it. {@code count} caps the kills of {@code type};
+     * {@code area} is where the fight stays, or null. Client thread only.
      */
     public void engage(
             CombatProcess.Mode mode,
             Integer id,
             String type,
+            int count,
             boolean force,
             FightArea area,
             Ticket action,
-            Object result) {
+            IntFunction<?> result) {
         Ticket prev = intentAction;
         intentAction = action;
         intentResult = result;
@@ -99,6 +107,7 @@ public final class CombatChain implements Chain {
         this.intentMode = mode;
         this.intentId = id;
         this.intentType = type;
+        this.intentCount = count;
         this.intentForce = force;
         this.intentArea = area;
         this.process = null;
@@ -226,13 +235,14 @@ public final class CombatChain implements Chain {
             if (intentArea != null && !intentArea.goesBack()) {
                 intentArea.startAt(body.entity());
             }
-            process = new CombatProcess(intentMode, intentId, intentType, intentArea);
+            process = new CombatProcess(intentMode, intentId, intentType, intentArea).killing(intentCount);
             process.attach(st);
         }
         process.fightOn(mayTakeTarget(body.entity()));
         boolean done = process.tick(body, w, st);
         if (done) {
             final String failure = process.failure();
+            final int kills = process.kills();
             process = null;
             // An explicit intent is one-shot: fulfilled → clear it so priority drops.
             intentMode = null;
@@ -240,12 +250,12 @@ public final class CombatChain implements Chain {
             intentType = null;
             intentForce = false;
             intentArea = null;
-            Object result = intentResult;
+            IntFunction<?> result = intentResult;
             endIntentAction(h -> {
                 if (failure != null) {
                     h.fail(failure);
                 } else if (result != null) {
-                    h.succeed(result);
+                    h.succeed(result.apply(kills));
                 } else {
                     h.succeed();
                 }

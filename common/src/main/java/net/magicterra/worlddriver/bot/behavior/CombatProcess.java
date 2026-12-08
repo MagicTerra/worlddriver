@@ -318,6 +318,10 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private boolean skippedOfType; // the last look for targetType left one alone for the area's sake
 
+    private int wanted = Integer.MAX_VALUE; // kills of targetType after which the fight takes no new target
+
+    private int kills; // targets this fight saw die while it was hitting them
+
     private boolean drawing; // this process holds the use intent for a bow
 
     private final RangedFight ranged = new RangedFight();
@@ -431,6 +435,17 @@ public final class CombatProcess implements BotProcess, Navigating {
         this.mode = mode;
         this.targetId = targetId;
         this.targetType = targetType;
+    }
+
+    /** This fight, ending once it has killed {@code count} of its target type. */
+    public CombatProcess killing(int count) {
+        wanted = count;
+        return this;
+    }
+
+    /** The targets this fight saw die while it was hitting them. */
+    public int kills() {
+        return kills;
     }
 
     /** Where the fight stays, or null for anywhere. */
@@ -781,16 +796,7 @@ public final class CombatProcess implements BotProcess, Navigating {
             boolean dead = (locked == null) || !locked.isAlive();
             boolean died = locked != null && !locked.isAlive();
             if (died && lockWasAlive) {
-                if (area != null) {
-                    area.killed();
-                }
-                st.combatKills++;
-                LOG.info(
-                        "[combat] killed {} with {} swings at tick {}; ticks so far {}",
-                        typeId(locked),
-                        swingsOnTarget,
-                        ticks,
-                        tickBook);
+                countKill(locked, st);
             }
             swingsOnTarget = 0;
             if (!dead && ++lostTicks < LOCK_GRACE) {
@@ -817,6 +823,21 @@ public final class CombatProcess implements BotProcess, Navigating {
         return next;
     }
 
+    /** {@code dead} died while this fight was hitting it. */
+    private void countKill(Entity dead, BotState st) {
+        if (area != null) {
+            area.killed();
+        }
+        st.combatKills++;
+        kills++;
+        LOG.info(
+                "[combat] killed {} with {} swings at tick {}; ticks so far {}",
+                typeId(dead),
+                swingsOnTarget,
+                ticks,
+                tickBook);
+    }
+
     /** Whether {@code e} is still a legitimate target for this mode. */
     private boolean stillValid(Player p, Entity e) {
         return switch (mode) {
@@ -832,7 +853,7 @@ public final class CombatProcess implements BotProcess, Navigating {
                 Entity e = p.level().getEntity(targetId);
                 return e != null && e.isAlive() && e != p && allowed(p, e) ? e : null;
             }
-            return nearestOfType(p);
+            return kills < wanted ? nearestOfType(p) : null;
         }
         Entity next = pickFrom(p, scanFor(p));
         if (next == null && mode == Mode.ENGAGE && BehaviorConfig.combatEngageFullRange && p.level().isClientSide) {

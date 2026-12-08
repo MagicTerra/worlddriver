@@ -85,9 +85,22 @@ public final class CombatContracts {
     @Variant("entity")
     public record FoeEntity(@EntityId int entityId) implements Foe {}
 
-    /** The nearest entity of this type. */
+    /** The nearest entity of this type, then the next nearest, until {@code count} of them are dead. */
     @Variant("entityType")
-    public record FoeType(@ResourceId String type) implements Foe {}
+    public record FoeType(
+            @ResourceId String type,
+
+            @Doc("How many to kill; the fight ends sooner when none is left in range.")
+            @Default("1")
+            @Range(min = 1, max = 256)
+            int count)
+            implements Foe {
+
+        /** One of {@code type}. */
+        public FoeType(String type) {
+            this(type, 1);
+        }
+    }
 
     /** Keep the fight within {@code radius} blocks of an anchor. */
     @Named("CombatLeash")
@@ -132,7 +145,12 @@ public final class CombatContracts {
         }
     }
 
-    /** The result of a finished fight: the mode it ran in and the target it was given, if any. */
+    /** The result of a finished fight: the mode it ran in, the target it was given, if any, and what it killed. */
     @Variant("combat")
-    public record Fought(Mode mode, Optional<Foe> target) {}
+    public record Fought(
+            Mode mode,
+            Optional<Foe> target,
+
+            @Doc("Targets seen to die while the fight was hitting them.") @Range(min = 0)
+            int kills) {}
 }

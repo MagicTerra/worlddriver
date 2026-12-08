@@ -1392,7 +1392,11 @@ type FlightMode = 'reactive' | 'goal' | 'glide' | 'groundFallback';
 type CombatMode = 'engage' | 'defend' | 'kill' | 'hitBack';
 type CombatTarget =
     | { kind: 'entity'; entityId: number; }
-    | { kind: 'entityType'; type: string; };
+    | { kind: 'entityType';
+        type: string;
+        /** How many to kill; the fight ends sooner when none is left in range. */
+        count?: number;
+    };
 type LookHoldEnd = 'ticks' | 'targetGone';
 type UseHoldEnd = 'ticks' | 'consumed' | 'screen';
 type ActionResult =
@@ -1464,7 +1468,12 @@ type ActionResult =
     | { kind: 'runAway'; from: BlockPosition; minDist: number; at: BlockPosition; }
     | { kind: 'sleep'; bed: BlockPosition; }
     | { kind: 'elytraFly'; mode: FlightMode; fireworks: boolean; }
-    | { kind: 'combat'; mode: CombatMode; target?: CombatTarget; }
+    | { kind: 'combat';
+        mode: CombatMode;
+        target?: CombatTarget;
+        /** Targets seen to die while the fight was hitting them. */
+        kills: number;
+    }
     | { kind: 'lookAt'; yaw: number; pitch: number; }
     | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; }
     | { kind: 'useItem'; item?: string; ticks: number; ended: UseHoldEnd; };
@@ -1558,7 +1567,12 @@ interface CombatParams {
     awaitMs?: number;
 }
 type CombatResult =
-    | { kind: 'combat'; mode: CombatMode; target?: CombatTarget; };
+    | { kind: 'combat';
+        mode: CombatMode;
+        target?: CombatTarget;
+        /** Targets seen to die while the fight was hitting them. */
+        kills: number;
+    };
 type CombatAction =
     | { state: 'running'; actionId: string; bot: BotRef; }
     | { state: 'succeeded'; actionId: string; bot: BotRef; result: CombatResult; }

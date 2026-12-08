@@ -16,6 +16,9 @@ import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
 import net.magicterra.worlddriver.api.methods.bot.MoveContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
+import net.magicterra.worlddriver.api.methods.wait.WaitBlockingApi;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneArena;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
@@ -1178,6 +1181,49 @@ class MobFightTest {
         assertTrue(
                 bothDead || active.isEmpty() || !"combat".equals(active.get()),
                 "the fight still holds the bot under the ledge after 600 ticks: " + run);
+    }
+
+    /** A kill by type stops at its count, leaving the rest of the type alive, and its result says how many died. */
+    @Test
+    void killByTypeStopsAtItsCount(Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot) {
+        Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false).set("allowBreak", false);
+        leashedArena(game, plot);
+        SceneBot bot = fighter(
+                game,
+                plot,
+                plot.at(0, 0, 0).getX(),
+                plot.at(0, 0, 0).getY(),
+                plot.at(0, 0, 0).getZ(),
+                Items.DIAMOND_SWORD);
+        Zombie[] zombies = {
+            still(game, plot, plot.at(3, 1, 0)),
+            still(game, plot, plot.at(-3, 1, 3)),
+            still(game, plot, plot.at(6, 1, -4))
+        };
+        String id = game.onServer(s -> Calls.started(
+                        "combat kill two zombies",
+                        bot.tasks()
+                                .combat(new CombatContracts.Params(
+                                        bot.ref(),
+                                        CombatContracts.Mode.KILL,
+                                        Optional.of(new CombatContracts.FoeType("minecraft:zombie", 2)),
+                                        false,
+                                        0))))
+                .actionId();
+        LeashedFight run = ticked(game, bot, plot, 1200, zombies);
+        long alive = game.onServer(
+                s -> java.util.Arrays.stream(zombies).filter(Zombie::isAlive).count());
+        Responses.ActionSnapshot<Object> ended = game.api(WaitBlockingApi::of).result(new WaitContracts.ActionQuery(id))
+                        instanceof WaitContracts.ActionReply r
+                ? r.action()
+                : null;
+        assertTrue(run.over(), "the fight did not end: " + run);
+        assertEquals(1L, alive, "a kill of two zombies left " + alive + " of three alive: " + ended);
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof CombatContracts.Fought f
+                        && f.kills() == 2,
+                "the fight's result did not count two kills: " + ended);
     }
 
     /** How a fight went: whether it ended, the bot's furthest from the anchor, and where it was at the end. */

@@ -216,9 +216,9 @@ public final class VerbOrders {
             // Which mob presses the body is the combat chain's question, and only the client's player has that chain.
             return new Refuse<>(RefusalReason.UNSUPPORTED_CAPABILITY, "hitBack is for self only");
         }
-        return new Start<>(
-                new CombatProcess(mode(p.mode()), entityId(p), entityType(p), area(p)),
-                () -> new CombatContracts.Fought(p.mode(), p.target()));
+        CombatProcess fight =
+                new CombatProcess(mode(p.mode()), entityId(p), entityType(p), area(p)).killing(killCount(p));
+        return new Start<>(fight, () -> new CombatContracts.Fought(p.mode(), p.target(), fight.kills()));
     }
 
     /** Where a combat request keeps its fight, or null for anywhere. */
@@ -255,6 +255,11 @@ public final class VerbOrders {
     /** The entity type a combat request names, or null when it names an entity or nothing. */
     public static String entityType(CombatContracts.Params p) {
         return p.target().orElse(null) instanceof CombatContracts.FoeType t ? t.type() : null;
+    }
+
+    /** How many of its entity type a combat request kills; no cap when it names no type. */
+    public static int killCount(CombatContracts.Params p) {
+        return p.target().orElse(null) instanceof CombatContracts.FoeType t ? t.count() : Integer.MAX_VALUE;
     }
 
     /** The order to farm: a body with no hands is refused. */

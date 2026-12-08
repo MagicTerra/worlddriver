@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A kill by type stops at its count.** `mc.bot.combat` with `{kind: 'entityType', type}` takes a `count`, default
+  1, and ends once that many are dead; it used to go on to the next nearest until none was left within 32 blocks, so a
+  caller after two sheep for wool lost the flock. The result carries `kills`, the targets the fight saw die, where it
+  used to say only that the fight was over.
 - **An entity query says what a dropped item is.** `mc.query` entity rows carry `item`, the stack a dropped item
   holds, and the server fills `distance`, `hostile` and `maxHealth` as a client always did. A caller looking for its
   lost meat among a dozen drops used to see only `minecraft:item` rows and asked for a `distance` that never came.
