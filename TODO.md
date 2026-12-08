@@ -124,8 +124,9 @@ full cross-country runs with and without it.
 ### The navigator spends its last node a block short after a detour
 
 `RouteTest.routeReplansWhenTheWayAheadIsWalledOff` ends `GAVE_UP` (`path-consumed`, 1.0 short) and
-the bot then slides onto the goal cell; its check C tolerates 1.5 blocks. Look at the step-advance
-gates in `bot/control/route/ProgressPhase` for a last node approached at an angle.
+the bot then slides onto the goal cell; its check C tolerates 1.5 blocks. Likely the scene baseline's
+`navigatorHoldLastNodeUntilStanding=false`: a straight walk under that baseline ends the same way, and with
+the hold on as shipped it arrives. Rerun RouteTest with the hold on before looking at `ProgressPhase`.
 
 ### The shore scan gives up in wide water
 
