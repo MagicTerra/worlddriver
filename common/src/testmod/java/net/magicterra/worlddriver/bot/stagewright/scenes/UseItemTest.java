@@ -61,6 +61,33 @@ class UseItemTest {
                 "a use with an item the bag lacks was not refused: " + missing);
     }
 
+    /** A click that does nothing says what was missing: the bot's own body in the way, then an empty hand on air. */
+    @Test
+    void aUseThatDoesNothingSaysWhy(Game game, @Plot.Centered Plot plot) {
+        plot.fill(-2, 0, -2, 2, 0, 2, Blocks.STONE);
+        Settings.pin(game);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
+        bot.runOnServer(p -> {
+            p.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 4));
+            p.getInventory().selected = 0;
+            p.containerMenu.broadcastChanges();
+        });
+
+        String underFoot = bot.useOn(plot.at(0, 0, 0), Direction.UP);
+        assertTrue(
+                underFoot.contains("why: the bot's own body stands in"),
+                "a block placed into the bot's own cell did not name the body: " + underFoot);
+        assertEquals(Blocks.AIR, block(game, plot, plot.at(0, 1, 0)), "a block went into the bot's cell");
+
+        // A block in hand would go straight into a clicked air cell, so the hand is empty here.
+        bot.runOnServer(p -> {
+            p.getInventory().selected = 1;
+            p.containerMenu.broadcastChanges();
+        });
+        String intoAir = bot.useOn(plot.at(1, 2, 0), Direction.UP);
+        assertTrue(intoAir.contains("why: nothing to click at"), "a click on air did not say so: " + intoAir);
+    }
+
     private static Block block(Game game, Plot plot, BlockPos at) {
         return game.onServer(s -> s.getLevel(plot.dimension()).getBlockState(at).getBlock());
     }

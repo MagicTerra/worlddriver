@@ -280,7 +280,13 @@ public final class Responses {
 
             InteractContracts.Interaction result,
             @Doc("The click did something.") boolean consumed,
-            InteractContracts.UsedOn on)
+            InteractContracts.UsedOn on,
+
+            @Doc("When the click did nothing, what was missing: the cell is air, the bot's own body or another entity"
+                    + " stands where the block would go, the item is cooling down, not hungry, or the target does"
+                    + " nothing with this item.")
+            @Length(max = 256)
+            Optional<String> why)
             implements ImmediateResponse, ActionResponse<InteractContracts.HeldUse> {}
 
     /**

@@ -103,7 +103,8 @@ class InteractContractsTest {
                                 1.5,
                                 Optional.of("minecraft:boat"),
                                 Optional.empty(),
-                                Optional.empty()))));
+                                Optional.empty()),
+                        Optional.empty())));
         assertEquals(
                 "{\"outcome\":\"done\",\"hand\":\"main\",\"item\":\"minecraft:air\",\"result\":\"success\",\"consumed\":true,\"on\":"
                         + "{\"kind\":\"entity\",\"entityId\":7,\"type\":\"minecraft:boat\",\"distance\":1.5,\"riding\":\"minecraft:boat\"}}",

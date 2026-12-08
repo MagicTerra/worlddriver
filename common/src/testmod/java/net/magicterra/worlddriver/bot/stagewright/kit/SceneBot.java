@@ -638,7 +638,9 @@ public final class SceneBot implements Bot {
 
     private static String used(Responses.ActionResponse<InteractContracts.HeldUse> r) {
         return switch (r) {
-            case Responses.Used u -> u.result().name() + " " + u.item();
+            case Responses.Used u ->
+                u.result().name() + " " + u.item()
+                        + u.why().map(w -> " why: " + w).orElse("");
             case Responses.Refused<?> no -> "refused " + no.reason().wireName() + ": " + no.message();
             default -> String.valueOf(r);
         };

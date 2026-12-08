@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
 import net.magicterra.worlddriver.game.body.ClientPlayerBody;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.HandVerbs;
+import net.magicterra.worlddriver.game.body.UseFailure;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -26,6 +27,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -67,13 +69,18 @@ final class InteractionCommands {
         InteractionHand hand = HandWords.hand(p.hand());
         // A process may have left keyShift down; vanilla's useItem does not read it, but the next click would.
         player.setShiftKeyDown(false);
-        String held = RegistryIds.itemId(player.getItemInHand(hand));
+        ItemStack before = player.getItemInHand(hand).copy();
         InteractionResult result = mc.gameMode.useItem(player, hand);
         if (result.consumesAction()) {
             player.swing(hand);
         }
         return new Responses.Used(
-                p.hand(), held, HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
+                p.hand(),
+                RegistryIds.itemId(before),
+                HandWords.interaction(result),
+                result.consumesAction(),
+                new InteractContracts.InAir(),
+                UseFailure.unless(result, () -> UseFailure.inAir(player, before)));
     }
 
     private static ImmediateResponse useOnBlock(InteractContracts.UseParams p, BlockPosition at) {
@@ -90,17 +97,18 @@ final class InteractionCommands {
             HandVerbs.turn(player, HandVerbs.anglesTo(player.getEyePosition(), hit.x, hit.y, hit.z));
         }
         player.setShiftKeyDown(false);
-        String held = RegistryIds.itemId(player.getItemInHand(hand));
+        ItemStack before = player.getItemInHand(hand).copy();
         InteractionResult result = mc.gameMode.useItemOn(player, hand, new BlockHitResult(hit, face, blockPos, false));
         if (result.consumesAction()) {
             player.swing(hand);
         }
         return new Responses.Used(
                 p.hand(),
-                held,
+                RegistryIds.itemId(before),
                 HandWords.interaction(result),
                 result.consumesAction(),
-                new InteractContracts.OnBlock(at, Face.valueOf(face.name())));
+                new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
+                UseFailure.unless(result, () -> UseFailure.onBlock(player, mc.level, before, blockPos, face)));
     }
 
     private static ImmediateResponse useOnEntity(InteractContracts.UseParams p, int entityId) {
@@ -129,7 +137,7 @@ final class InteractionCommands {
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty()));
-            String held = RegistryIds.itemId(player.getItemInHand(hand));
+            ItemStack heldBefore = player.getItemInHand(hand).copy();
             // Vanilla's startUseItem entity branch: interactAt, then interact when that did not consume.
             InteractionResult result = mc.gameMode.interactAt(player, target, new EntityHitResult(target), hand);
             if (!result.consumesAction()) {
@@ -138,7 +146,13 @@ final class InteractionCommands {
             if (result.consumesAction()) {
                 player.swing(hand);
             }
-            return new Responses.Used(p.hand(), held, HandWords.interaction(result), result.consumesAction(), before);
+            return new Responses.Used(
+                    p.hand(),
+                    RegistryIds.itemId(heldBefore),
+                    HandWords.interaction(result),
+                    result.consumesAction(),
+                    before,
+                    UseFailure.unless(result, () -> UseFailure.onEntity(heldBefore, target)));
         } finally {
             player.setShiftKeyDown(false);
         }

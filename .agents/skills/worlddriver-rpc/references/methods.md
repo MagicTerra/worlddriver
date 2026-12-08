@@ -3288,6 +3288,8 @@ type UseItemResponse =
         /** The click did something. */
         consumed: boolean;
         on: UsedOn;
+        /** When the click did nothing, what was missing: the cell is air, the bot's own body or another entity stands where the block would go, the item is cooling down, not hungry, or the target does nothing with this item. */
+        why?: string;
     };
 type WaypointParams =
     | { op: 'save';

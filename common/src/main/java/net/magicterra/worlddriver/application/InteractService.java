@@ -161,7 +161,7 @@ final class InteractService implements InteractApi {
                         out.complete(used);
                         return;
                     }
-                    Used latest = new Used(used.hand(), used.item(), used.result(), used.consumed(), now);
+                    Used latest = new Used(used.hand(), used.item(), used.result(), used.consumed(), now, used.why());
                     boolean changed = !now.riding().equals(before.riding())
                             || !now.screen().equals(before.screen());
                     if (changed || read + 1 >= SETTLE_READS) {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-08
 
+- **A use that did nothing says why.** `mc.bot.useItem` answered only `pass` or `fail`, the same for a block clicked
+  into the bot's own cell, a click on air and an item the target ignores, so a caller could not tell whether to step
+  aside or try something else. The answer now carries `why` whenever the click did nothing.
 - **A build takes its blocks from the bag and says why it skipped any.** `mc.bot.build` looked only in the hotbar, so a
   bed or a stack of planks in the main inventory was reported missing and its cell given up. Every block the schematic
   names now comes from anywhere in the inventory, and an incomplete build's failure lists each reason with its count.

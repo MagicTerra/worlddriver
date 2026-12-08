@@ -18,6 +18,7 @@ import net.magicterra.worlddriver.game.body.Attack;
 import net.magicterra.worlddriver.game.body.BotUtil;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.HandVerbs;
+import net.magicterra.worlddriver.game.body.UseFailure;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -124,13 +126,18 @@ final class BodyInteractions {
         }
         InteractionHand hand = HandWords.hand(p.hand());
         sp.setShiftKeyDown(false);
-        String held = RegistryIds.itemId(sp.getItemInHand(hand));
+        ItemStack before = sp.getItemInHand(hand).copy();
         InteractionResult result = sp.gameMode.useItem(sp, sp.serverLevel(), sp.getItemInHand(hand), hand);
         if (result.consumesAction()) {
             sp.swing(hand, true);
         }
         return new Responses.Used(
-                p.hand(), held, HandWords.interaction(result), result.consumesAction(), new InteractContracts.InAir());
+                p.hand(),
+                RegistryIds.itemId(before),
+                HandWords.interaction(result),
+                result.consumesAction(),
+                new InteractContracts.InAir(),
+                UseFailure.unless(result, () -> UseFailure.inAir(sp, before)));
     }
 
     private static ImmediateResponse useOnBlock(ServerPlayer sp, InteractContracts.UseParams p, BlockPosition at) {
@@ -146,7 +153,7 @@ final class BodyInteractions {
         if (!sp.canInteractWithBlock(pos, REACH_SLACK)) {
             return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, "pos " + pos.toShortString() + " is out of reach");
         }
-        String held = RegistryIds.itemId(sp.getItemInHand(hand));
+        ItemStack before = sp.getItemInHand(hand).copy();
         InteractionResult result = sp.gameMode.useItemOn(
                 sp, sp.serverLevel(), sp.getItemInHand(hand), hand, new BlockHitResult(hit, face, pos, false));
         if (result.consumesAction()) {
@@ -154,10 +161,11 @@ final class BodyInteractions {
         }
         return new Responses.Used(
                 p.hand(),
-                held,
+                RegistryIds.itemId(before),
                 HandWords.interaction(result),
                 result.consumesAction(),
-                new InteractContracts.OnBlock(at, Face.valueOf(face.name())));
+                new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
+                UseFailure.unless(result, () -> UseFailure.onBlock(sp, sp.serverLevel(), before, pos, face)));
     }
 
     private static ImmediateResponse useOnEntity(ServerPlayer sp, InteractContracts.UseParams p, int entityId) {
@@ -180,7 +188,7 @@ final class BodyInteractions {
         // Sneak-gated interactions read the shift flag during this call only.
         sp.setShiftKeyDown(p.sneak());
         try {
-            String held = RegistryIds.itemId(sp.getItemInHand(hand));
+            ItemStack before = sp.getItemInHand(hand).copy();
             // The client's pair of packets: interactAt first, interact when that did not consume. Its hit is
             // the entity's position, so the location relative to the entity is zero.
             InteractionResult result = target.interactAt(sp, Vec3.ZERO, hand);
@@ -193,7 +201,7 @@ final class BodyInteractions {
             Entity vehicle = sp.getVehicle();
             return new Responses.Used(
                     p.hand(),
-                    held,
+                    RegistryIds.itemId(before),
                     HandWords.interaction(result),
                     result.consumesAction(),
                     new InteractContracts.OnEntity(
@@ -204,7 +212,8 @@ final class BodyInteractions {
                             Optional.empty(),
                             sp.containerMenu == sp.inventoryMenu
                                     ? Optional.empty()
-                                    : Optional.of(sp.containerMenu.getClass().getSimpleName())));
+                                    : Optional.of(sp.containerMenu.getClass().getSimpleName())),
+                    UseFailure.unless(result, () -> UseFailure.onEntity(before, target)));
         } finally {
             sp.setShiftKeyDown(false);
         }
