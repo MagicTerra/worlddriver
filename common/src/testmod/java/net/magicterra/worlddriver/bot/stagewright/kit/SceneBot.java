@@ -449,7 +449,15 @@ public final class SceneBot implements Bot {
         return started(
                 "mine " + blocks,
                 () -> tasks().mine(new GatherContracts.MineParams(
-                        ref(), blocks, Optional.empty(), quantity, radius, false, 0)));
+                        ref(),
+                        blocks,
+                        Optional.empty(),
+                        quantity,
+                        radius,
+                        RouteContracts.PlacePolicy.ALLOW,
+                        List.of(),
+                        false,
+                        0)));
     }
 
     /** Craft {@code count} of {@code item}; the snapshot is of the finished action. */

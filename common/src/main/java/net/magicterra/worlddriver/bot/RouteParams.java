@@ -24,6 +24,7 @@ import net.magicterra.worlddriver.api.methods.bot.RouteContracts.TravelMode;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts.YRange;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.schema.ApiException;
+import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.DecodeContext;
 import net.magicterra.worlddriver.bot.behavior.EntityLeash;
 import net.magicterra.worlddriver.bot.rules.Capability;
@@ -34,6 +35,7 @@ import net.magicterra.worlddriver.bot.rules.Region;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.rules.constraints.ColumnRadius;
 import net.magicterra.worlddriver.bot.rules.constraints.Corridor;
+import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
 import net.magicterra.worlddriver.bot.rules.constraints.ForbidRegion;
 import net.magicterra.worlddriver.bot.rules.constraints.LeashHardRadius;
 import net.magicterra.worlddriver.bot.rules.constraints.MobCluster;
@@ -53,6 +55,9 @@ import net.magicterra.worlddriver.bot.rules.modifiers.ShorelineHug;
 import net.magicterra.worlddriver.config.BotConfig;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -66,6 +71,7 @@ import net.minecraft.world.phys.Vec3;
  *       opt-in (and swim); {@code fly} hands the intent to elytra.
  *   <li>{@code break}: {@code never} → {@link NoBreak}; {@code prefer} → {@link PreferBreak}; {@code allow} → nothing,
  *       the global {@code allowBreak} stays the master switch.
+ *   <li>{@code place}: {@code never} → {@link NoPlace}; otherwise a non-empty {@code footing} → {@link FootingOnly}.
  *   <li>{@code risk}: {@code safe} adds a mob berth with a forbid cluster and a soft sight condition against ranged
  *       mobs; {@code normal} adds the mob berth only when the global {@code avoidMobs} is on; {@code bold} adds
  *       neither. An explicit {@code mobs} / {@code sight} always wins.
@@ -140,9 +146,7 @@ public final class RouteParams {
         } else if (r.breakPolicy() == BreakPolicy.PREFER) {
             bias.add(new PreferBreak(10));
         }
-        if (r.place() == PlacePolicy.NEVER) {
-            cons.add(new NoPlace());
-        }
+        cons.addAll(placing(r.place(), r.footing(), "/route/footing/"));
         Set<Capability> forbidden = r.parkour() ? EnumSet.noneOf(Capability.class) : EnumSet.of(Capability.PARKOUR);
         Set<Capability> optIn = dive ? EnumSet.of(Capability.DIVE) : EnumSet.noneOf(Capability.class);
         final CapabilityProfile capability = forbidden.isEmpty() && optIn.isEmpty()
@@ -184,6 +188,31 @@ public final class RouteParams {
     }
 
     // ------------------------------------------------------------------ pieces
+
+    /**
+     * The constraints a walk's {@code place} and {@code footing} ask for: {@link NoPlace} for {@code never}, else
+     * {@link FootingOnly} when footing names blocks. A footing id that is no block in this game is the caller's error,
+     * reported at {@code pointer} plus its index.
+     */
+    public static List<Constraint> placing(PlacePolicy place, List<String> footing, String pointer) {
+        if (place == PlacePolicy.NEVER) {
+            return List.of(new NoPlace());
+        }
+        if (footing.isEmpty()) {
+            return List.of();
+        }
+        List<Item> items = new ArrayList<>();
+        for (int i = 0; i < footing.size(); i++) {
+            String id = footing.get(i);
+            Item item = RegistryIds.lookup(BuiltInRegistries.ITEM, id).orElse(null);
+            if (!(item instanceof BlockItem)) {
+                throw ApiException.invalidParam(
+                        pointer + i, ApiIssue.Code.INVALID_VALUE, id + " is no block in this game");
+            }
+            items.add(item);
+        }
+        return List.of(new FootingOnly(items));
+    }
 
     /** The mob berth and the sight condition, explicit or implied by {@code risk}. */
     private static void addMobsAndSight(Route r, List<CostModifier> bias, List<Constraint> cons) {

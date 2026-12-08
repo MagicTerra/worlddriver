@@ -4,6 +4,7 @@ import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.game.body.BlockInteraction;
 import net.magicterra.worlddriver.game.body.Body;
@@ -26,7 +27,7 @@ public final class MineCellProcess implements BotProcess, Navigating {
 
     private final BlockPos target;
 
-    private final Navigator navigator = new Navigator(NavigatorSettings.named("mineCell"));
+    private final Navigator navigator;
 
     private Block initial;
 
@@ -43,9 +44,10 @@ public final class MineCellProcess implements BotProcess, Navigating {
         return navigator;
     }
 
-    /** Mines the single cell {@code target}. */
-    public MineCellProcess(BlockPos target) {
+    /** Mines the single cell {@code target}, walking there under {@code walk}. */
+    public MineCellProcess(BlockPos target, SearchProfile walk) {
         this.target = target.immutable();
+        this.navigator = new Navigator(NavigatorSettings.named("mineCell").withProfile(walk));
     }
 
     /** Whether the cell gave. */

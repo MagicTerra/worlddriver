@@ -1,0 +1,123 @@
+package net.magicterra.worlddriver.bot.stagewright.scenes;
+
+import static net.magicterra.worlddriver.api.methods.shared.Responses.SELF;
+
+import java.util.Map;
+import java.util.Optional;
+import net.magicterra.stagewright.test.Client;
+import net.magicterra.stagewright.test.Game;
+import net.magicterra.stagewright.test.Player;
+import net.magicterra.stagewright.test.Plot;
+import net.magicterra.stagewright.test.Requires;
+import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
+import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
+import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
+import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+/**
+ * What the client's real player stands on when a walk must build its own way up: a one-wide pit two deep in stone,
+ * digging switched off, so the only way out is a pillar of two blocks. The hotbar used to be the only place the walk
+ * looked, so wool there was spent while dirt sat in the bag; and nothing let a caller name what may be spent.
+ */
+@Scene("wd.clientScenes")
+@Requires(Requires.Capability.CLIENT)
+@ResourceLock(ClientWalk.PLAYER)
+class ClientFootingTest {
+
+    private static final int BAG_SLOT = 20;
+
+    private static final int WALK_TICKS = 400;
+
+    /** Wool in the hotbar, dirt in the bag: the pillar is dirt, and the wool stays. */
+    @Test
+    void clientPillarSpendsDirtFromTheBagBeforeWoolInHand(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        ClientRig rig =
+                pit(game, client, player, plot, new ItemStack(Items.WHITE_WOOL, 6), new ItemStack(Items.DIRT, 30));
+        ClientRig.End end = climb(rig, plot, Optional.empty());
+        int wool = ClientWalk.count(rig, Items.WHITE_WOOL);
+        int dirt = ClientWalk.count(rig, Items.DIRT);
+        game.check(end.ended() && onTop(rig, plot), "the walk did not climb out: " + end + "; " + rig.where());
+        game.check(wool == 6, "wool was spent with dirt in the bag: wool " + wool + ", dirt " + dirt);
+        game.check(dirt <= 28, "the pillar was not dirt: dirt " + dirt);
+    }
+
+    /** footing names cobblestone: the pillar is cobblestone, though dirt is in hand and dug first by default. */
+    @Test
+    void clientPillarTakesOnlyTheNamedFooting(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        ClientRig rig =
+                pit(game, client, player, plot, new ItemStack(Items.DIRT, 30), new ItemStack(Items.COBBLESTONE, 10));
+        ClientRig.End end = climb(
+                rig,
+                plot,
+                Optional.of(Routes.plain().footing("minecraft:cobblestone").build()));
+        int dirt = ClientWalk.count(rig, Items.DIRT);
+        int cobble = ClientWalk.count(rig, Items.COBBLESTONE);
+        game.check(end.ended() && onTop(rig, plot), "the walk did not climb out: " + end + "; " + rig.where());
+        game.check(dirt == 30, "dirt was spent though footing named only cobblestone: dirt " + dirt);
+        game.check(cobble <= 8, "the pillar was not cobblestone: cobblestone " + cobble);
+    }
+
+    /** footing names wool and there is none: the walk finds no way out rather than spend the dirt. */
+    @Test
+    void clientWalkWithNoNamedFootingLeftPlacesNothing(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        ClientRig rig = pit(game, client, player, plot, new ItemStack(Items.DIRT, 30), ItemStack.EMPTY);
+        ClientRig.End end = climb(
+                rig,
+                plot,
+                Optional.of(Routes.plain().footing("minecraft:white_wool").build()));
+        int dirt = ClientWalk.count(rig, Items.DIRT);
+        game.check(dirt == 30, "dirt was spent though footing named only wool: dirt " + dirt);
+        game.check(!onTop(rig, plot), "the player got out of the pit without a block: " + end + "; " + rig.where());
+    }
+
+    /** The pit, the player at its bottom holding {@code hand} in slot 0 and {@code bag} in slot 20, digging off. */
+    private static ClientRig pit(Game game, Client client, Player player, Plot plot, ItemStack hand, ItemStack bag) {
+        plot.fill(-4, 0, -4, 4, 2, 4, Blocks.STONE);
+        plot.fill(0, 1, 0, 0, 2, 0, Blocks.AIR);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        ItemStack[] slots = new ItemStack[BAG_SLOT + 1];
+        java.util.Arrays.fill(slots, ItemStack.EMPTY);
+        slots[0] = hand;
+        slots[BAG_SLOT] = bag;
+        rig.hold(slots);
+        rig.settings().set(Map.of("allowBreak", false, "allowPlace", true, "navigatorHoldLastNodeUntilStanding", true));
+        rig.sync(20);
+        return rig;
+    }
+
+    /** Walk to the rim two cells east of the pit, under {@code route}. */
+    private static ClientRig.End climb(ClientRig rig, Plot plot, Optional<RouteContracts.Route> route) {
+        GotoContracts.Target rim = Targets.block(plot.at(2, 3, 0));
+        Calls.started(
+                "goto the rim",
+                rig.tasks()
+                        .goTo(new GotoContracts.Params(
+                                SELF,
+                                Optional.of(rim),
+                                false,
+                                route,
+                                Optional.empty(),
+                                false,
+                                Optional.empty(),
+                                false,
+                                0)));
+        return rig.awaitIdle(WALK_TICKS, null);
+    }
+
+    private static boolean onTop(ClientRig rig, Plot plot) {
+        BlockPos rim = plot.at(0, 3, 0);
+        return rig.onServer(p -> p.getY() >= rim.getY() - 0.05);
+    }
+}

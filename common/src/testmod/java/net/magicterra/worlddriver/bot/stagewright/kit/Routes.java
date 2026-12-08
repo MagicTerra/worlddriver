@@ -46,6 +46,8 @@ public final class Routes {
 
     private final Optional<String> requireTool;
 
+    private final List<String> footing;
+
     private Routes(Route r) {
         via = r.via();
         mode = r.mode();
@@ -62,6 +64,7 @@ public final class Routes {
         corridor = r.corridor();
         ledge = r.ledge();
         requireTool = r.requireTool();
+        footing = r.footing();
     }
 
     /** No conditions: plain walking. */
@@ -86,7 +89,30 @@ public final class Routes {
                 sight,
                 corridor,
                 ledge,
-                requireTool);
+                requireTool,
+                footing);
+    }
+
+    /** Place only {@code blocks} as footing, the first listed first: {@code FootingOnly}. */
+    public Routes footing(String... blocks) {
+        Route b = current();
+        return with(new Route(
+                b.via(),
+                b.mode(),
+                b.breakPolicy(),
+                b.place(),
+                b.parkour(),
+                b.risk(),
+                b.yRange(),
+                b.hug(),
+                b.leash(),
+                b.regions(),
+                b.mobs(),
+                b.sight(),
+                b.corridor(),
+                b.ledge(),
+                b.requireTool(),
+                List.of(blocks)));
     }
 
     private Routes with(Route r) {
@@ -115,7 +141,8 @@ public final class Routes {
                 b.sight(),
                 b.corridor(),
                 b.ledge(),
-                b.requireTool()));
+                b.requireTool(),
+                b.footing()));
     }
 
     /**
@@ -143,7 +170,8 @@ public final class Routes {
                 b.sight(),
                 b.corridor(),
                 b.ledge(),
-                b.requireTool()));
+                b.requireTool(),
+                b.footing()));
     }
 
     /** Never enter a cell with {@code count} or more hostiles within {@code radius}: {@code MobCluster}, forbid. */
@@ -170,7 +198,8 @@ public final class Routes {
                 b.sight(),
                 b.corridor(),
                 b.ledge(),
-                b.requireTool()));
+                b.requireTool(),
+                b.footing()));
     }
 
     /**
@@ -196,6 +225,7 @@ public final class Routes {
                 Optional.of(sight),
                 b.corridor(),
                 b.ledge(),
-                b.requireTool()));
+                b.requireTool(),
+                b.footing()));
     }
 }

@@ -41,6 +41,7 @@ import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.Move;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.rules.constraints.BreakWithin;
+import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
 import net.magicterra.worlddriver.bot.rules.constraints.NoBreak;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
@@ -51,6 +52,7 @@ import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 
 /**
  * The movement driver for one bot: plans a route with {@link PathFinder}, then steers the body along it one tick at a
@@ -96,6 +98,9 @@ public final class Navigator implements Locomotor {
      * ({@link #mayBreak}) is a field read, not a per-tick constraint scan at every fallback site.
      */
     private boolean profileForbidsBreak = false;
+
+    /** The only blocks this walk may place, from its route's {@link FootingOnly}; empty, any. */
+    private List<Item> footing = List.of();
 
     /** Deep-search budget (nodes, ms); -1 = the configured one. See {@link NavigatorSettings#withSearchBudget}. */
     final int searchMaxNodes;
@@ -274,14 +279,18 @@ public final class Navigator implements Locomotor {
     private void useProfile(SearchProfile p) {
         this.profile = p == null ? SearchProfile.NONE : p;
         boolean forbids = false;
+        List<Item> only = List.of();
         for (Constraint c : this.profile.constraints()) {
             // A box to break inside closes the recovery digs too: they pick their own cell and never ask the box.
             if (c instanceof NoBreak || c instanceof BreakWithin) {
                 forbids = true;
-                break;
+            }
+            if (c instanceof FootingOnly f) {
+                only = f.blocks();
             }
         }
         this.profileForbidsBreak = forbids;
+        this.footing = only;
     }
 
     /**
@@ -625,13 +634,16 @@ public final class Navigator implements Locomotor {
     /** Decide the tick against a recording body, then hand what it decided to the real one. */
     @Override
     public Status tick(Body body, WorldView world) {
-        Actuate.FrameBody a = frameBody.begin(body);
-        float[] held = world.signals().heldLook;
+        // Only for this walk's own tick: the view is the body's, and another task plans with it next.
+        world.footing(footing);
         viewApart.resume(body.entity());
         controllerAimed = false;
+        Actuate.FrameBody a = frameBody.begin(body);
+        float[] held = world.signals().heldLook;
         try {
             return decide(a, world);
         } finally {
+            world.footing(List.of());
             if (held != null && mayGiveView(body.entity())) {
                 viewApart.handBack(a.frame, body, held[0], held[1]);
                 world.signals().viewGiven = true;
@@ -660,6 +672,7 @@ public final class Navigator implements Locomotor {
             tel = NavigatorTelemetry.of(body);
         }
         equipment = a.equipment()
+                .<Equipment>map(e -> footing.isEmpty() ? e : new FootingHand(e, footing))
                 .<Equipment>map(e -> world.signals().handHeld ? new HeldHand(e) : e)
                 .orElse(NoHands.INSTANCE);
         blocks = a.blockInteraction().orElse(NoHands.INSTANCE);

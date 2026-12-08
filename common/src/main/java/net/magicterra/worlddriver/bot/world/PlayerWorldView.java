@@ -21,8 +21,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -132,6 +131,9 @@ public final class PlayerWorldView implements StateWorldView {
     private WorldModel worldModel;
 
     private java.util.function.IntSupplier chunkRadius; // the client's effective view distance, see setChunkRadius
+
+    /** The only blocks the walk now planning may place; empty, any. */
+    private List<Item> footing = List.of();
 
     /**
      * HazardField snapshotted at the start of each search (beginSearch) so dangerCost queries are consistent across the
@@ -567,27 +569,13 @@ public final class PlayerWorldView implements StateWorldView {
      * direction that needs a gate run rather than a tidy-up.
      */
     private boolean hasPlaceableBlock() {
-        Player pl = player.get();
-        if (pl == null) {
-            return false;
-        }
-        if (pl.isCreative()) {
-            return true;
-        }
-        for (ItemStack stk : pl.getInventory().items) {
-            if (stk.isEmpty() || !(stk.getItem() instanceof BlockItem bi)) {
-                continue;
-            }
-            if (BuildBlocks.isUsableBuildBlock(bi.getBlock())) {
-                return true; // isUsableBuildBlock refuses falling/thin/non-cube: no footing
-            }
-        }
-        return false;
+        return placeableBlockCount() > 0;
     }
 
     /**
-     * Total count of placeable, non-falling blocks in the whole inventory, which both bodies' footing pickers reach —
-     * the placement budget (see {@link WorldView#placeableBlockCount}). Creative = unbounded.
+     * Total count of placeable, non-falling blocks in the whole inventory, which both bodies' footing pickers reach,
+     * narrowed to the walk's {@link #footing} — the placement budget (see {@link WorldView#placeableBlockCount}).
+     * Creative = unbounded.
      */
     @Override
     public int placeableBlockCount() {
@@ -598,8 +586,12 @@ public final class PlayerWorldView implements StateWorldView {
         if (pl.isCreative()) {
             return Integer.MAX_VALUE;
         }
-        List<ItemStack> items = pl.getInventory().items;
-        return BuildBlocks.placeableCount(items);
+        return BuildBlocks.placeableCount(pl.getInventory().items, footing);
+    }
+
+    @Override
+    public void footing(List<Item> only) {
+        footing = List.copyOf(only);
     }
 
     /**

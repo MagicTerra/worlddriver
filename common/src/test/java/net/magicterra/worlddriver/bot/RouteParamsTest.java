@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.magicterra.worlddriver.TestJson;
+import net.magicterra.worlddriver.VanillaBoot;
 import net.magicterra.worlddriver.api.schema.ApiError;
 import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
@@ -21,6 +22,7 @@ import net.magicterra.worlddriver.bot.rules.Constraint;
 import net.magicterra.worlddriver.bot.rules.CostModifier;
 import net.magicterra.worlddriver.bot.rules.constraints.ColumnRadius;
 import net.magicterra.worlddriver.bot.rules.constraints.Corridor;
+import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
 import net.magicterra.worlddriver.bot.rules.constraints.ForbidRegion;
 import net.magicterra.worlddriver.bot.rules.constraints.LeashHardRadius;
 import net.magicterra.worlddriver.bot.rules.constraints.MobCluster;
@@ -39,6 +41,7 @@ import net.magicterra.worlddriver.bot.rules.modifiers.PreferYBand;
 import net.magicterra.worlddriver.bot.rules.modifiers.ShorelineHug;
 import net.magicterra.worlddriver.config.BotConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +69,8 @@ class RouteParamsTest {
     private static final String CORRIDOR = "corridor";
 
     private static final String ENTITY = "entity";
+
+    private static final String FOOTING = "footing";
 
     private static final String HARD = "hard";
 
@@ -237,6 +242,21 @@ class RouteParamsTest {
     void placeNeverPrunes() {
         only(parse("place", NEVER).profile().constraints(), NoPlace.class);
         assertEquals(List.of("/route/place"), issues(Map.of("place", "prefer")));
+    }
+
+    /** Footing names the blocks in order; place never wins over it; a non-block is the caller's error. */
+    @Test
+    void footingKeepsItsBlocksInOrder() {
+        VanillaBoot.boot();
+        FootingOnly f = only(
+                parse(FOOTING, List.of("minecraft:dirt", "minecraft:cobblestone"))
+                        .profile()
+                        .constraints(),
+                FootingOnly.class);
+        assertEquals(List.of(Items.DIRT, Items.COBBLESTONE), f.blocks());
+        only(parse("place", NEVER, FOOTING, List.of("minecraft:dirt")).profile().constraints(), NoPlace.class);
+        assertEquals(
+                List.of("/route/footing/1"), issues(Map.of(FOOTING, List.of("minecraft:dirt", "minecraft:stick"))));
     }
 
     @Test

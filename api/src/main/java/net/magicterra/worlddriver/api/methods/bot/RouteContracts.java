@@ -358,7 +358,14 @@ public final class RouteContracts {
             @Doc("Keep off cells beside a deep drop.") Optional<Ledge> ledge,
 
             @Doc("Refuse unless this item is in the inventory.")
-            Optional<@ResourceId String> requireTool)
+            Optional<@ResourceId String> requireTool,
+
+            @Doc("The only blocks a step may place to stand on, the first listed spent first; with none of them left "
+                    + "the route digs or goes around. Empty: dug stone and dirt first, any other block next, logs "
+                    + "and planks last.")
+            @Default("[]")
+            @Length(max = 16)
+            List<@ResourceId String> footing)
             implements SelfChecked {
 
         /** No conditions: plain walking. */
@@ -377,7 +384,8 @@ public final class RouteContracts {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                Optional.empty());
+                Optional.empty(),
+                List.of());
 
         /** Whether {@code mode} includes {@code fly}, which hands the trip to the elytra. */
         public boolean fly() {

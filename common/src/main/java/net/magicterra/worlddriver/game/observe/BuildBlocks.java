@@ -72,9 +72,18 @@ public final class BuildBlocks {
      * {@link #isUsableBuildBlock}, summed. Which slots a body reaches is the caller's choice.
      */
     public static int placeableCount(Iterable<net.minecraft.world.item.ItemStack> items) {
+        return placeableCount(items, java.util.List.of());
+    }
+
+    /** Like {@link #placeableCount(Iterable)}, counting only the items {@code only} names when it names any. */
+    public static int placeableCount(
+            Iterable<net.minecraft.world.item.ItemStack> items, java.util.List<net.minecraft.world.item.Item> only) {
         int n = 0;
         for (net.minecraft.world.item.ItemStack stk : items) {
             if (stk.isEmpty() || !(stk.getItem() instanceof net.minecraft.world.item.BlockItem bi)) {
+                continue;
+            }
+            if (!only.isEmpty() && !only.contains(bi)) {
                 continue;
             }
             if (!isUsableBuildBlock(bi.getBlock())) {

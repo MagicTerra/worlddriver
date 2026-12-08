@@ -21,6 +21,7 @@ import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.world.LogWaiver;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.BehaviorConfig;
@@ -204,8 +205,7 @@ public final class MineProcess implements BotProcess, Navigating {
     // real gate). Full 50k/2s deep searches here only chopped the client
     // (~25 fps for seconds after every block break) and delayed the
     // blacklist — see NavigatorSettings.withSearchBudget.
-    private final Navigator navigator =
-            new Navigator(NavigatorSettings.named("mine").withSearchBudget(8_000, 400));
+    private final Navigator navigator;
 
     private final Set<BlockPos> blacklist = new HashSet<>();
 
@@ -277,8 +277,7 @@ public final class MineProcess implements BotProcess, Navigating {
 
     private int collectTicks;
 
-    private final Navigator collectNavigator = // drops are even nearer
-            new Navigator(NavigatorSettings.named("mine.collect").withSearchBudget(8_000, 400));
+    private final Navigator collectNavigator; // drops are even nearer
 
     private BlockPos currentCollectGoal;
 
@@ -393,8 +392,16 @@ public final class MineProcess implements BotProcess, Navigating {
         COLLECT
     }
 
-    /** Creates a mine of {@code qty} blocks whose ids are in {@code ids}, searching within {@code radius}. */
-    public MineProcess(List<String> ids, int qty, int radius) {
+    /**
+     * Creates a mine of {@code qty} blocks whose ids are in {@code ids}, searching within {@code radius} and walking
+     * under {@code walk}.
+     */
+    public MineProcess(List<String> ids, int qty, int radius, SearchProfile walk) {
+        this.navigator = new Navigator(
+                NavigatorSettings.named("mine").withSearchBudget(8_000, 400).withProfile(walk));
+        this.collectNavigator = new Navigator(NavigatorSettings.named("mine.collect")
+                .withSearchBudget(8_000, 400)
+                .withProfile(walk));
         this.targetIds = new HashSet<>(ids);
         this.targetMatchers = ids.stream().map(BlockMatch::of).toList();
         this.desiredQty = qty;

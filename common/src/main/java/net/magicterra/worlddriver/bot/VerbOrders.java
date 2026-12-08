@@ -60,7 +60,9 @@ import net.magicterra.worlddriver.bot.behavior.Schematic;
 import net.magicterra.worlddriver.bot.behavior.SleepProcess;
 import net.magicterra.worlddriver.bot.behavior.SmeltProcess;
 import net.magicterra.worlddriver.bot.behavior.TowerProcess;
+import net.magicterra.worlddriver.bot.rules.CapabilityProfile;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.HandVerbs;
 import net.minecraft.core.BlockPos;
@@ -120,15 +122,17 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("mine");
         }
+        SearchProfile walks = new SearchProfile(
+                List.of(), CapabilityProfile.ALL, RouteParams.placing(p.place(), p.footing(), "/footing/"));
         if (p.pos().isPresent()) {
-            MineCellProcess c = new MineCellProcess(blockPos(p.pos().get()));
+            MineCellProcess c = new MineCellProcess(blockPos(p.pos().get()), walks);
             // The reply echoes the request, as the area mine's does. A cell mine scans nothing, but its radius is
             // still the request's (1-64, default 16); a 0 here fell outside the reply's own range and turned a
             // finished break into internal_error.
             return new Start<>(
                     c, () -> new GatherContracts.Mined(p.blocks(), p.pos(), 1, p.radius(), c.broken() ? 1 : 0));
         }
-        MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius());
+        MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius(), walks);
         return new Start<>(
                 m, () -> new GatherContracts.Mined(p.blocks(), Optional.empty(), p.quantity(), p.radius(), m.broken()));
     }

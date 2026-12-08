@@ -301,6 +301,7 @@ Every condition about *how* to travel lives in one `route` object, which `goto` 
 | `mode` | A list of how to travel: `walk`, `swim`, `dive`, `fly`. Default is walk and swim. Neither `swim` nor `dive` means water is never entered. `dive` is opt-in, because an unplanned dive fights buoyancy; without it the planner treats water as an obstacle and routes ashore. `fly` stands alone, takes no `via`, and hands the trip to the elytra, walking when none is worn. |
 | `break` | `never`, `allow` (default), or `prefer`, which makes tunnelling win ties by charging non-digging edges more. |
 | `place` | `never` or `allow` (default). |
+| `footing` | The only blocks a step may place to stand on, the first listed spent first; with none of them left the route digs or goes around. Left out, the walk spends what digging yields first (stone, cobblestone, deepslate, netherrack, dirt, end stone, and sand or gravel for a pillar), then any other usable block, and logs and planks last, reaching the whole inventory. |
 | `parkour` | `false` removes gap-jumping moves. |
 | `risk` | A preset: `safe` keeps a berth around hostiles, prunes cells with three or more mobs nearby and charges extra for standing in a ranged mob's line of sight; `normal` is terrain danger only plus the mob berth when that setting is on; `bold` is terrain danger only. |
 | `yRange` | Stay within a height band, softly by weight or hard by pruning. |
@@ -319,7 +320,7 @@ is off.
 
 | Method | What it does | Notable parameters |
 |---|---|---|
-| `mc.bot.mine` | **An action.** Mines matching blocks until the quantity is reached or none is reachable, swapping to the best tool, then walks back over the break sites to collect the drops. The result's `broken` counts destroyed blocks, not inventory gained. | `blocks` (ids or `#tag` selectors), `quantity` (1–256), `radius` (1–64, default 16) |
+| `mc.bot.mine` | **An action.** Mines matching blocks until the quantity is reached or none is reachable, swapping to the best tool, then walks back over the break sites to collect the drops. The result's `broken` counts destroyed blocks, not inventory gained. | `blocks` (ids or `#tag` selectors) or one `pos`, `quantity` (1–256), `radius` (1–64, default 16), `place` and `footing` (as in a route, for the walks to and between the blocks) |
 | `mc.bot.build` | **An action.** Places blocks from a schematic, bottom-up. The result counts `placed` and `skipped`. Cap 4096 blocks. | `origin`, `schematic`: `{kind: 'blocks', w, h, d, palette, data: [[dx, dy, dz, paletteIndex], …]}` or `{kind: 'sponge', base64}` (Sponge `.schem` bytes) |
 | `mc.bot.clearArea` | **An action.** Works the cells of a box, or of a tunnel measured from the body: clears them, clears and fills them with a block, or replaces one block with another. Bottom-up, so fresh blocks support higher layers. Capped at 4096 cells. | `target` (`box` or `tunnel`), `edit` (`clear`, `fill`, `replace`) |
 | `mc.bot.construct` | **An action.** Constructive movement: a `tower` pillars straight up to a height or an absolute level, a `bridge` sneak-walks placing blocks underfoot. | `structure`: `{kind: 'tower', height or targetY, block}` or `{kind: 'bridge', direction (default forward), distance (1–64), block}` |

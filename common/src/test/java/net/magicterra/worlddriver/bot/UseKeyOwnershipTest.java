@@ -67,7 +67,10 @@ class UseKeyOwnershipTest {
                     + "CombatProcess marks the fight drawing and lets go as it does for the shield",
             "ClientPlayerBody.java",
             "commandUseItem(hold): the client body's own latch, which every "
-                    + "acquirer above reaches through the Equipment seam");
+                    + "acquirer above reaches through the Equipment seam",
+            "FootingHand.java",
+            "commandUseItem(hold): passes the navigator's own call through to the body unchanged, "
+                    + "so it holds nothing the navigator would not");
 
     /**
      * The latch itself, and the body seam every reflex holds it through since they stopped naming the client. The

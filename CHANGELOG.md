@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It does not sprint unless the view faces the way it goes, since a player cannot. The hold ends when its ticks run
   out, when its entity dies, unloads or leaves tracking range, or when a new hold or a fight replaces it. `lookAt`
   also takes an `entityId` now.
+- **A caller can say which blocks a walk may stand on.** `route.footing` names the only blocks a step may place, the
+  first listed spent first; the planner counts only those, so once they run out the route digs or goes around
+  instead of reaching for something else. `mc.bot.mine` takes `place` and `footing` for its walks to and between the
+  blocks; a one-cell mine used to place blocks on the way with no way to stop it.
 - **A walk builds its footing from dug stone and dirt first, from anywhere in the inventory.** Every body now picks
   the block it places to stand on by one order: what digging yields (stone, cobblestone, deepslate, netherrack,
   dirt, end stone, and sand or gravel for a pillar), then any other usable block such as wool or glass, and logs and

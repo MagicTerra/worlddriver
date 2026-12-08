@@ -1907,6 +1907,8 @@ interface Route {
     ledge?: Ledge;
     /** Refuse unless this item is in the inventory. */
     requireTool?: string;
+    /** The only blocks a step may place to stand on, the first listed spent first; with none of them left the route digs or goes around. Empty: dug stone and dirt first, any other block next, logs and planks last. */
+    footing?: string[];
 }
 interface FollowParams {
     bot?: BotRef;
@@ -2097,6 +2099,10 @@ interface MineParams {
     quantity?: number;
     /** Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting. */
     radius?: number;
+    /** never: the walks to and between the blocks place nothing. */
+    place?: PlacePolicy;
+    /** As route.footing: the only blocks those walks may place, the first listed spent first. */
+    footing?: string[];
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
     awaitMs?: number;

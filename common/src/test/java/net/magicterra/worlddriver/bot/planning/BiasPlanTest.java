@@ -514,7 +514,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
 
@@ -534,7 +535,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
 
@@ -555,7 +557,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
 
@@ -575,7 +578,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
 
@@ -595,7 +599,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
 
@@ -615,7 +620,8 @@ class BiasPlanTest {
                     route.sight(),
                     route.corridor(),
                     route.ledge(),
-                    route.requireTool());
+                    route.requireTool(),
+                    route.footing());
             return this;
         }
     }

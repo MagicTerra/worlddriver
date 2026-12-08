@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.world;
 
+import java.util.List;
 import java.util.Set;
 import net.magicterra.worlddriver.config.WorldConfig;
 import net.magicterra.worlddriver.game.body.Locomotion;
@@ -7,6 +8,7 @@ import net.magicterra.worlddriver.game.observe.BuildBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -43,6 +45,9 @@ public final class LevelWorldView implements StateWorldView {
 
     /** The ways of moving its driver declares, or null to read them off the entity. */
     private final Set<Locomotion.Mode> modes;
+
+    /** The only blocks the walk now planning may place; empty, any. */
+    private List<Item> footing = List.of();
 
     /**
      * Refreshed per {@link #beginSearch}; the constructor takes one so a view asked to price a break before any search
@@ -207,20 +212,7 @@ public final class LevelWorldView implements StateWorldView {
      * path (expanded=100000)} once, with the bot holding 205 placeable blocks. A place-off re-search over a nether gap
      * has nothing left but walking, which is what spends 100000 nodes on a hop a single bridge edge would have crossed.
      *
-     * <p><b>Deliberately not mirrored in PlayerWorldView.</b> Its executor
-     * ({@code BotInteract.ensureHoldingPlaceableAny}) really does stop at slot 8 in survival, so widening the client's
-     * count would invert the asymmetry and promise placements that particular executor cannot make. The rule is that
-     * each planner counts its OWN executor's reach.
-     *
-     * <p><b>The reason given for that stop was wrong and is removed.</b> It read "a real client cannot move a bag stack
-     * to the hotbar without working the inventory menu" — a client capability claim, and this repo's own client code
-     * refutes it: {@code BotInteract.swapFromMainInv} works the inventory menu exactly that way
-     * ({@code handleInventoryMouseClick(..., ClickType.SWAP, ...)} on {@code p.inventoryMenu}), and TWO survival client
-     * paths already call it — {@code ensureHoldingPillarBlock} and {@code selectBestToolFor}.
-     * {@code ensureHoldingPlaceableAny} stops at slot 8 because it alone was never given that tail (its own javadoc in
-     * {@code BotInteract} says so and calls the asymmetry deliberate), not because the client player is unable. That
-     * distinction decides whether the client's narrower count is a fact of the platform or a fixable choice — it is the
-     * second, and stating the first is how a fixable gap gets read as a law.
+     * <p>A walk's {@link #footing} narrows the count to the blocks it may place.
      */
     @Override
     public int placeableBlockCount() {
@@ -230,7 +222,12 @@ public final class LevelWorldView implements StateWorldView {
         if (controller.isCreative()) {
             return Integer.MAX_VALUE;
         }
-        return BuildBlocks.placeableCount(controller.getInventory().items);
+        return BuildBlocks.placeableCount(controller.getInventory().items, footing);
+    }
+
+    @Override
+    public void footing(List<Item> only) {
+        footing = List.copyOf(only);
     }
 
     @Override

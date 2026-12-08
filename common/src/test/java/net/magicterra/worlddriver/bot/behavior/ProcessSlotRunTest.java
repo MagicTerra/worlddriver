@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import net.magicterra.worlddriver.VanillaBoot;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -55,7 +56,7 @@ class ProcessSlotRunTest {
     void secondMineDoesNotShowTheFirstMinesVerdict() {
         BotState st = new BotState();
         stageFinishedRun(st.mine);
-        new MineProcess(List.of("minecraft:stone"), 1, 8).attach(st);
+        new MineProcess(List.of("minecraft:stone"), 1, 8, SearchProfile.NONE).attach(st);
         assertNull(st.mine.goalReached);
         assertNull(st.mine.endReason);
         assertEquals(-1, st.mine.finalDist);

@@ -1,9 +1,11 @@
 package net.magicterra.worlddriver.bot.world;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.magicterra.worlddriver.game.body.Locomotion;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -147,6 +149,14 @@ public interface WorldView {
      */
     default int placeableBlockCount() {
         return Integer.MAX_VALUE;
+    }
+
+    /**
+     * From now on count only {@code only} toward {@link #placeableBlockCount} and {@link #canPlace}; empty counts every
+     * usable block. The navigator sets it each tick from its walk's route; a view with no inventory ignores it.
+     */
+    default void footing(List<Item> only) {
+        // No inventory, nothing to narrow.
     }
 
     /**

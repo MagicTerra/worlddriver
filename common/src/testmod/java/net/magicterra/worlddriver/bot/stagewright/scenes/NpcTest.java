@@ -17,6 +17,7 @@ import net.magicterra.worlddriver.api.methods.bot.BuildContracts;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
 import net.magicterra.worlddriver.api.methods.bot.GatherContracts;
 import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
+import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
 import net.magicterra.worlddriver.api.methods.control.ControlBlockingApi;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
@@ -319,7 +320,15 @@ class NpcTest {
             out.put(
                     "mine",
                     tasks.mine(new GatherContracts.MineParams(
-                            ref, List.of("minecraft:stone"), Optional.empty(), 1, 4, false, 0)));
+                            ref,
+                            List.of("minecraft:stone"),
+                            Optional.empty(),
+                            1,
+                            4,
+                            RouteContracts.PlacePolicy.ALLOW,
+                            List.of(),
+                            false,
+                            0)));
             out.put("craft", tasks.craft(new GatherContracts.CraftParams(ref, "minecraft:stick", 1, false, 0)));
             out.put(
                     "smelt",

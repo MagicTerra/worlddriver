@@ -125,13 +125,22 @@ public final class GatherContracts {
             @Range(min = 1, max = 64)
             int radius,
 
+            @Doc("never: the walks to and between the blocks place nothing.") @Default("allow")
+            RouteContracts.PlacePolicy place,
+
+            @Doc("As route.footing: the only blocks those walks may place, the first listed spent first.")
+            @Default("[]")
+            @Length(max = 16)
+            List<@ResourceId String> footing,
+
             @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs)
             implements SelfChecked {
         /** A one-cell mine of {@code pos} by {@code bot}, answered on acceptance ({@code awaitMs} 0). */
         public static MineParams cell(String bot, BlockPosition pos) {
-            return new MineParams(bot, List.of(), Optional.of(pos), 1, 16, false, 0);
+            return new MineParams(
+                    bot, List.of(), Optional.of(pos), 1, 16, RouteContracts.PlacePolicy.ALLOW, List.of(), false, 0);
         }
 
         @Override
