@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-10
 
+- **A wall reads as a wall to the run from a creeper, even with a hollow under it.** The hazard reading of a column
+  looked for footing down through solid ground, so a wall three blocks high over an overhang read as a safe two-block
+  drop. The run from a swelling creeper took that heading, pressed into the wall and stood there until the blast; with
+  `autoDodge` on, a player lost 11.8 of 16 health at three and a half blocks. A column that is solid at the
+  bot's level now reads as blocked, for the run, the planner's hazard prices and the hazard readings alike. The run logs
+  `[panic]` lines saying where it heads and whether it is against a wall.
 - **`mc.observe.threats` no longer fails on a creeper about to blow.** Its `creeperSwell` read past 1 in the fuse's last
   two ticks, and the answer broke its own contract; it is now capped at 1.
 

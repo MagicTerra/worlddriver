@@ -1,5 +1,8 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
+import static net.magicterra.worlddriver.config.Mod.LOG;
+
+import java.util.Locale;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.StepAway;
 import net.magicterra.worlddriver.bot.world.ThreatScanner;
@@ -17,6 +20,11 @@ import net.minecraft.world.phys.Vec3;
  * on {@link ArbitrationConfig#autoDodge}.
  */
 public final class PanicChain implements Chain {
+
+    /** Every this many ticks of a run, one line saying where it heads and whether it moves. */
+    private static final int LOG_EVERY = 4;
+
+    private int logTicks;
 
     @Override
     public String name() {
@@ -53,6 +61,9 @@ public final class PanicChain implements Chain {
             // eating the blast (a full-HP bot often survives a single creeper) beats
             // a guaranteed void/lava death. Face away, but do NOT sprint forward.
             body.releaseControls();
+            if (logTicks++ % LOG_EVERY == 0) {
+                LOG.info("[panic] cornered at {}, every way off is unsafe; holding still", p.blockPosition());
+            }
             p.setYRot((float) (Math.toDegrees(Math.atan2(away.z, away.x)) - 90.0));
             p.setXRot(0f);
             return;
@@ -61,6 +72,19 @@ public final class PanicChain implements Chain {
         p.setXRot(0f);
         body.commandForward(1f);
         body.commandSprint(true);
+        if (logTicks++ % LOG_EVERY == 0) {
+            LOG.info(
+                    "[panic] from {} at {} heading {},{} pos {},{},{} hCol={} onG={}",
+                    creeper.getType().toShortString(),
+                    hundredths(p.distanceTo(creeper)),
+                    hundredths(heading[0]),
+                    hundredths(heading[1]),
+                    hundredths(p.getX()),
+                    hundredths(p.getY()),
+                    hundredths(p.getZ()),
+                    p.horizontalCollision,
+                    p.onGround());
+        }
     }
 
     @Override
@@ -73,6 +97,10 @@ public final class PanicChain implements Chain {
     @Override
     public void onResume() {
         // Stateless between bids: nothing to restore.
+    }
+
+    private static String hundredths(double v) {
+        return String.format(Locale.ROOT, "%.2f", v);
     }
 
     /** The closest creeper within the keep-distance (or one already swelling a bit further out), else null. */

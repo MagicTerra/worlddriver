@@ -101,6 +101,12 @@ public final class HazardField {
                 foot = f;
                 break;
             }
+            // Solid at the bot's level or below, before any footing: the column is a wall, and what lies under it is
+            // not where a step lands. Scanning on, a hill's overhang two blocks under a crater's wall read as a safe
+            // drop, and the run from a creeper pressed into the wall until the blast.
+            if (dy <= 0 && !w.isPassable(f)) {
+                break;
+            }
         }
         if (foot == null) {
             // blocked column or bottomless within probe: not a walkable step target.

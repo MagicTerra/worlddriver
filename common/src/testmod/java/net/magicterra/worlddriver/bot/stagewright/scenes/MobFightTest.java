@@ -1363,6 +1363,55 @@ class MobFightTest {
         assertTrue(dead, "the zombie across the pit is still alive after " + t[0] + " ticks");
     }
 
+    /**
+     * The run from a swelling creeper turns along a wall at its back, even with a hollow under the wall: by the end of
+     * the fuse the bot is past the six blocks the blast reaches. The hollow read as a safe two-block drop, and the run
+     * pressed into the wall until the blast.
+     */
+    @Test
+    void theRunFromACreeperTurnsAlongAWallOverAHollow(
+            Game game, @Plot.Centered @Plot.Size(x = 64, y = 16, z = 32) Plot plot) {
+        Settings.pinUntimed(game)
+                .set(NAVIGATOR_DEBUG, false)
+                .set("allowBreak", false)
+                .set("autoDodge", true);
+        leashedArena(game, plot);
+        plot.fill(-12, -2, -14, -1, -2, 14, Blocks.STONE);
+        plot.fill(-12, -1, -14, -1, 0, 14, Blocks.AIR);
+        plot.fill(-12, 1, -14, -1, 3, 14, Blocks.STONE);
+        SceneBot bot = fighter(
+                game,
+                plot,
+                plot.at(0, 0, 0).getX(),
+                plot.at(0, 0, 0).getY(),
+                plot.at(0, 0, 0).getZ(),
+                Items.DIAMOND_SWORD);
+        Creeper creeper = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Creeper c = new Creeper(EntityType.CREEPER, level);
+            c.setNoAi(true);
+            c.setPersistenceRequired();
+            BlockPos at = plot.at(3, 1, 0);
+            c.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            c.setSwellDir(1);
+            level.addFreshEntity(c);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        int[] t = {0};
+        // Taken off two ticks before the fuse ends, so the scene measures the run and not a blast.
+        game.await().within(60).as("a creeper's fuse").until(() -> {
+            bot.tick();
+            return ++t[0] >= 26;
+        });
+        double away = game.onServer(s -> bot.player().position().distanceTo(creeper.position()));
+        game.runOnServer(s -> creeper.discard());
+        BlockPos feet = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                away > 6.0,
+                "after a creeper's fuse the bot was " + away + " blocks from it, at " + feet.toShortString());
+    }
+
     private static Sheep stillSheep(Game game, Plot plot, BlockPos feet) {
         Sheep sheep = game.onServer(s -> {
             ServerLevel level = s.getLevel(plot.dimension());
