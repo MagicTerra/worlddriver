@@ -150,7 +150,8 @@ public final class ThreatScanner {
             boolean canSee = lineOfSight(lvl, e, myEye);
             boolean facing = facingPlayer(e, player.position());
             boolean charging = (e instanceof RangedAttackMob) && facing && canSee;
-            float swell = e instanceof Creeper c ? c.getSwelling(1f) : 0f;
+            // Vanilla divides by the fuse less two ticks, so its last two ticks read past 1.
+            float swell = e instanceof Creeper c ? Math.min(1f, c.getSwelling(1f)) : 0f;
             double score = score(e, dist, radius, canSee, charging, swell);
             // "It just hit me" outranks any passive proximity read: floor + boost so
             // the attacker wins target selection over an idle mob that merely stands

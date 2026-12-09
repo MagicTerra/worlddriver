@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-10
+
+- **`mc.observe.threats` no longer fails on a creeper about to blow.** Its `creeperSwell` read past 1 in the fuse's last
+  two ticks, and the answer broke its own contract; it is now capped at 1.
+
 ## 2026-12-09
 
 - **A walk that drops off a ledge and turns back under it drops instead of pacing the top.** Standing on the lip of a
