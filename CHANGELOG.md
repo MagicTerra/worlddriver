@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-11
+
+- **A mine takes a block beside the bot from where the bot stands.** A target's stand was the first standable cell in
+  a fixed order, level with the target first, so with a log felled at its feet the bot was sent round the trunk for
+  the log one up, to higher ground on the far side. On a client the walk pushed under that very log, the log was
+  retired as unreachable after a hundred ticks, and a 62-log order ended early and took a third longer. The cell the
+  bot is in now wins whenever it is one of the target's side stands.
+
 ## 2026-12-10
 
 - **A wall reads as a wall to the run from a creeper, even with a hollow under it.** The hazard reading of a column

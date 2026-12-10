@@ -117,6 +117,36 @@ class WalkEditsTest {
     }
 
     /**
+     * With the log at its feet felled, the bot takes the log one up from where it stands. The ground on the trunk's far
+     * side is a block higher and so level with that log; sent there, the bot pushed under the log it was after and the
+     * log was retired as unreachable.
+     */
+    @Test
+    void mineTakesTheLogOneUpFromWhereItStands(Game game, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-5, -6, -5, 5, -6, 5, Blocks.STONE);
+        plot.fill(-5, -5, -5, 5, 2, 5, Blocks.AIR);
+        plot.fill(-5, -5, -5, -1, -5, 5, Blocks.STONE);
+        plot.fill(0, -5, 0, 0, -4, 0, Blocks.OAK_LOG);
+        SceneBot bot = SceneBot.spawn(game, plot, 1, -5, 0);
+        bot.give(Items.STONE_AXE, 1);
+        int trunkX = plot.at(0, -5, 0).getX();
+        String id =
+                game.onServer(s -> bot.mine(List.of("minecraft:oak_log"), 2, 4).actionId());
+        int[] furthestWest = {Integer.MAX_VALUE};
+        game.await().within(300).as("the mine ends").until(() -> {
+            furthestWest[0] =
+                    Math.min(furthestWest[0], bot.player().blockPosition().getX());
+            return !bot.busy();
+        });
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> && furthestWest[0] >= trunkX,
+                "the bot went round the trunk, as far as x " + furthestWest[0] + " past the trunk at " + trunkX + ": "
+                        + ended);
+    }
+
+    /**
      * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
      * looked, rather than calling the log unreachable when it never saw it.
      */

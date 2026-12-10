@@ -1698,7 +1698,7 @@ public final class MineProcess implements BotProcess, Navigating {
             }
             // Find a standable adjacent position (incl. a pillar-up
             // stand for an otherwise-too-high log, relative to our feet).
-            BlockPos stand = findStandableAdjacent(lvl, bp, foot.getY());
+            BlockPos stand = findStandableAdjacent(lvl, bp, foot);
             if (stand == null) {
                 // Real target, but no stand reaches it (the leaf-encased
                 // floating-canopy oak: leaves wall it in and block the reach
@@ -2107,7 +2107,7 @@ public final class MineProcess implements BotProcess, Navigating {
         if (blacklist.contains(lp) || !isLeaf(lvl.getBlockState(lp)) || lavaTouching(lvl, lp)) {
             return null;
         }
-        BlockPos stand = findStandableAdjacent(lvl, lp, foot.getY());
+        BlockPos stand = findStandableAdjacent(lvl, lp, foot);
         if (GameConfig.navigatorDebug) {
             LOG.info("[mine] clearing-candidate leaf {} -> stand {}", lp, stand);
         }
@@ -2149,7 +2149,19 @@ public final class MineProcess implements BotProcess, Navigating {
         return new Target(block, best, faceFromStandToBlock(best, block), false);
     }
 
-    private BlockPos findStandableAdjacent(Level lvl, BlockPos block, int footY) {
+    /**
+     * Whether the cell the bot is in is already one of {@code block}'s side stands: beside it, level with it or one
+     * off. It then beats every other stand, being no walk at all. Taken in fixed order, the stand for the log one up
+     * from a log just felled was the ground on the trunk's far side, and the walk there pushed under that very log
+     * until the target was retired as unreachable.
+     */
+    private boolean besideAndStandable(Level lvl, BlockPos block, BlockPos foot) {
+        int across = Math.abs(foot.getX() - block.getX()) + Math.abs(foot.getZ() - block.getZ());
+        return across == 1 && Math.abs(foot.getY() - block.getY()) <= 1 && canStandHere(lvl, foot);
+    }
+
+    private BlockPos findStandableAdjacent(Level lvl, BlockPos block, BlockPos foot) {
+        int footY = foot.getY();
         // OVERHEAD log (well above our feet): a ground-level reach stand directly
         // below — that the bot can actually walk to and mine straight up from — is
         // what we want, NOT a stand sitting on TOP of an adjacent block at the log's
@@ -2177,6 +2189,9 @@ public final class MineProcess implements BotProcess, Navigating {
                     return null;
                 }
             }
+        }
+        if (besideAndStandable(lvl, block, foot)) {
+            return foot;
         }
         // Try same-Y 4 cardinals, then Y-1, then Y+1.
         int[][] dxz = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
