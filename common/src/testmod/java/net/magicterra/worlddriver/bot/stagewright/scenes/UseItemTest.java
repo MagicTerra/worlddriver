@@ -88,6 +88,33 @@ class UseItemTest {
         assertTrue(intoAir.contains("why: nothing to click at"), "a click on air did not say so: " + intoAir);
     }
 
+    /**
+     * A bucket clicked on a block does what the mouse button does: the block passes on the click and the bucket's own
+     * use scoops the source there, then pours against the face it is clicked on.
+     */
+    @Test
+    void aBucketClickedOnABlockScoopsAndPours(Game game, @Plot.Centered Plot plot) {
+        plot.fill(-2, -1, -2, 2, 0, 2, Blocks.STONE);
+        BlockPos pool = plot.at(1, 0, 0);
+        plot.fill(1, 0, 0, 1, 0, 0, Blocks.WATER);
+        Settings.pin(game);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
+        bot.runOnServer(p -> {
+            p.getInventory().setItem(0, new ItemStack(Items.BUCKET));
+            p.getInventory().selected = 0;
+            p.containerMenu.broadcastChanges();
+        });
+
+        String scooped = bot.turnAndUseOn("minecraft:bucket", pool, Direction.UP);
+        assertTrue(scooped.endsWith(" minecraft:water_bucket"), "the bucket did not fill from the pool: " + scooped);
+        assertEquals(Blocks.AIR, block(game, plot, pool), "the source was not taken");
+
+        BlockPos floor = plot.at(-1, 0, 0);
+        String poured = bot.turnAndUseOn("minecraft:water_bucket", floor, Direction.UP);
+        assertTrue(poured.endsWith(" minecraft:bucket"), "the bucket did not empty onto the floor: " + poured);
+        assertEquals(Blocks.WATER, block(game, plot, floor.above()), "no water stands on the face clicked");
+    }
+
     private static Block block(Game game, Plot plot, BlockPos at) {
         return game.onServer(s -> s.getLevel(plot.dimension()).getBlockState(at).getBlock());
     }

@@ -95,6 +95,7 @@ class InteractContractsTest {
                 .encode(new Responses.Used(
                         Hand.MAIN,
                         "minecraft:air",
+                        "minecraft:air",
                         Interaction.SUCCESS,
                         new InteractContracts.OnEntity(
                                 7,
@@ -105,7 +106,7 @@ class InteractContractsTest {
                                 Optional.empty()),
                         Optional.empty())));
         assertEquals(
-                "{\"outcome\":\"done\",\"hand\":\"main\",\"item\":\"minecraft:air\",\"result\":\"success\",\"on\":"
+                "{\"outcome\":\"done\",\"hand\":\"main\",\"item\":\"minecraft:air\",\"holding\":\"minecraft:air\",\"result\":\"success\",\"on\":"
                         + "{\"kind\":\"entity\",\"entityId\":7,\"type\":\"minecraft:boat\",\"distance\":1.5,\"riding\":\"minecraft:boat\"}}",
                 json);
     }

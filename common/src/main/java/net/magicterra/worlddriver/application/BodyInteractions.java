@@ -134,6 +134,7 @@ final class BodyInteractions {
         return new Responses.Used(
                 p.hand(),
                 RegistryIds.itemId(before),
+                RegistryIds.itemId(sp.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.InAir(),
                 UseFailure.unless(result, () -> UseFailure.inAir(sp, before)));
@@ -155,12 +156,17 @@ final class BodyInteractions {
         ItemStack before = sp.getItemInHand(hand).copy();
         InteractionResult result = sp.gameMode.useItemOn(
                 sp, sp.serverLevel(), sp.getItemInHand(hand), hand, new BlockHitResult(hit, face, pos, false));
+        // What the mouse button does next: a click the block passes on goes to the item's own use along the look.
+        if (result == InteractionResult.PASS && !sp.getItemInHand(hand).isEmpty()) {
+            result = sp.gameMode.useItem(sp, sp.serverLevel(), sp.getItemInHand(hand), hand);
+        }
         if (result.consumesAction()) {
             sp.swing(hand, true);
         }
         return new Responses.Used(
                 p.hand(),
                 RegistryIds.itemId(before),
+                RegistryIds.itemId(sp.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
                 UseFailure.unless(result, () -> UseFailure.onBlock(sp, sp.serverLevel(), before, pos, face)));
@@ -200,6 +206,7 @@ final class BodyInteractions {
             return new Responses.Used(
                     p.hand(),
                     RegistryIds.itemId(before),
+                    RegistryIds.itemId(sp.getItemInHand(hand)),
                     HandWords.interaction(result),
                     new InteractContracts.OnEntity(
                             entityId,

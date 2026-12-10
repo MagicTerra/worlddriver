@@ -3338,7 +3338,7 @@ interface UseItemParams {
     bot?: BotRef;
     /** Take this item into the main hand from anywhere in the inventory in the same tick as the use, so nothing can swap the hand between them; omitted, use what is in hand. */
     item?: string;
-    /** Use on this block's face. Omit pos and entityId to use in the air. */
+    /** Use on this block's face; when the block does nothing with the click the item's own use follows, so a bucket fills from the water here or pours against the face. Omit pos and entityId to use in the air. */
     pos?: BlockPosition;
     /** Use on this entity: mount, trade, shear, feed. */
     entityId?: number;
@@ -3387,6 +3387,8 @@ type UseItemResponse =
         hand: Hand;
         /** What the hand held when it clicked; minecraft:air for an empty hand. */
         item: string;
+        /** What the hand holds after the click: a bucket that filled reads minecraft:water_bucket here. */
+        holding: string;
         /** What the game made of the click: the success and consume values did something, pass and fail did nothing. It says nothing of whether the item was used up: a first click on food only starts eating. */
         result: Interaction;
         on: UsedOn;

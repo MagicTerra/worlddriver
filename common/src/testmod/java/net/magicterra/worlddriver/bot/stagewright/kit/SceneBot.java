@@ -636,6 +636,26 @@ public final class SceneBot implements Bot {
                         0))));
     }
 
+    /**
+     * Turn to {@code face} of {@code cell} and right-click it with {@code item}, as a caller's default call does: what
+     * vanilla answered and, after a space, the item in hand afterwards.
+     */
+    public String turnAndUseOn(String item, BlockPos cell, Direction face) {
+        Responses.ActionResponse<InteractContracts.HeldUse> r = game.onServer(s -> interact()
+                .useItem(new InteractContracts.UseParams(
+                        ref(),
+                        Optional.of(item),
+                        Optional.of(Targets.pos(cell)),
+                        Optional.empty(),
+                        Optional.of(InteractContracts.Face.valueOf(face.name())),
+                        InteractContracts.Hand.MAIN,
+                        true,
+                        false,
+                        Optional.empty(),
+                        0)));
+        return r instanceof Responses.Used u ? u.result().name() + " " + u.holding() : used(r);
+    }
+
     private static String used(Responses.ActionResponse<InteractContracts.HeldUse> r) {
         return switch (r) {
             case Responses.Used u ->

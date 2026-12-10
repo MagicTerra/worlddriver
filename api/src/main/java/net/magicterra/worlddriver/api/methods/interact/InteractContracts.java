@@ -318,7 +318,9 @@ public final class InteractContracts {
                     + "nothing can swap the hand between them; omitted, use what is in hand.")
             Optional<@ResourceId String> item,
 
-            @Doc("Use on this block's face. Omit pos and entityId to use in the air.")
+            @Doc("Use on this block's face; when the block does nothing with the click the item's own use follows, "
+                    + "so a bucket fills from the water here or pours against the face. Omit pos and entityId to use "
+                    + "in the air.")
             Optional<BlockPosition> pos,
 
             @Doc("Use on this entity: mount, trade, shear, feed.")

@@ -12,6 +12,7 @@ import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.interact.InteractBlockingApi;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
@@ -73,5 +74,52 @@ class ClientUseItemTest {
                         && done.result().ended() == InteractContracts.HoldEnd.CONSUMED,
                 "the hold did not end on eating: " + ended);
         game.check(food > 6, "the mutton was not eaten: food " + food);
+    }
+
+    /**
+     * A bucket clicked on a block from the client's real player: the block passes on the click, and the bucket's own
+     * use scoops the source there and then pours against the face clicked, with the server agreeing on both.
+     */
+    @Test
+    void clientBucketClickedOnABlockScoopsAndPours(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 8, y = 8, z = 8) Plot plot) {
+        plot.fill(-3, -1, -3, 3, 0, 3, Blocks.STONE);
+        plot.place(1, 0, 0, Blocks.WATER);
+        BlockPos pool = plot.at(1, 0, 0);
+        BlockPos floor = plot.at(-1, 0, 0);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), 180f);
+        rig.hold(new ItemStack(Items.BUCKET));
+        rig.sync(20);
+
+        String scooped = clickTop(client, "minecraft:bucket", pool);
+        rig.sync(10);
+        game.check(scooped.endsWith(" minecraft:water_bucket"), "the bucket did not fill from the pool: " + scooped);
+        game.check(
+                rig.onServer(p -> p.serverLevel().getBlockState(pool).isAir()),
+                "the server still has the source in the pool");
+
+        String poured = clickTop(client, "minecraft:water_bucket", floor);
+        rig.sync(10);
+        game.check(poured.endsWith(" minecraft:bucket"), "the bucket did not empty onto the floor: " + poured);
+        game.check(
+                rig.onServer(p -> p.serverLevel().getBlockState(floor.above()).is(Blocks.WATER)),
+                "the server has no water on the face clicked");
+    }
+
+    /** Turns to the top of {@code cell} and clicks it with {@code item}: the result and what the hand holds after. */
+    private static String clickTop(Client client, String item, BlockPos cell) {
+        Responses.ActionResponse<InteractContracts.HeldUse> answer = client.api(InteractBlockingApi::of)
+                .useItem(new InteractContracts.UseParams(
+                        SELF,
+                        Optional.of(item),
+                        Optional.of(new CommonTypes.BlockPosition(cell.getX(), cell.getY(), cell.getZ())),
+                        Optional.empty(),
+                        Optional.of(InteractContracts.Face.UP),
+                        InteractContracts.Hand.MAIN,
+                        true,
+                        false,
+                        Optional.empty(),
+                        0));
+        return answer instanceof Responses.Used used ? used.result() + " " + used.holding() : String.valueOf(answer);
     }
 }

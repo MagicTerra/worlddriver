@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-11
 
+- **A use on a block goes on to the item's own use.** `mc.bot.useItem` with `pos` sent only the click on the block,
+  so a bucket clicked on water or on a floor answered `pass` and neither filled nor poured; a caller had to aim with
+  `lookAt` and press the raw use key. When the block passes on the click, the item is now used along the look as the
+  mouse button does: a bucket fills from the source there and pours against the face clicked, an eye of ender flies,
+  food is eaten. With `lookAt: false` that use goes wherever the body already looks. The answer carries `holding`,
+  the item in the hand after the click.
 - **A mine takes a block beside the bot from where the bot stands.** A target's stand was the first standable cell in
   a fixed order, level with the target first, so with a log felled at its feet the bot was sent round the trunk for
   the log one up, to higher ground on the far side. On a client the walk pushed under that very log, the log was

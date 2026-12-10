@@ -291,6 +291,10 @@ public final class Responses {
             @Doc("What the hand held when it clicked; minecraft:air for an empty hand.") @ResourceId
             String item,
 
+            @Doc("What the hand holds after the click: a bucket that filled reads minecraft:water_bucket here.")
+            @ResourceId
+            String holding,
+
             @Doc("What the game made of the click: the success and consume values did something, pass and fail did"
                     + " nothing. It says nothing of whether the item was used up: a first click on food only starts"
                     + " eating.")

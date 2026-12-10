@@ -77,6 +77,7 @@ final class InteractionCommands {
         return new Responses.Used(
                 p.hand(),
                 RegistryIds.itemId(before),
+                RegistryIds.itemId(player.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.InAir(),
                 UseFailure.unless(result, () -> UseFailure.inAir(player, before)));
@@ -98,12 +99,17 @@ final class InteractionCommands {
         player.setShiftKeyDown(false);
         ItemStack before = player.getItemInHand(hand).copy();
         InteractionResult result = mc.gameMode.useItemOn(player, hand, new BlockHitResult(hit, face, blockPos, false));
+        // What the mouse button does next: a click the block passes on goes to the item's own use along the look.
+        if (result == InteractionResult.PASS && !player.getItemInHand(hand).isEmpty()) {
+            result = mc.gameMode.useItem(player, hand);
+        }
         if (result.consumesAction()) {
             player.swing(hand);
         }
         return new Responses.Used(
                 p.hand(),
                 RegistryIds.itemId(before),
+                RegistryIds.itemId(player.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
                 UseFailure.unless(result, () -> UseFailure.onBlock(player, mc.level, before, blockPos, face)));
@@ -147,6 +153,7 @@ final class InteractionCommands {
             return new Responses.Used(
                     p.hand(),
                     RegistryIds.itemId(heldBefore),
+                    RegistryIds.itemId(player.getItemInHand(hand)),
                     HandWords.interaction(result),
                     before,
                     UseFailure.unless(result, () -> UseFailure.onEntity(heldBefore, target)));
