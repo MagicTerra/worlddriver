@@ -593,7 +593,10 @@ public final class MineProcess implements BotProcess, Navigating {
         // FAILED, which would blacklist a perfectly good target. (The normal
         // side/reach-across stand is a DIFFERENT cell, so this never short-
         // circuits a real walk.)
-        if (p.blockPosition().equals(currentStand)) {
+        // Only a body at rest there: one whose jump has just entered the cell still needs the walk to land it,
+        // and let go of in the air it is carried over the stand's far edge.
+        boolean atRest = p.onGround() || p.isInWater() || p.onClimbable();
+        if (atRest && p.blockPosition().equals(currentStand)) {
             beginBreaking(a, equipment, lvl);
             return;
         }

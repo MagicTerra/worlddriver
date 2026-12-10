@@ -130,10 +130,10 @@ tolerates 1.5 blocks for the same reason. Decide whether the baseline should fol
 
 ### Felling trees on a slope still loses time and health
 
-On a client, a 62-log `mc.bot.mine` over a hillside wood: the walk to a stand on top of a canopy log fell six
-blocks (three health) and the log was retired; a walk to a stand two cells off stalled against a block with
-`MOVE-noMove`, and the search after it failed at 8000 nodes; drops that land in the canopy are chased for up to
-101 ticks each along half-paths. A melee on such a slope can also still leave a ledge once.
+On a client, a 62-log `mc.bot.mine` over a hillside wood: a step up taken off-centre in its cell bumps the leaves
+over the next cell and jumps in place for sixty ticks until the walk replans; drops that land in the canopy are
+chased along half-paths, each search for them running to its node cap on the render thread. A melee on such a
+slope can also still leave a ledge once.
 
 ### The shore scan gives up in wide water
 

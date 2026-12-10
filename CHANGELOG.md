@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-11
 
+- **A mine lands on a stand it jumps up to.** The approach was taken as over the moment the bot's feet entered the
+  stand's cell, in the air too, so a stand one step up at the end of a run was let go of mid-jump and the run carried
+  the bot over its far edge: on a hillside wood that was a six-block fall and a log retired as out of reach. The
+  walk now ends the approach itself unless the bot is at rest in the stand's cell.
 - **A use on a block goes on to the item's own use.** `mc.bot.useItem` with `pos` sent only the click on the block,
   so a bucket clicked on water or on a floor answered `pass` and neither filled nor poured; a caller had to aim with
   `lookAt` and press the raw use key. When the block passes on the click, the item is now used along the look as the

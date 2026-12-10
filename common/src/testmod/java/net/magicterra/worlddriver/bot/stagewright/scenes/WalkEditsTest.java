@@ -147,6 +147,35 @@ class WalkEditsTest {
     }
 
     /**
+     * A stand one step up at the end of a run, with a six-block drop past it: the bot lands on the stand and mines from
+     * there. Taken as arrived the moment its jump entered the stand's cell, it let go of the walk in the air and its
+     * run carried it over the far edge.
+     */
+    @Test
+    void mineLandsOnAStandItJumpsUpTo(Game game, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-5, -6, -5, 5, -6, 5, Blocks.STONE);
+        plot.fill(-5, -5, -5, 5, 4, 5, Blocks.AIR);
+        plot.fill(0, -5, -5, 0, -1, -1, Blocks.STONE);
+        plot.fill(0, -5, 0, 1, 0, 0, Blocks.STONE);
+        plot.place(1, 1, 0, Blocks.OAK_LOG);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 0, -5);
+        bot.give(Items.STONE_AXE, 1);
+        int standY = plot.at(0, 1, 0).getY();
+        String id =
+                game.onServer(s -> bot.mine(List.of("minecraft:oak_log"), 1, 8).actionId());
+        int[] lowest = {Integer.MAX_VALUE};
+        game.await().within(300).as("the mine ends").until(() -> {
+            lowest[0] = Math.min(lowest[0], bot.player().blockPosition().getY());
+            return !bot.busy();
+        });
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> && lowest[0] >= standY - 1,
+                "the bot fell to y " + lowest[0] + " from the stand at " + standY + ": " + ended);
+    }
+
+    /**
      * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
      * looked, rather than calling the log unreachable when it never saw it.
      */
