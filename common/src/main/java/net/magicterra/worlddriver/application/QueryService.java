@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.application;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
@@ -8,7 +9,6 @@ import net.magicterra.worlddriver.api.call.CallContext;
 import net.magicterra.worlddriver.api.game.Positions;
 import net.magicterra.worlddriver.api.methods.query.QueryApi;
 import net.magicterra.worlddriver.api.methods.query.QueryApiBinding;
-import net.magicterra.worlddriver.api.methods.query.QueryContracts.BlockRows;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Blocks;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Entities;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.EntityField;
@@ -65,16 +65,30 @@ final class QueryService implements QueryApi {
             case Blocks b -> {
                 BlockQuery blocks = BlockQuery.of(b);
                 BlockPos center = b.center().map(Positions::blockPos).orElse(DriverApplication.ORIGIN);
-                yield hop.<Rows>submit(() -> new BlockRows(blocks.scan(level, center)), ctx);
+                yield hop.<Rows>submit(() -> blocks.scan(level, center.getX(), center.getY(), center.getZ()), ctx);
             }
             case Entities e -> {
                 BlockPos center = e.center().map(Positions::blockPos).orElse(DriverApplication.ORIGIN);
-                yield hop.<Rows>submit(() -> new EntityRows(entities(level, center, e)), ctx);
+                yield hop.<Rows>submit(() -> nearest(entities(level, center, e), e), ctx);
             }
         };
     }
 
-    /** Server thread: every entity overlapping the cube of cells around the center cell. */
+    /**
+     * The {@code limit} nearest of full rows, projected to the selection. Every row carries its distance until here:
+     * both the server scan and the client one measure it.
+     */
+    static EntityRows nearest(List<EntityRow> rows, Entities q) {
+        List<EntityRow> sorted = new ArrayList<>(rows);
+        sorted.sort(Comparator.comparingDouble(r -> r.distance().orElse(Double.MAX_VALUE)));
+        List<EntityRow> out = new ArrayList<>();
+        for (EntityRow r : sorted.subList(0, Math.min(q.limit(), sorted.size()))) {
+            out.add(select(r, q.select()));
+        }
+        return new EntityRows(out, sorted.size() > q.limit() ? Optional.of(true) : Optional.empty());
+    }
+
+    /** Server thread: every entity overlapping the cube of cells around the center cell, every field filled. */
     private static List<EntityRow> entities(ServerLevel level, BlockPos center, Entities q) {
         EntityFilter f = q.filter();
         String wantType = f.type().map(RegistryIds::qualified).orElse(null);
@@ -93,20 +107,18 @@ final class QueryService implements QueryApi {
             }
             LivingEntity le = e instanceof LivingEntity l ? l : null;
             BlockPos cell = e.blockPosition();
-            out.add(select(
-                    new EntityRow(
-                            Optional.of(new Point(e.getX(), e.getY(), e.getZ())),
-                            Optional.of(Positions.position(cell)),
-                            Optional.of(type),
-                            Optional.of(e.getUUID().toString()),
-                            Optional.of(e.getId()),
-                            le == null ? Optional.empty() : Optional.of((double) le.getHealth()),
-                            le == null ? Optional.empty() : Optional.of(PlayerSnapshots.effects(le)),
-                            Optional.of(e instanceof Enemy),
-                            le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
-                            Optional.of(Math.sqrt(e.distanceToSqr(center.getCenter()))),
-                            ItemSnap.droppedStack(e)),
-                    q.select()));
+            out.add(new EntityRow(
+                    Optional.of(new Point(e.getX(), e.getY(), e.getZ())),
+                    Optional.of(Positions.position(cell)),
+                    Optional.of(type),
+                    Optional.of(e.getUUID().toString()),
+                    Optional.of(e.getId()),
+                    le == null ? Optional.empty() : Optional.of((double) le.getHealth()),
+                    le == null ? Optional.empty() : Optional.of(PlayerSnapshots.effects(le)),
+                    Optional.of(e instanceof Enemy),
+                    le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
+                    Optional.of(Math.sqrt(e.distanceToSqr(center.getCenter()))),
+                    ItemSnap.droppedStack(e)));
         }
         return out;
     }

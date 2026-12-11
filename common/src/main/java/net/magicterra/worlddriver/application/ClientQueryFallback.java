@@ -2,24 +2,19 @@ package net.magicterra.worlddriver.application;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import net.magicterra.worlddriver.api.game.Positions;
-import net.magicterra.worlddriver.api.game.UnloadedAreaException;
-import net.magicterra.worlddriver.api.methods.client.ClientContracts.BlockScan;
-import net.magicterra.worlddriver.api.methods.client.ClientContracts.ChunkRef;
-import net.magicterra.worlddriver.api.methods.query.QueryContracts.BlockRow;
-import net.magicterra.worlddriver.api.methods.query.QueryContracts.BlockRows;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Blocks;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Entities;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.EntityFilter;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.EntityRow;
-import net.magicterra.worlddriver.api.methods.query.QueryContracts.EntityRows;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Query;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts.Rows;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.Point;
+import net.magicterra.worlddriver.api.schema.ApiError;
+import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.application.client.ClientDriverApi;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 
 /**
  * {@code mc.query} on a client JVM with no server attached (connected to a remote dedicated server): scans ClientLevel
@@ -37,32 +32,22 @@ final class ClientQueryFallback {
     }
 
     /**
-     * The client scan as the server's rows, refusing an unloaded area as the server does: ClientLevel reads those cells
-     * as air.
+     * The server's scan over ClientLevel, centered on the player's feet when no center is given. ClientLevel holds no
+     * chunk the server has not sent, so those are skipped and named, as the server names its unloaded ones.
      */
     private static Rows blocks(ClientDriverApi c, Blocks b) {
         BlockQuery rules = BlockQuery.of(b);
-        Point center = b.center().map(p -> new Point(p.x(), p.y(), p.z())).orElse(null);
-        Set<String> ids = b.filter().type().map(Set::of).orElse(null);
-        BlockScan scan = c.scanBlocks(
-                rules.radius(),
-                center == null ? null : center.x(),
-                center == null ? null : center.y(),
-                center == null ? null : center.z(),
-                ids);
-        List<ChunkRef> missing = scan.unloaded().orElse(List.of());
-        if (!missing.isEmpty()) {
-            List<ChunkPos> chunks = new ArrayList<>();
-            for (ChunkRef m : missing) {
-                chunks.add(new ChunkPos(m.x(), m.z()));
-            }
-            throw new UnloadedAreaException(Positions.blockPos(scan.center()), rules.radius(), chunks);
-        }
-        List<BlockRow> out = new ArrayList<>();
-        for (var row : scan.blocks()) {
-            out.add(rules.row(row.pos(), row.type(), row.state()));
-        }
-        return new BlockRows(out);
+        Level level = c.level();
+        BlockPosition center = b.center().orElseGet(() -> feet(c));
+        return rules.scan(level, center.x(), center.y(), center.z());
+    }
+
+    private static BlockPosition feet(ClientDriverApi c) {
+        Point at = c.player()
+                .pos()
+                .orElseThrow(() ->
+                        ApiException.of(ApiError.Code.CAPABILITY_UNAVAILABLE, "no player to centre on; pass a center"));
+        return new BlockPosition((int) Math.floor(at.x()), (int) Math.floor(at.y()), (int) Math.floor(at.z()));
     }
 
     /**
@@ -91,8 +76,8 @@ final class ClientQueryFallback {
             if (f.isLiving().isPresent() && f.isLiving().get() != row.health().isPresent()) {
                 continue;
             }
-            out.add(QueryService.select(row, e.select()));
+            out.add(row);
         }
-        return new EntityRows(out);
+        return QueryService.nearest(out, e);
     }
 }

@@ -364,7 +364,7 @@ stalling the game until a hop timeout. Start the work and poll it from a later t
 | `awaitMs` on an asynchronous verb | 1 ms to 10 minutes | Clamped, not rejected. |
 | Event ring buffer | 4096 events | `mc.observe.eventsSince` on an older cursor returns what is still retained. Leaving a world or reseeding the test area empties the buffer but never rewinds `seq`, which rises for the life of the process, so a cursor saved before a reload stays valid. |
 | Event-stream backlog | 256 frames per MCP stream; 16 MiB queued per WebSocket connection | Overflow closes that stream or connection. |
-| Block scan | `in_radius` 15, a 31³ cube inside the 32,768-cell budget of `mc.action.fill` and `mc.world.snapshot` | `mc.query` with `q: 'blocks'`. A larger radius is rejected rather than clamped, and a cube reaching into an unloaded chunk is rejected rather than loading it. |
+| Block scan | `in_radius` 64, a 129³ cube; at most `limit` rows, 32,768 by default | `mc.query` with `q: 'blocks'`. A larger radius is rejected rather than clamped. Rows come nearest first, so a small `limit` asks for the nearest few. The chunks of the cube that are not loaded are skipped, never loaded, and named in `unloaded`. |
 | Server-thread hop | 8 s default, from `worlddriver.serverThreadTimeoutMs` | Any route that marshals work onto the server tick. Running out is error `-32001` or `-32002`, above. |
 | Client-thread hop | 8 s default, from `worlddriver.clientThreadTimeoutMs` | The client bot's `mc.bot.*` work. Running out is `-32001` or `-32002`, as for the server hop. |
 | Concurrent RPC requests | 16 per connection, 64 across the server | Past either, a request is refused at once with `-32005` rather than queued. |

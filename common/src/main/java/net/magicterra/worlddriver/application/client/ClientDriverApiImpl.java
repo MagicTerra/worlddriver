@@ -32,6 +32,7 @@ import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.SlotClickPa
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.TypeParams;
 import net.magicterra.worlddriver.api.thread.ServerThreadHop;
 import net.magicterra.worlddriver.game.ClientHop;
+import net.minecraft.world.level.Level;
 
 /**
  * Default {@link ClientDriverApi} implementation. Lives in the common module because both Fabric and NeoForge share the
@@ -142,6 +143,11 @@ public final class ClientDriverApiImpl implements ClientDriverApi {
     @Override
     public BlockScan scanBlocks(int radius, Double cx, Double cy, Double cz, Set<String> filterIds) {
         return ClientObserve.scanBlocks(radius, cx, cy, cz, filterIds);
+    }
+
+    @Override
+    public Level level() {
+        return ClientObserve.level();
     }
 
     @Override

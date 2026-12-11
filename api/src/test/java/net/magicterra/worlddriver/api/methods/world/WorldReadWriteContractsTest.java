@@ -71,14 +71,14 @@ class WorldReadWriteContractsTest {
                         .path());
         assertEquals(
                 "/filter/in_radius",
-                issue(QueryContracts.PARAMS, "{\"q\":\"blocks\",\"filter\":{\"in_radius\":16}}")
+                issue(QueryContracts.PARAMS, "{\"q\":\"blocks\",\"filter\":{\"in_radius\":65}}")
                         .path());
         QueryContracts.Entities e =
                 assertInstanceOf(QueryContracts.Entities.class, decode(QueryContracts.PARAMS, "{\"q\":\"entities\"}"));
         assertEquals(16, e.filter().inRadius());
         assertEquals(
                 "{\"q\":\"blocks\",\"blocks\":[]}",
-                String.valueOf(QueryContracts.REPLY.encode(new QueryContracts.BlockRows(List.of()))));
+                String.valueOf(QueryContracts.REPLY.encode(QueryContracts.BlockRows.complete(List.of()))));
     }
 
     @Test

@@ -34,6 +34,7 @@ import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.SliderParam
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.SlotClickParams;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.TypeParams;
 import net.magicterra.worlddriver.api.thread.ServerThreadHop;
+import net.minecraft.world.level.Level;
 
 /**
  * Client-side surface for the agent driver. A platform-specific implementation holds direct references to
@@ -131,6 +132,12 @@ public interface ClientDriverApi {
      * world open.
      */
     BlockScan scanBlocks(int radius, Double cx, Double cy, Double cz, Set<String> filterIds);
+
+    /**
+     * This client's level, for a read on the client thread; it holds only the chunks the server has sent. Throws
+     * capability_unavailable with no world open.
+     */
+    Level level();
 
     /**
      * What {@code mc.observe.player} adds for the client's own player: crosshair and frame rate; empty with no player.

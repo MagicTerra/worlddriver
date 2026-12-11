@@ -24,7 +24,7 @@ import net.magicterra.worlddriver.api.schema.annotation.Range;
  */
 public final class WorldContracts {
 
-    /** The cells one call may read or write, 32³; mc.query's block radius is held to it too. */
+    /** The cells one call may read or write, 32³. */
     public static final int MAX_VOLUME = 32_768;
 
     /** The cells one snapshot may keep, 64³: a test plot is restored whole, not in 32³ pieces. */

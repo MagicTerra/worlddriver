@@ -34,7 +34,7 @@ The event stream's server side. emit {type, data?, pos?} injects an event for ev
 
 ### `mc.query`
 
-The non-air blocks or the entities in a cube around a center. Blocks read only loaded chunks: a cube touching an unloaded chunk is refused with the chunk named, never loaded. On a client with no server attached it scans the client's world, under the same limits.
+The non-air blocks or the entities in a cube around a center, nearest first, at most limit of them. Blocks read only loaded chunks: the chunks of the cube that are not loaded are skipped, never loaded, and named in unloaded. On a client with no server attached it scans the client's world, under the same limits.
 
 - Params: `QueryParams`; reply: `QueryReply`
 - Effects: snapshot_read
@@ -1079,8 +1079,10 @@ interface BlockQueryFilter {
     in_radius?: number;
     /** Only this block, or any block in a #tag. */
     type?: string;
+    /** Only blocks whose state has every one of these properties at exactly this value, spelled as /setblock spells them, e.g. {"level":"0"} for a lava or water source. A block without one of the properties does not match. */
+    state?: Record<string, string>;
 }
-type BlockField = 'pos' | 'type' | 'state';
+type BlockField = 'pos' | 'type' | 'state' | 'distance';
 interface EntityQueryFilter {
     /** Cells around the center cell; an entity overlapping one counts. The client caps it at 32. */
     in_radius?: number;
@@ -1098,6 +1100,8 @@ type QueryParams =
         filter?: BlockQueryFilter;
         /** Keep only these row fields. */
         select?: BlockField[];
+        /** Return at most this many, the nearest; truncated says more matched. */
+        limit?: number;
     }
     | { q: 'entities';
         /** Omitted: mc.system.testOrigin; on a client with no server, its player. */
@@ -1105,13 +1109,18 @@ type QueryParams =
         filter?: EntityQueryFilter;
         /** Keep only these row fields. */
         select?: EntityField[];
+        /** Return at most this many, the nearest; truncated says more matched. */
+        limit?: number;
     };
 interface BlockRow {
     pos?: BlockPosition;
     type?: string;
     /** Blockstate properties as /setblock spells them; absent for a state without any. */
     state?: Record<string, string>;
+    /** Straight-line cells from the center cell; the cube's corners lie farther than its radius. */
+    distance?: number;
 }
+interface ChunkRef { x: number; z: number; }
 interface Point { x: number; y: number; z: number; }
 interface MobEffect {
     id: string;
@@ -1152,10 +1161,19 @@ interface EntityRow {
 }
 type QueryReply =
     | { q: 'blocks';
-        /** Every non-air cell that matched. */
+        /** The non-air cells that matched, nearest first; ties go lower y, then lower x, then lower z. */
         blocks: BlockRow[];
+        /** More cells matched than limit; the farther ones were left out. */
+        truncated?: true;
+        /** Chunks of the cube that are not loaded and were not read; a block there may match. */
+        unloaded?: ChunkRef[];
     }
-    | { q: 'entities'; entities: EntityRow[]; };
+    | { q: 'entities';
+        /** The entities that matched, nearest first. */
+        entities: EntityRow[];
+        /** More entities matched than limit; the farther ones were left out. */
+        truncated?: true;
+    };
 type SkillParams =
     | { op: 'save';
         name: string;
@@ -3426,7 +3444,6 @@ interface ClientBlock {
     /** Block state properties; absent for a state with none. */
     state?: Record<string, string>;
 }
-interface ChunkRef { x: number; z: number; }
 interface ClientBlockScan {
     /** Every non-air cell, air skipped. */
     blocks: ClientBlock[];

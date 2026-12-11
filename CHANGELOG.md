@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-12
+
+- **`mc.query` answers nearest first and finds the nearest block of a kind.** Block and entity rows came in scan
+  order, x outermost, so a reply cut short for length kept the cells at the low-x edge of the cube, and a caller read
+  them as "the nearby ones". Rows now come nearest first and stop at `limit`, with `truncated` when more matched, and
+  a block row carries its `distance`. A block filter takes `state`, so `{"level":"0"}` keeps a lava or water source
+  out of the flowing cells around it. The block radius goes up to 64: sections holding no matching block are skipped
+  without reading their cells, and the reply is held by `limit`, not by the cube. A cube reaching into chunks that
+  are not loaded is no longer refused; those chunks are skipped and named in `unloaded`.
+
 ## 2026-12-11
 
 - **A mine lands on a stand it jumps up to.** The approach was taken as over the moment the bot's feet entered the

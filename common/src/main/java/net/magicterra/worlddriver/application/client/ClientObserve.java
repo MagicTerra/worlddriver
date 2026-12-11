@@ -178,6 +178,15 @@ public final class ClientObserve {
         });
     }
 
+    /** The open world; read it on the client thread. */
+    public static ClientLevel level() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            throw ApiException.of(ApiError.Code.CAPABILITY_UNAVAILABLE, "no world is open on this client");
+        }
+        return level;
+    }
+
     private static boolean matchesAny(List<Predicate<BlockState>> matchers, BlockState bs) {
         for (var m : matchers) {
             if (m.test(bs)) {
