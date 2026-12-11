@@ -172,7 +172,10 @@ public final class ActionService implements ActionApi {
                                     String prev = RegistryIds.blockId(BlockEdits.set(level, pos, newState));
                                     // The registry's id, not the command's text: "stone" is not a resource id.
                                     if (isAir) {
-                                        api.emit(EventCatalog.BLOCK_BREAK, pos, prev);
+                                        api.emit(
+                                                EventCatalog.BLOCK_BREAK,
+                                                pos,
+                                                new EventCatalog.BlockBreak(prev, Optional.empty(), List.of()));
                                     } else {
                                         api.emit(EventCatalog.BLOCK_PLACE, pos, RegistryIds.blockId(newState));
                                     }

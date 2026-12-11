@@ -17,6 +17,7 @@ import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneJson;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -66,8 +67,9 @@ class ExternalEventsTest {
     }
 
     /**
-     * A bot digging a stone cell reports one {@code block.break} there, naming stone: the report is made while the
-     * block is still in place, since after the removal the cell reads air.
+     * A bot digging a stone cell reports one {@code block.break} there, naming stone, the bot, and the cobblestone item
+     * entity the break dropped: the block is read while it is still in place, since after the removal the cell reads
+     * air, and the report waits for the drops. That item is then followed until the bot picks it up.
      */
     @Test
     void serverBreakReportsTheBlockThatWasThere(Game game, @Plot.Centered Plot plot) {
@@ -79,6 +81,7 @@ class ExternalEventsTest {
                 .set("allowPlace", false)
                 .set("navigatorDebug", false);
         SceneBot bot = SceneBot.spawn(game, plot.at(-1, 1, 0));
+        bot.give(Items.WOODEN_PICKAXE, 1); // stone broken by hand drops nothing
         long cursor = cursor(game);
         game.runOnServer(s -> {
             bot.mineCell(cell);
@@ -93,11 +96,103 @@ class ExternalEventsTest {
         if (at.size() != 1) {
             fail("block.break at " + cell.toShortString() + REPORTED + at.size() + " times, expected once: " + at);
         }
-        Object id = data(at.get(0));
-        if (!"minecraft:stone".equals(id)) {
-            fail("block.break at " + cell.toShortString() + " named " + id
-                    + ", expected minecraft:stone, the block before it was removed");
+        Object broke = data(at.get(0));
+        if (!(broke instanceof Map<?, ?> m)
+                || !"minecraft:stone".equals(m.get("block"))
+                || !(m.get("by") instanceof Map<?, ?> by && "minecraft:player".equals(by.get("type")))
+                || !(m.get("drops") instanceof List<?> drops && drops.size() == 1)) {
+            fail("block.break at " + cell.toShortString() + " was " + broke
+                    + ", expected minecraft:stone broken by the bot, with the one item entity it dropped");
+            return;
         }
+        Object drop = ((List<?>) m.get("drops")).get(0);
+        List<Object> spawned = since(game, cursor, "item.spawn").stream()
+                .map(ExternalEventsTest::data)
+                .filter(d -> d instanceof Map<?, ?> s && drop.equals(s.get("id")))
+                .toList();
+        if (spawned.size() != 1 || !"minecraft:cobblestone".equals(((Map<?, ?>) spawned.get(0)).get("item"))) {
+            fail("item.spawn for the dropped " + drop + " was reported as " + spawned + ", expected one cobblestone");
+        }
+        bot.goTo(Targets.block(cell));
+        game.await()
+                .within(200)
+                .as("the bot walks onto the cobblestone and picks it up")
+                .until(() -> since(game, cursor, "item.taken").stream()
+                        .map(ExternalEventsTest::data)
+                        .anyMatch(d -> d instanceof Map<?, ?> t
+                                && drop.equals(t.get("id"))
+                                && number(t.get("remaining")) == 0
+                                && t.get("by") instanceof Map<?, ?>));
+    }
+
+    /**
+     * A bot's two swings at a pig in one tick report a {@code hit} and then a {@code cooldown}, since the pig is still
+     * flashing from the first; a swing that kills a second pig gets an {@code entity.death} crediting the bot. A hurt
+     * between two mobs, neither of them driven, is not reported.
+     */
+    @Test
+    void serverHurtIsReportedForADrivenBody(Game game, @Plot.Centered Plot plot) {
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        Settings.pin(game).set("navigatorDebug", false);
+        SceneBot bot = SceneBot.spawn(game, plot.at(-1, 1, 0));
+        bot.give(Items.IRON_SWORD, 1);
+        long cursor = cursor(game);
+        int[] ids = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Pig struck = pig(level, plot.at(0, 1, 0));
+            Pig killed = pig(level, plot.at(0, 1, 1));
+            Pig bystander = pig(level, plot.at(2, 1, -2));
+            bystander.hurt(level.damageSources().mobAttack(struck), 1f);
+            bot.player().attack(struck);
+            bot.player().attack(struck);
+            // A fresh body swings at a fifth of its strength, which a pig at full health survives.
+            killed.setHealth(0.1f);
+            bot.player().attack(killed);
+            return new int[] {struck.getId(), killed.getId(), bystander.getId()};
+        });
+        List<String> onStruck = new ArrayList<>();
+        for (EventContracts.Event e : since(game, cursor, "entity.hurt")) {
+            Map<?, ?> h = (Map<?, ?>) data(e);
+            long target = number(((Map<?, ?>) h.get("target")).get("id"));
+            if (target == ids[2]) {
+                fail("a pig hurt by another pig was reported, and no driven body was in it: " + h);
+            }
+            if (target == ids[0]
+                    && h.get("attacker") instanceof Map<?, ?> a
+                    && "minecraft:player".equals(a.get("type"))) {
+                onStruck.add((String) h.get("outcome"));
+            }
+        }
+        if (!List.of("hit", "cooldown").equals(onStruck)) {
+            fail("two swings at one pig in a tick reported " + onStruck + ", expected [hit, cooldown]");
+        }
+        List<Object> deaths = since(game, cursor, "entity.death").stream()
+                .map(ExternalEventsTest::data)
+                .filter(d -> d instanceof Map<?, ?> m
+                        && m.get("entity") instanceof Map<?, ?> e
+                        && number(e.get("id")) == ids[1])
+                .toList();
+        if (deaths.size() != 1
+                || !(((Map<?, ?>) deaths.get(0)).get("by") instanceof Map<?, ?> by)
+                || !"minecraft:player".equals(by.get("type"))) {
+            fail("the killed pig's entity.death should credit the bot once: " + deaths);
+        }
+    }
+
+    private static Pig pig(ServerLevel level, BlockPos at) {
+        Pig pig = EntityType.PIG.create(level);
+        if (pig == null) {
+            fail("rig broken: no pig");
+            throw new IllegalStateException();
+        }
+        pig.setNoAi(true);
+        pig.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        level.addFreshEntity(pig);
+        return pig;
+    }
+
+    private static long number(Object value) {
+        return value instanceof Number n ? n.longValue() : -1;
     }
 
     /**
@@ -167,7 +262,10 @@ class ExternalEventsTest {
             return pig.blockPosition();
         });
         long deaths = since(game, cursor, "entity.death").stream()
-                .filter(e -> at(e, where) && "minecraft:pig".equals(data(e)))
+                .filter(e -> at(e, where)
+                        && data(e) instanceof Map<?, ?> m
+                        && m.get("entity") instanceof Map<?, ?> dead
+                        && "minecraft:pig".equals(dead.get("type")))
                 .count();
         if (deaths != 1) {
             fail("entity.death for the pig at " + where.toShortString() + REPORTED + deaths + " times, expected once");

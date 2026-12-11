@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **Events say what an action did to the world.** An agent learned whether a swing landed, what a break
+  dropped and where the drop went only by diffing its inventory. Now `entity.hurt` reports each damage
+  attempt a driven body gives or takes, with `hit`, `blocked`, `cooldown` or `immune` and the health
+  actually lost. `block.break` and `entity.death` become records (breaking: the payload was a bare id)
+  naming who broke or killed and the item entities dropped. Each such item, and any item that appears
+  within 64 blocks of a driven body, is followed through `item.spawn`, `item.merge`, `item.taken` (by
+  a player, or with no `by` for a hopper) and `item.gone` (destroyed, void, despawned, dimension,
+  unloaded). All of these come from the server; a client joined to a remote server sees none of them.
 - **A smelt can load the furnace and go.** `mc.bot.smelt` waited beside the furnace for the whole batch, 200 ticks an
   item, so 36 raw iron held the body for six minutes when a furnace needs nobody beside it. With `leave` it ends
   once the ingredient is in and the fire is lit, answering `readyInTicks` and how many items the fuel loaded cooks

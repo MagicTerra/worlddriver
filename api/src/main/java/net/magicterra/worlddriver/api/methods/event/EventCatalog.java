@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.EntityId;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.ResourceId;
 import net.magicterra.worlddriver.api.schema.ApiType;
 import net.magicterra.worlddriver.api.schema.ApiTypes;
@@ -33,11 +34,12 @@ public final class EventCatalog {
 
     // ------------------------------------------------------------------ the world, as the server sees it
 
-    public static final Entry<String> BLOCK_BREAK = entry(
+    public static final Entry<BlockBreak> BLOCK_BREAK = entry(
             "block.break",
-            CommonTypes.RESOURCE_ID,
+            ApiTypes.record(BlockBreak.class),
             Level.INFO,
-            "A block was broken or set to air; the payload is the block that was there.");
+            "A player broke a block or mc.action set one to air: the block that was there, who broke it, and the item"
+                    + " entities it dropped.");
 
     public static final Entry<String> BLOCK_PLACE =
             entry("block.place", CommonTypes.RESOURCE_ID, Level.INFO, "A block was placed; the payload is its id.");
@@ -45,8 +47,43 @@ public final class EventCatalog {
     public static final Entry<BlockFill> BLOCK_FILL =
             entry("block.fill", ApiTypes.record(BlockFill.class), Level.INFO, "mc.action.fill filled a box.");
 
-    public static final Entry<String> ENTITY_DEATH = entry(
-            "entity.death", CommonTypes.RESOURCE_ID, Level.NOTICE, "A living entity died; the payload is its type.");
+    public static final Entry<Death> ENTITY_DEATH = entry(
+            "entity.death",
+            ApiTypes.record(Death.class),
+            Level.NOTICE,
+            "A living entity died: who, of what, who is credited, and the item entities it dropped.");
+
+    public static final Entry<Hurt> ENTITY_HURT = entry(
+            "entity.hurt",
+            ApiTypes.record(Hurt.class),
+            Level.INFO,
+            "Something tried to hurt an entity, and a body the driver drives was the target or the attacker; the"
+                    + " outcome says whether it landed.");
+
+    public static final Entry<ItemSpawn> ITEM_SPAWN = entry(
+            "item.spawn",
+            ApiTypes.record(ItemSpawn.class),
+            Level.INFO,
+            "An item entity appeared within 64 blocks of a driven body, or was dropped by a break or a death that"
+                    + " reported it. It is followed until item.merge, item.taken with nothing left, or item.gone.");
+
+    public static final Entry<ItemMerge> ITEM_MERGE = entry(
+            "item.merge",
+            ApiTypes.record(ItemMerge.class),
+            Level.INFO,
+            "A followed item entity joined another; the other is followed from here on.");
+
+    public static final Entry<ItemTaken> ITEM_TAKEN = entry(
+            "item.taken",
+            ApiTypes.record(ItemTaken.class),
+            Level.INFO,
+            "A followed item entity was picked up, whole or in part.");
+
+    public static final Entry<ItemGone> ITEM_GONE = entry(
+            "item.gone",
+            ApiTypes.record(ItemGone.class),
+            Level.INFO,
+            "A followed item entity left the world without being taken.");
 
     public static final Entry<String> PLAYER_JOIN = entry(
             "player.join",
@@ -358,6 +395,116 @@ public final class EventCatalog {
 
             @Doc("How many the inventory holds now.") @Range(min = 0)
             int total) {}
+
+    /** An entity an effect names: its id, its type and, for a player or a named mob, its name. */
+    @Named("EffectActor")
+    public record Actor(
+            @EntityId int id,
+            @ResourceId String type,
+
+            @Doc("A player's name, or a mob's custom name; absent otherwise.")
+            Optional<@Length(max = 64) String> name) {}
+
+    /** The {@code entity.hurt} payload: one damage attempt and what came of it. */
+    @Named("EntityHurtEvent")
+    public record Hurt(
+            Actor target,
+
+            @Doc("Who dealt it, the shooter for a projectile; absent for falls, fire and the like.")
+            Optional<Actor> attacker,
+
+            @Doc("The damage type's id, such as minecraft:player_attack or minecraft:fall.") @ResourceId
+            String source,
+
+            @Doc("hit: health or absorption was taken. blocked: a shield took it. cooldown: the target was still"
+                    + " flashing from the last hit and this one was no stronger. immune: the target cannot be hurt"
+                    + " by it.")
+            @OneOf(
+                    name = "HurtOutcome",
+                    value = {"hit", "blocked", "cooldown", "immune"})
+            String outcome,
+
+            @Doc("The damage asked for, before armour.") @Range(min = 0)
+            double amount,
+
+            @Doc("Health and absorption actually lost.") @Range(min = 0)
+            double dealt,
+
+            @Doc("The target's health after.") @Range(min = 0)
+            double health) {}
+
+    /** The {@code block.break} payload: the block that was there, who broke it and what it dropped. */
+    @Named("BlockBreakEvent")
+    public record BlockBreak(
+            @ResourceId String block,
+
+            @Doc("The player that broke it; absent for a break mc.action made.")
+            Optional<Actor> by,
+
+            @Doc("The item entities the break dropped, the ids item.spawn and the item.* events after it use.")
+            @Length(max = 64)
+            List<@EntityId Integer> drops) {}
+
+    /** The {@code entity.death} payload: who died, of what, at whose hand, and what it dropped. */
+    @Named("EntityDeathEvent")
+    public record Death(
+            Actor entity,
+
+            @Doc("Who is credited with the kill; absent when nobody is.")
+            Optional<Actor> by,
+
+            @Doc("The damage type's id that killed it.") @ResourceId
+            String cause,
+
+            @Doc("The item entities it dropped.") @Length(max = 256)
+            List<@EntityId Integer> drops) {}
+
+    /** The {@code item.spawn} payload: an item entity appeared. */
+    @Named("ItemSpawnEvent")
+    public record ItemSpawn(
+            @EntityId int id,
+            @ResourceId String item,
+            @Range(min = 1, max = 99) int count) {}
+
+    /** The {@code item.merge} payload: an item entity joined another and is gone into it. */
+    @Named("ItemMergeEvent")
+    public record ItemMerge(
+            @EntityId int id,
+
+            @Doc("The item entity it joined, which now holds its items.") @EntityId
+            int into,
+
+            @Doc("What that entity holds now.") @Range(min = 1, max = 99)
+            int count) {}
+
+    /** The {@code item.taken} payload: some or all of an item entity was picked up. */
+    @Named("ItemTakenEvent")
+    public record ItemTaken(
+            @EntityId int id,
+            @ResourceId String item,
+
+            @Doc("How many were taken.") @Range(min = 1, max = 99)
+            int count,
+
+            @Doc("How many are still on the ground; 0 when the entity is gone.") @Range(min = 0, max = 99)
+            int remaining,
+
+            @Doc("The player that picked it up; absent when a hopper or another block took it.")
+            Optional<Actor> by) {}
+
+    /** The {@code item.gone} payload: an item entity left the world without anyone taking it. */
+    @Named("ItemGoneEvent")
+    public record ItemGone(
+            @EntityId int id,
+            @ResourceId String item,
+            @Range(min = 1, max = 99) int count,
+
+            @Doc("destroyed: burned, blown up or killed. void: fell out of the world. despawned: lay five minutes."
+                    + " dimension: went through a portal. unloaded: its chunk unloaded, so it is no longer followed.")
+            @OneOf(
+                    name = "ItemGoneWhy",
+                    value = {"destroyed", "void", "despawned", "dimension", "unloaded"})
+            String why) {}
 
     /** The {@code smelt.ended} payload: why the furnace stopped and what its output slot holds. */
     @Named("SmeltEndedEvent")

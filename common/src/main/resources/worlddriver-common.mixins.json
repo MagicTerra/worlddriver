@@ -13,12 +13,16 @@
     "client.ScreenMixin"
   ],
   "mixins": [
+    "EntityMixin",
+    "ItemEntityMixin",
+    "LivingEntityEffectsMixin",
     "MobMixin",
     "PlayerListMixin",
     "PlayerMixin",
     "ServerCommonPacketListenerImplMixin",
     "ServerConfigurationPacketListenerImplAccessor",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "ServerPlayerGameModeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

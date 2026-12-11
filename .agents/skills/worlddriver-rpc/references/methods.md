@@ -484,7 +484,7 @@ The newest event's seq, as a decimal string. Pass it as the cursor of mc.observe
 
 ### `mc.observe.eventsSince`
 
-The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, smelt.ended, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
+The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, entity.hurt, item.spawn, item.merge, item.taken, item.gone, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, smelt.ended, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
 
 - Params: `EventsSinceParams` (may be omitted); reply: `EventPage`
 - Effects: snapshot_read
@@ -998,10 +998,15 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 
 | type | payload | level | description |
 |---|---|---|---|
-| `block.break` | `string` | info | A block was broken or set to air; the payload is the block that was there. |
+| `block.break` | `BlockBreakEvent` | info | A player broke a block or mc.action set one to air: the block that was there, who broke it, and the item entities it dropped. |
 | `block.place` | `string` | info | A block was placed; the payload is its id. |
 | `block.fill` | `BlockFillEvent` | info | mc.action.fill filled a box. |
-| `entity.death` | `string` | notice | A living entity died; the payload is its type. |
+| `entity.death` | `EntityDeathEvent` | notice | A living entity died: who, of what, who is credited, and the item entities it dropped. |
+| `entity.hurt` | `EntityHurtEvent` | info | Something tried to hurt an entity, and a body the driver drives was the target or the attacker; the outcome says whether it landed. |
+| `item.spawn` | `ItemSpawnEvent` | info | An item entity appeared within 64 blocks of a driven body, or was dropped by a break or a death that reported it. It is followed until item.merge, item.taken with nothing left, or item.gone. |
+| `item.merge` | `ItemMergeEvent` | info | A followed item entity joined another; the other is followed from here on. |
+| `item.taken` | `ItemTakenEvent` | info | A followed item entity was picked up, whole or in part. |
+| `item.gone` | `ItemGoneEvent` | info | A followed item entity left the world without being taken. |
 | `player.join` | `string` | info | A player joined the server; the payload is their name. |
 | `player.leave` | `string` | info | A player left the server; the payload is their name. |
 | `chat.message` | `ChatMessageEvent` | info, untrusted | A player said something in chat, as the server received it. |
@@ -4759,7 +4764,71 @@ interface Snapshotted {
     /** Non-player entities kept; 0 unless entities was asked for. */
     entities: number;
 }
+interface EffectActor {
+    id: number;
+    type: string;
+    /** A player's name, or a mob's custom name; absent otherwise. */
+    name?: string;
+}
+interface BlockBreakEvent {
+    block: string;
+    /** The player that broke it; absent for a break mc.action made. */
+    by?: EffectActor;
+    /** The item entities the break dropped, the ids item.spawn and the item.* events after it use. */
+    drops: number[];
+}
 interface BlockFillEvent { block: string; from: BlockPosition; to: BlockPosition; }
+interface EntityDeathEvent {
+    entity: EffectActor;
+    /** Who is credited with the kill; absent when nobody is. */
+    by?: EffectActor;
+    /** The damage type's id that killed it. */
+    cause: string;
+    /** The item entities it dropped. */
+    drops: number[];
+}
+type HurtOutcome = 'hit' | 'blocked' | 'cooldown' | 'immune';
+interface EntityHurtEvent {
+    target: EffectActor;
+    /** Who dealt it, the shooter for a projectile; absent for falls, fire and the like. */
+    attacker?: EffectActor;
+    /** The damage type's id, such as minecraft:player_attack or minecraft:fall. */
+    source: string;
+    /** hit: health or absorption was taken. blocked: a shield took it. cooldown: the target was still flashing from the last hit and this one was no stronger. immune: the target cannot be hurt by it. */
+    outcome: HurtOutcome;
+    /** The damage asked for, before armour. */
+    amount: number;
+    /** Health and absorption actually lost. */
+    dealt: number;
+    /** The target's health after. */
+    health: number;
+}
+interface ItemSpawnEvent { id: number; item: string; count: number; }
+interface ItemMergeEvent {
+    id: number;
+    /** The item entity it joined, which now holds its items. */
+    into: number;
+    /** What that entity holds now. */
+    count: number;
+}
+interface ItemTakenEvent {
+    id: number;
+    item: string;
+    /** How many were taken. */
+    count: number;
+    /** How many are still on the ground; 0 when the entity is gone. */
+    remaining: number;
+    /** The player that picked it up; absent when a hopper or another block took it. */
+    by?: EffectActor;
+}
+type ItemGoneWhy = 'destroyed' | 'void' | 'despawned' | 'dimension' | 'unloaded';
+interface ItemGoneEvent {
+    id: number;
+    item: string;
+    count: number;
+    /** destroyed: burned, blown up or killed. void: fell out of the world. despawned: lay five minutes. dimension: went through a portal. unloaded: its chunk unloaded, so it is no longer followed. */
+    why: ItemGoneWhy;
+}
 interface ChatMessageEvent { player: string; text: string; }
 interface WorldRestoreEvent {
     /** The snapshot. */

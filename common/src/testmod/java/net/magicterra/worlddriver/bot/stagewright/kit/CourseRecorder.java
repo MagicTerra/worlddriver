@@ -341,10 +341,11 @@ public final class CourseRecorder {
                 if (e.pos().isEmpty()) {
                     continue;
                 }
+                // block.place carries the id alone, block.break a record whose block field holds it.
                 String block = e.data()
                         .map(d -> d.json().isJsonPrimitive()
                                 ? d.json().getAsString()
-                                : d.json().toString())
+                                : d.json().getAsJsonObject().get("block").getAsString())
                         .orElse("");
                 BlockEvent ev = new BlockEvent(
                         e.type(),

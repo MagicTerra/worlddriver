@@ -65,6 +65,7 @@ public final class WorldDriverEvents {
     public static void serverStopping(MinecraftServer server) {
         TickClock.server().reset();
         FurnaceWatch.clear();
+        EffectEvents.clear();
         WorldDriverCommon.onServerStopping();
     }
 
@@ -84,6 +85,7 @@ public final class WorldDriverEvents {
         BotTicker.tickAll();
         JoinedPlayers.endOfServerTick(server);
         smeltsEnded(server);
+        EffectEvents.endOfTick();
     }
 
     private static void smeltsEnded(MinecraftServer server) {
@@ -112,16 +114,12 @@ public final class WorldDriverEvents {
 
     // ---------------------------------------------------------------- external events
 
-    /** A player is about to break {@code state} at {@code pos}; the block is still there. */
+    /**
+     * A player is about to break {@code state} at {@code pos}; the block is still there. It is reported when the break
+     * ends, with what it dropped.
+     */
     public static void blockBreaking(Level level, BlockPos pos, BlockState state) {
-        if (level.isClientSide()) {
-            return;
-        }
-        DriverHost api = WorldDriver.host();
-        if (api == null) {
-            return;
-        }
-        api.emitExternal(EventCatalog.BLOCK_BREAK, pos.immutable(), blockId(state));
+        EffectEvents.blockBreaking(level, pos, state);
     }
 
     /** {@code placer} placed {@code state} at {@code pos}; ignored on a client level and without a placer. */
@@ -136,17 +134,9 @@ public final class WorldDriverEvents {
         api.emitExternal(EventCatalog.BLOCK_PLACE, pos.immutable(), blockId(state));
     }
 
-    /** {@code entity}'s death is decided, before its drops; ignored on a client level. */
+    /** {@code entity}'s death is decided, before its drops; it is reported with them. Ignored on a client level. */
     public static void livingDying(LivingEntity entity, DamageSource source) {
-        if (entity.level().isClientSide()) {
-            return;
-        }
-        DriverHost api = WorldDriver.host();
-        if (api == null) {
-            return;
-        }
-        String id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
-        api.emitExternal(EventCatalog.ENTITY_DEATH, entity.blockPosition(), id);
+        EffectEvents.dying(entity, source);
     }
 
     /** {@code player} has joined the server, at the end of the join. */

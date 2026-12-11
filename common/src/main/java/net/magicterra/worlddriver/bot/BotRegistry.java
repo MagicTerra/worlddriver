@@ -13,8 +13,11 @@ import net.magicterra.worlddriver.bot.behavior.Readiness;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 /**
  * The controlled entities the API can address by name, besides the client's own player. {@code self} is never in here.
@@ -158,6 +161,41 @@ public final class BotRegistry {
         synchronized (HOSTS) {
             return new ArrayList<>(HOSTS.values());
         }
+    }
+
+    /** Whether {@code entity} is a body the driver drives: a registered bot's, or this client's own player. */
+    public static boolean drives(Entity entity) {
+        if (entity instanceof Player player && player.getGameProfile().getName().equals(ownName.get())) {
+            return true;
+        }
+        synchronized (HOSTS) {
+            for (Bot b : HOSTS.values()) {
+                if (b.entity() == entity) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The driven bodies in {@code level}: the registered bots' and this client's own player when it is there. */
+    public static List<Entity> drivenIn(Level level) {
+        List<Entity> out = new ArrayList<>();
+        synchronized (HOSTS) {
+            for (Bot b : HOSTS.values()) {
+                LivingEntity e = b.entity();
+                if (e != null && e.level() == level) {
+                    out.add(e);
+                }
+            }
+        }
+        String own = ownName.get();
+        for (Player p : level.players()) {
+            if (p.getGameProfile().getName().equals(own) && !out.contains(p)) {
+                out.add(p);
+            }
+        }
+        return out;
     }
 
     /** Forgets every bot, each handing its entity back. */

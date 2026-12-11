@@ -78,15 +78,19 @@ The hooks are shared, but what each loader calls them from is not identical.
   level (the client runs the same start-up at the title screen), and on both loaders it comes
   before every server-started handler, which is where StageWright publishes its methods onto
   the registry this hook creates.
-- **`block.break` fires before the block is removed on both loaders**, and neither reports a
+- **`block.break` reads the block before it is removed on both loaders**, and neither reports a
   break the game refuses. Fabric's `BEFORE` fires after vanilla's adventure-mode and
-  command-block permission checks; NeoForge's break event comes pre-cancelled for those.
+  command-block permission checks; NeoForge's break event comes pre-cancelled for those. Both
+  post from inside `ServerPlayerGameMode.destroyBlock`, which the common
+  `ServerPlayerGameModeMixin` wraps: the event goes out when that method returns, naming the item
+  entities spawned meanwhile.
 - **`block.place` covers a narrower set of placements on Fabric.** The mixin reports from
   `BlockItem.place`, after the block is set and only when it was, so it only covers a block
   item placed from an entity's hand. NeoForge's entity-place event is broader. The driver
   drops the event without a placer and on a client level, so the two agree on that case.
-- **`entity.death` fires at the moment death is decided, before the drops**, at the head of
-  `die` on both loaders. A `Player` that is not a `ServerPlayer` is reported twice on both,
+- **`entity.death` is decided at the head of `die` on both loaders and sent once the drops are
+  made**: the common `LivingEntityEffectsMixin` wraps `dropAllDeathLoot`, and a death that never
+  reaches it goes out at the end of the tick with no drops. A `Player` that is not a `ServerPlayer` is reported twice on both,
   since `Player.die` calls `super.die`; on a server every player is a `ServerPlayer`.
 
 The `text` of a `chat.message` is the message component's string on both loaders. Fabric
