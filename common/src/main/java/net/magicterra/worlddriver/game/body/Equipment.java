@@ -47,7 +47,10 @@ public interface Equipment {
         return holdPlaceable();
     }
 
-    /** Swap to the best tool for breaking the block at {@code cell}. */
+    /**
+     * Swap to the tool for breaking the block at {@code cell}: the cheapest one made for it that drops it, by
+     * {@link ToolPick}'s order.
+     */
     void selectTool(BlockPos cell);
 
     /**

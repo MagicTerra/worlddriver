@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.bot.world;
 
 import net.magicterra.worlddriver.config.WorldConfig;
+import net.magicterra.worlddriver.game.body.ToolPick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -190,13 +191,14 @@ public final class CellRules {
     }
 
     /**
-     * The price of digging {@code s} at {@code p} with the best tool anywhere in the bot's inventory — all 36 slots,
-     * because both executors ({@code BotInteract.selectBestToolFor}, {@code ServerPlayerBody.selectTool}) swap a bag
-     * tool up before they dig. Follows vanilla {@code BlockState.getDestroyProgress}: a block that needs no tool is
-     * "correct" bare-handed, a block that needs one and does not get it digs at the ÷100 rate and then pays
-     * {@link #WRONG_TOOL_TAX}; logs pay {@code pathfinderLogBreakTax} unless the current mine goal is a log; everything
-     * is scaled by {@code pathfinderBreakCostMultiplier}. The stance-dependent slowdowns (eyes in water, airborne) are
-     * deliberately not here — they describe where the bot is now, not where this future dig happens.
+     * The price of digging {@code s} at {@code p} with the tool {@link ToolPick} picks anywhere in the bot's inventory
+     * — all 36 slots, because both executors ({@code BotInteract.selectBestToolFor},
+     * {@code ServerPlayerBody.selectTool}) swap a bag tool up before they dig. Follows vanilla
+     * {@code BlockState.getDestroyProgress}: a block that needs no tool is "correct" bare-handed, a block that needs
+     * one and does not get it digs at the ÷100 rate and then pays {@link #WRONG_TOOL_TAX}; logs pay
+     * {@code pathfinderLogBreakTax} unless the current mine goal is a log; everything is scaled by
+     * {@code pathfinderBreakCostMultiplier}. The stance-dependent slowdowns (eyes in water, airborne) are deliberately
+     * not here — they describe where the bot is now, not where this future dig happens.
      */
     public static double breakCost(Level lvl, BlockPos p, BlockState s, Player pl, DigSnapshot snap) {
         return breakCost(lvl, p, s, pl == null ? java.util.List.of() : pl.getInventory().items, snap);
@@ -228,6 +230,7 @@ public final class CellRules {
         // The 36-slot scan stays a scan: memoising the pick per block state was tried and measured
         // on the real client (a ten-cell tunnel through stone, six tools in the bag) at no difference;
         // the search's per-node cost was the collision-shape join in isPassable, not this loop.
+        ItemStack best = ItemStack.EMPTY;
         float bestSpeed = 1f;
         boolean bestCorrect = !needsTool;
         for (ItemStack stk : bag) {
@@ -242,7 +245,9 @@ public final class CellRules {
                 }
             }
             boolean cor = !needsTool || stk.isCorrectToolForDrops(s);
-            if ((cor && !bestCorrect) || (cor == bestCorrect && sp > bestSpeed)) {
+            // The executors' own order, so the price is the dig they will make with the tool they will hold.
+            if (ToolPick.better(stk, sp, cor, best, bestSpeed, bestCorrect)) {
+                best = stk;
                 bestSpeed = sp;
                 bestCorrect = cor;
             }

@@ -41,7 +41,8 @@ public final class GatherContracts {
                     MINE_PARAMS,
                     Responses.response("Mine", MINE_RESULT),
                     "Mine matching blocks until quantity are broken or none is reachable: walk beside each, swap to the "
-                            + "best tool, break it, then walk the break spots to collect the drops. A target that fails is "
+                            + "cheapest tool that drops it (a stone pickaxe before an iron one on stone), break it, then"
+                            + " walk the break spots to collect the drops. A target that fails is "
                             + "skipped. Pre-stage tools: broken counts blocks, not items gained. With pos, break that one "
                             + "cell and collect nothing; it fails when the cell is out of reach where the walk ends.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.WORLD_WRITE, MethodSpec.Effect.INVENTORY_WRITE)

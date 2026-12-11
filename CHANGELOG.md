@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A dig takes the cheapest tool that drops the block.** Every dig ranked the tools by speed once the block would
+  drop, so an 88-block shaft through stone wore an iron pickaxe out with four stone ones in the bag, and the diamonds
+  below then had no pickaxe to drop for. Among the tools made for a block that drop it, the one with the least full
+  durability now wins: stone goes to a stone pickaxe, iron ore too, and diamond ore to the iron one. The planner prices
+  a dig with the same tool. A wooden pickaxe carried beside a stone one is now the one used on stone, at half the
+  speed.
 - **`mc.query` answers nearest first and finds the nearest block of a kind.** Block and entity rows came in scan
   order, x outermost, so a reply cut short for length kept the cells at the low-x edge of the cube, and a caller read
   them as "the nearby ones". Rows now come nearest first and stop at `limit`, with `truncated` when more matched, and

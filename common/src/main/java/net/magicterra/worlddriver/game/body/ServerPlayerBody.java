@@ -571,7 +571,8 @@ public class ServerPlayerBody implements Body, Equipment, Attack, BlockInteracti
     }
 
     /**
-     * Put the best tool for this block in the main hand, swapping it up from the bag if need be.
+     * Put the tool {@link ToolPick} ranks first for this block in the main hand, swapping it up from the bag if need
+     * be.
      *
      * <p>This was a no-op — "arena breaks with hand/held; best-tool optional" — and until blocks started dropping their
      * harvest it genuinely was optional: nothing the avatar broke produced anything, so which tool was held could not

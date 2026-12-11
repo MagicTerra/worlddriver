@@ -511,14 +511,14 @@ public final class BotInteract {
     }
 
     /**
-     * Swap to the best tool for a block, pulling from the FULL inventory. Scans the hotbar first (a plain select), then
-     * the MAIN inventory (menu slots 9-35): a strictly-better tool stranded off-hotbar is SWAPped into the hotbar
-     * (prefer an empty slot, else the held slot) — mirrors the pillar-block reach in {@link #ensureHoldingPillarBlock}.
-     * Without the main-inventory reach a bot whose crafted pickaxes overflowed the hotbar mines stone BARE-HANDED (5×
-     * slower); the slow break trips the Navigator's stall clock, which re-picks and re-aims at an adjacent block before
-     * the first finishes — the churn of digging a little here and a little there, with the view moving away before any
-     * block breaks (live 2026-07-11: two stone_pickaxes stranded in slots 33/34 while the bot held cobblestone; the
-     * escape carve then timed out on bare-hand stone).
+     * Swap to the tool {@link ToolPick} ranks first for a block, pulling from the FULL inventory. Scans the hotbar
+     * first (a plain select), then the MAIN inventory (menu slots 9-35): a strictly-better tool stranded off-hotbar is
+     * SWAPped into the hotbar (prefer an empty slot, else the held slot) — mirrors the pillar-block reach in
+     * {@link #ensureHoldingPillarBlock}. Without the main-inventory reach a bot whose crafted pickaxes overflowed the
+     * hotbar mines stone BARE-HANDED (5× slower); the slow break trips the Navigator's stall clock, which re-picks and
+     * re-aims at an adjacent block before the first finishes — the churn of digging a little here and a little there,
+     * with the view moving away before any block breaks (live 2026-07-11: two stone_pickaxes stranded in slots 33/34
+     * while the bot held cobblestone; the escape carve then timed out on bare-hand stone).
      */
     public static void selectBestToolFor(Minecraft mc, BlockPos pos) {
         LocalPlayer p = mc.player;
@@ -528,20 +528,8 @@ public final class BotInteract {
         }
         BlockState bs = lvl.getBlockState(pos);
         Inventory inv = p.getInventory();
-        // Resolve the Efficiency holder so this SCORES a tool the same way the A*
-        // breakCost does (a +Efficiency tool can out-mine a higher-base one); a
-        // data pack missing the vanilla enchant just falls back to raw speed.
-        //
-        // Scoring is all that matches — the two do NOT rank the same set. This method
-        // searches slots 0-8 AND menu slots 9-35 and swaps; PlayerWorldView#breakCost
-        // reads 0-8 only. Its baseline is bare hand (1f, not-correct); this one's is
-        // whatever is currently held. So the planner's estimate is the pessimistic
-        // one, never the optimistic one, and a bot with a bag pickaxe out-mines what
-        // A* budgeted for it. The third member of this family, AutoTool#tick, drops
-        // Efficiency entirely and adds a +0.01f anti-oscillation epsilon, so an
-        // Efficiency-V wood pick wins here and loses there — deliberate there (it
-        // re-decides every tick off mc.hitResult and must not flap), and named here so
-        // the three are read as three, not as one implementation copied twice.
+        // Speeds count Efficiency as the planner's breakCost does, and both rank by ToolPick, so the
+        // planner prices the dig this pick makes; a data pack missing the enchant falls back to raw speed.
         Holder<Enchantment> eff = efficiency(lvl);
         // Baseline = currently held item; a candidate wins by ToolPick's order. An empty hotbar slot is the bare hand.
         int bestSlot = -1;

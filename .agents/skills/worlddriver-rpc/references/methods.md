@@ -192,7 +192,7 @@ Aim the view at a block, an entity or explicit angles. Answers done, already fac
 
 ### `mc.bot.mine`
 
-Mine matching blocks until quantity are broken or none is reachable: walk beside each, swap to the best tool, break it, then walk the break spots to collect the drops. A target that fails is skipped. Pre-stage tools: broken counts blocks, not items gained. With pos, break that one cell and collect nothing; it fails when the cell is out of reach where the walk ends.
+Mine matching blocks until quantity are broken or none is reachable: walk beside each, swap to the cheapest tool that drops it (a stone pickaxe before an iron one on stone), break it, then walk the break spots to collect the drops. A target that fails is skipped. Pre-stage tools: broken counts blocks, not items gained. With pos, break that one cell and collect nothing; it fails when the cell is out of reach where the walk ends.
 
 - Params: `MineParams`; reply: `MineResponse`
 - Effects: body_task, inventory_write, world_write; may wait

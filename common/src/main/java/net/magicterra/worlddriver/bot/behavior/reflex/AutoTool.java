@@ -4,6 +4,7 @@ import net.magicterra.worlddriver.bot.behavior.BotProcess;
 import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
+import net.magicterra.worlddriver.game.body.ToolPick;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -82,10 +83,10 @@ public final class AutoTool {
         if (bs.getDestroySpeed(level, aimed) < 0) {
             return;
         }
-        ItemStack held = inv.getSelected();
+        ItemStack best = inv.getSelected();
         int bestSlot = inv.selected;
-        float bestSpeed = held.getDestroySpeed(bs);
-        boolean bestCorrect = held.isCorrectToolForDrops(bs);
+        float bestSpeed = best.getDestroySpeed(bs);
+        boolean bestCorrect = best.isCorrectToolForDrops(bs);
         for (int slot = 0; slot < 9; slot++) {
             if (slot == inv.selected) {
                 continue;
@@ -96,9 +97,9 @@ public final class AutoTool {
             }
             float sp = stk.getDestroySpeed(bs);
             boolean cor = stk.isCorrectToolForDrops(bs);
-            // Strict improvement only — equal scores keep the current slot
-            // so we don't oscillate between two equivalent tools tick-to-tick.
-            if ((cor && !bestCorrect) || (cor == bestCorrect && sp > bestSpeed + 0.01f)) {
+            // ToolPick's order is strict, so equal tools keep the current slot rather than trade it tick to tick.
+            if (ToolPick.better(stk, sp, cor, best, bestSpeed, bestCorrect)) {
+                best = stk;
                 bestSlot = slot;
                 bestSpeed = sp;
                 bestCorrect = cor;
