@@ -6,14 +6,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.BotTaskBlockingApi;
+import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
+import net.magicterra.worlddriver.api.methods.bot.GatherContracts;
 import net.magicterra.worlddriver.api.methods.event.EventBlockingApi;
 import net.magicterra.worlddriver.api.methods.event.EventContracts;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.schema.JsonValue;
+import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneJson;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
@@ -83,12 +89,13 @@ class ExternalEventsTest {
         SceneBot bot = SceneBot.spawn(game, plot.at(-1, 1, 0));
         bot.give(Items.WOODEN_PICKAXE, 1); // stone broken by hand drops nothing
         long cursor = cursor(game);
-        game.runOnServer(s -> {
-            bot.mineCell(cell);
+        Object mined = game.onServer(s -> {
+            String id = bot.mineCell(cell).actionId();
             bot.tickUntilIdle(200);
             if (!bot.level().getBlockState(cell).isAir()) {
                 fail("rig broken: the cell was not dug: " + bot.level().getBlockState(cell));
             }
+            return bot.ending(id) instanceof Responses.Succeeded<Object> ok ? ok.result() : bot.ending(id);
         });
         List<EventContracts.Event> at = since(game, cursor, "block.break").stream()
                 .filter(e -> at(e, cell))
@@ -106,6 +113,11 @@ class ExternalEventsTest {
             return;
         }
         Object drop = ((List<?>) m.get("drops")).get(0);
+        if (!(mined instanceof GatherContracts.Mined result)
+                || !List.of((int) number(drop)).equals(result.drops())
+                || !result.drops().containsAll(result.left())) {
+            fail("the mine's result should name the one drop block.break named, " + drop + ": " + mined);
+        }
         List<Object> spawned = since(game, cursor, "item.spawn").stream()
                 .map(ExternalEventsTest::data)
                 .filter(d -> d instanceof Map<?, ?> s && drop.equals(s.get("id")))
@@ -176,6 +188,55 @@ class ExternalEventsTest {
                 || !(((Map<?, ?>) deaths.get(0)).get("by") instanceof Map<?, ?> by)
                 || !"minecraft:player".equals(by.get("type"))) {
             fail("the killed pig's entity.death should credit the bot once: " + deaths);
+        }
+    }
+
+    /**
+     * A fight that kills a pig sums up what it did to it: the swings, the ones that landed, the pig's death and the
+     * drops its entity.death named.
+     */
+    @Test
+    void serverFightSumsUpWhatItStruck(Game game, @Plot.Centered Plot plot) {
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        Settings.pin(game).set("navigatorDebug", false);
+        SceneBot bot = SceneBot.spawn(game, plot.at(-1, 1, 0));
+        bot.give(Items.IRON_SWORD, 1);
+        long cursor = cursor(game);
+        int pigId = game.onServer(
+                s -> pig(s.getLevel(plot.dimension()), plot.at(1, 1, 0)).getId());
+        String id = game.onServer(s -> Calls.started(
+                        "combat",
+                        game.api(BotTaskBlockingApi::of)
+                                .combat(new CombatContracts.Params(
+                                        bot.ref(),
+                                        CombatContracts.Mode.KILL,
+                                        Optional.of(new CombatContracts.FoeType("minecraft:pig")),
+                                        false,
+                                        0)))
+                .actionId());
+        game.await().within(600).as("the fight kills the pig").until(() -> !bot.busy());
+        Object ended = game.onServer(s -> bot.ending(id));
+        List<Object> deaths = since(game, cursor, "entity.death").stream()
+                .map(ExternalEventsTest::data)
+                .filter(d -> d instanceof Map<?, ?> m
+                        && m.get("entity") instanceof Map<?, ?> e
+                        && number(e.get("id")) == pigId)
+                .toList();
+        if (deaths.size() != 1) {
+            fail("the pig should die once: " + deaths + "; the fight ended " + ended);
+            return;
+        }
+        List<Integer> dropped = ((List<?>) ((Map<?, ?>) deaths.get(0)).get("drops"))
+                .stream().map(d -> (int) number(d)).toList();
+        if (!(ended instanceof Responses.Succeeded<?> ok)
+                || !(ok.result() instanceof CombatContracts.Fought fought)
+                || fought.struck().size() != 1
+                || fought.struck().get(0).id() != pigId
+                || !fought.struck().get(0).died()
+                || fought.struck().get(0).hits() < 1
+                || !dropped.equals(fought.struck().get(0).drops())) {
+            fail("the fight should name the pig it struck, its hits, its death and the drops " + dropped + ": "
+                    + ended);
         }
     }
 

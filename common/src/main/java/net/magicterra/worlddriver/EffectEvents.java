@@ -13,6 +13,7 @@ import net.magicterra.worlddriver.api.game.DriverHost;
 import net.magicterra.worlddriver.api.game.WorldDriver;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
 import net.magicterra.worlddriver.bot.BotRegistry;
+import net.magicterra.worlddriver.game.observe.EffectLedger;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -122,6 +123,14 @@ public final class EffectEvents {
             outcome = before.flashing() ? "cooldown" : "immune";
         }
         double dealt = Math.max(0, before.health() - target.getHealth() - target.getAbsorptionAmount());
+        if (source.getEntity() != null) {
+            EffectLedger.hit(
+                    source.getEntity().getId(),
+                    target.getId(),
+                    BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString(),
+                    "hit".equals(outcome),
+                    dealt);
+        }
         api.emitExternal(
                 EventCatalog.ENTITY_HURT,
                 target.blockPosition(),
@@ -164,6 +173,7 @@ public final class EffectEvents {
         if (w == null || w.breakBlock == null || api == null) {
             return;
         }
+        EffectLedger.broke(player.getId(), w.breakPos, w.breakBlock, w.drops);
         api.emitExternal(
                 EventCatalog.BLOCK_BREAK,
                 w.breakPos,
@@ -222,9 +232,11 @@ public final class EffectEvents {
         DEATHS.clear();
         explaining = -1;
         destroying = -1;
+        EffectLedger.clear();
     }
 
     private static void reportDeath(PendingDeath d, List<Integer> drops) {
+        EffectLedger.died(d.entity().id(), drops);
         DriverHost api = WorldDriver.host();
         if (api != null) {
             api.emitExternal(
@@ -278,6 +290,9 @@ public final class EffectEvents {
         // A whole pickup puts the count back on the emptied stack after discarding it, so it reads as untouched.
         int remaining = gone ? 0 : item.getItem().getCount();
         int taken = before - remaining;
+        if (gone) {
+            EffectLedger.ended(item.getId());
+        }
         if (api == null || taken <= 0) {
             return;
         }
@@ -305,6 +320,7 @@ public final class EffectEvents {
         }
         FOLLOWED.remove(from.getId());
         follow(into.getId());
+        EffectLedger.merged(from.getId(), into.getId());
         api.emitExternal(
                 EventCatalog.ITEM_MERGE,
                 into.blockPosition(),
@@ -327,6 +343,7 @@ public final class EffectEvents {
         if (!(entity instanceof ItemEntity item) || !FOLLOWED.remove(item.getId()) || explaining == item.getId()) {
             return;
         }
+        EffectLedger.ended(item.getId());
         DriverHost api = WorldDriver.host();
         if (api == null) {
             return;

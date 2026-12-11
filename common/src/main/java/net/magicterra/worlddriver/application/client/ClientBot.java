@@ -153,7 +153,7 @@ public final class ClientBot implements BotApi {
     @Override
     public void engage(CombatContracts.Params p, ActionHandle action) {
         action.bindStopper(why -> Minecraft.getInstance().execute(() -> brain.cancelCombat(body(), action)));
-        brain.engage(p, action);
+        brain.engage(body(), p, action);
     }
 
     @Override

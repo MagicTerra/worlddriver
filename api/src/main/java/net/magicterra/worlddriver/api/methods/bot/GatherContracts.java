@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockOrTag;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.EntityId;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.ResourceId;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
@@ -174,7 +175,17 @@ public final class GatherContracts {
             @Doc("The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there "
                     + "were more.")
             @Length(max = 256)
-            List<GotoContracts.BlockAt> dug) {}
+            List<GotoContracts.BlockAt> dug,
+
+            @Doc("The item entities the mined blocks dropped, the ids block.break and item.* name; empty for a body"
+                    + " that is not a player.")
+            @Length(max = 256)
+            List<@EntityId Integer> drops,
+
+            @Doc("Of those, the ones still on the ground when the mine ended: what the body did not pick up. A drop"
+                    + " that merged into another is given as the one it joined.")
+            @Length(max = 256)
+            List<@EntityId Integer> left) {}
 
     // ------------------------------------------------------------------ craft
 

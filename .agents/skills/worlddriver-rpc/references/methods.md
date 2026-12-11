@@ -1439,6 +1439,21 @@ type CombatTarget =
         /** How many to kill; the fight ends sooner when none is left in range. */
         count?: number;
     };
+interface CombatStruck {
+    id: number;
+    type: string;
+    /** Damage attempts on it, entity.hurt's count. */
+    tries: number;
+    /** Of those, the ones whose outcome was hit. */
+    hits: number;
+    /** Health and absorption it lost to them. */
+    dealt: number;
+    died: boolean;
+    /** The item entities its death dropped, as entity.death names them. */
+    drops: number[];
+    /** Of those, the ones still on the ground when the fight ended, a merged one given as the one it joined. */
+    left: number[];
+}
 type LookHoldEnd = 'ticks' | 'targetGone';
 type UseHoldEnd = 'ticks' | 'consumed' | 'screen';
 type ActionResult =
@@ -1490,6 +1505,10 @@ type ActionResult =
         placed: BlockAt[];
         /** The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there were more. */
         dug: BlockAt[];
+        /** The item entities the mined blocks dropped, the ids block.break and item.* name; empty for a body that is not a player. */
+        drops: number[];
+        /** Of those, the ones still on the ground when the mine ended: what the body did not pick up. A drop that merged into another is given as the one it joined. */
+        left: number[];
     }
     | { kind: 'craft';
         item: string;
@@ -1541,6 +1560,8 @@ type ActionResult =
         target?: CombatTarget;
         /** Targets seen to die while the fight was hitting them. */
         kills: number;
+        /** Each entity the body tried to hurt during the fight, first struck first; the first 64. Empty for a body other than a bot's on this server. */
+        struck: CombatStruck[];
     }
     | { kind: 'lookAt'; yaw: number; pitch: number; }
     | { kind: 'holdLook'; entityId?: number; pos?: BlockPosition; ticks: number; ended: LookHoldEnd; }
@@ -1650,6 +1671,8 @@ type CombatResult =
         target?: CombatTarget;
         /** Targets seen to die while the fight was hitting them. */
         kills: number;
+        /** Each entity the body tried to hurt during the fight, first struck first; the first 64. Empty for a body other than a bot's on this server. */
+        struck: CombatStruck[];
     };
 type CombatAction =
     | { state: 'running';
@@ -2300,6 +2323,10 @@ type MineResult =
         placed: BlockAt[];
         /** The blocks broken on the way, not counting the ones mined, oldest first; the latest 256 when there were more. */
         dug: BlockAt[];
+        /** The item entities the mined blocks dropped, the ids block.break and item.* name; empty for a body that is not a player. */
+        drops: number[];
+        /** Of those, the ones still on the ground when the mine ended: what the body did not pick up. A drop that merged into another is given as the one it joined. */
+        left: number[];
     };
 type MineAction =
     | { state: 'running';

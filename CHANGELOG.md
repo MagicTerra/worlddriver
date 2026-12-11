@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A mine and a fight sum up what they did.** `mc.bot.mine`'s result now lists the item entities the mined
+  blocks dropped (`drops`) and which of them were still on the ground when it ended (`left`), so a caller sees
+  what its body did not pick up without scanning for items. `mc.bot.combat`'s result lists each entity struck
+  (`struck`: tries, hits, health taken, whether it died, its drops and which are left). The ids are the ones the
+  `block.break`, `entity.death` and `item.*` events use; a client joined to a remote server gets empty lists.
 - **Events say what an action did to the world.** An agent learned whether a swing landed, what a break
   dropped and where the drop went only by diffing its inventory. Now `entity.hurt` reports each damage
   attempt a driven body gives or takes, with `hit`, `blocked`, `cooldown` or `immune` and the health

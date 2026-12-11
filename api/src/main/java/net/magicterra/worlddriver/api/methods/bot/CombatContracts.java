@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.api.methods.bot;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.EntityId;
@@ -18,6 +19,7 @@ import net.magicterra.worlddriver.api.schema.UnionType;
 import net.magicterra.worlddriver.api.schema.WireName;
 import net.magicterra.worlddriver.api.schema.annotation.Default;
 import net.magicterra.worlddriver.api.schema.annotation.Doc;
+import net.magicterra.worlddriver.api.schema.annotation.Length;
 import net.magicterra.worlddriver.api.schema.annotation.Named;
 import net.magicterra.worlddriver.api.schema.annotation.Range;
 import net.magicterra.worlddriver.api.schema.annotation.Tag;
@@ -145,12 +147,45 @@ public final class CombatContracts {
         }
     }
 
-    /** The result of a finished fight: the mode it ran in, the target it was given, if any, and what it killed. */
+    /**
+     * The result of a finished fight: the mode it ran in, the target it was given, if any, what it killed, and what it
+     * did to each entity it swung at.
+     */
     @Variant("combat")
     public record Fought(
             Mode mode,
             Optional<Foe> target,
 
             @Doc("Targets seen to die while the fight was hitting them.") @Range(min = 0)
-            int kills) {}
+            int kills,
+
+            @Doc("Each entity the body tried to hurt during the fight, first struck first; the first 64. Empty for"
+                    + " a body other than a bot's on this server.")
+            @Length(max = 64)
+            List<Struck> struck) {}
+
+    /** One entity a fight swung at: how many swings landed, the health they took, and, if it died, its drops. */
+    @Named("CombatStruck")
+    public record Struck(
+            @EntityId int id,
+            @ResourceId String type,
+
+            @Doc("Damage attempts on it, entity.hurt's count.") @Range(min = 1)
+            int tries,
+
+            @Doc("Of those, the ones whose outcome was hit.") @Range(min = 0)
+            int hits,
+
+            @Doc("Health and absorption it lost to them.") @Range(min = 0)
+            double dealt,
+
+            boolean died,
+
+            @Doc("The item entities its death dropped, as entity.death names them.") @Length(max = 256)
+            List<@EntityId Integer> drops,
+
+            @Doc("Of those, the ones still on the ground when the fight ended, a merged one given as the one it"
+                    + " joined.")
+            @Length(max = 256)
+            List<@EntityId Integer> left) {}
 }

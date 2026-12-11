@@ -68,6 +68,7 @@ import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.HandVerbs;
 import net.magicterra.worlddriver.game.observe.BlockMatch;
+import net.magicterra.worlddriver.game.observe.EffectLedger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -129,36 +130,43 @@ public final class VerbOrders {
         SearchProfile walks = new SearchProfile(
                 List.of(), CapabilityProfile.ALL, RouteParams.placing(p.place(), p.footing(), "/footing/"));
         GotoOrders.Edits edits = GotoOrders.Edits.from(self);
+        Dropped.Since since = new Dropped.Since(self.getId(), EffectLedger.mark());
         if (p.pos().isPresent()) {
             BlockPos cell = blockPos(p.pos().get());
             MineCellProcess c = new MineCellProcess(cell, walks);
             // The reply echoes the request, as the area mine's does. A cell mine scans nothing, but its radius is
             // still the request's (1-64, default 16); a 0 here fell outside the reply's own range and turned a
             // finished break into internal_error.
-            return new Start<>(
-                    c,
-                    () -> new GatherContracts.Mined(
-                            p.blocks(),
-                            p.pos(),
-                            1,
-                            p.radius(),
-                            c.broken() ? 1 : 0,
-                            edits.placed(),
-                            edits.dug(e -> !e.pos().equals(cell))));
+            return new Start<>(c, () -> {
+                Dropped d = Dropped.byBreaks(since, b -> b.pos().equals(cell));
+                return new GatherContracts.Mined(
+                        p.blocks(),
+                        p.pos(),
+                        1,
+                        p.radius(),
+                        c.broken() ? 1 : 0,
+                        edits.placed(),
+                        edits.dug(e -> !e.pos().equals(cell)),
+                        d.drops(),
+                        d.left());
+            });
         }
         List<Predicate<BlockState>> mined =
                 p.blocks().stream().map(BlockMatch::of).toList();
         MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius(), walks);
-        return new Start<>(
-                m,
-                () -> new GatherContracts.Mined(
-                        p.blocks(),
-                        Optional.empty(),
-                        p.quantity(),
-                        p.radius(),
-                        m.broken(),
-                        edits.placed(),
-                        edits.dug(e -> !minedBlock(mined, e.block()))));
+        return new Start<>(m, () -> {
+            Dropped d = Dropped.byBreaks(since, b -> minedBlock(mined, b.block()));
+            return new GatherContracts.Mined(
+                    p.blocks(),
+                    Optional.empty(),
+                    p.quantity(),
+                    p.radius(),
+                    m.broken(),
+                    edits.placed(),
+                    edits.dug(e -> !minedBlock(mined, e.block())),
+                    d.drops(),
+                    d.left());
+        });
     }
 
     /** Whether the block named {@code id} is one of the kinds a mine was asked for. */
@@ -256,7 +264,9 @@ public final class VerbOrders {
         }
         CombatProcess fight =
                 new CombatProcess(mode(p.mode()), entityId(p), entityType(p), area(p)).killing(killCount(p));
-        return new Start<>(fight, () -> new CombatContracts.Fought(p.mode(), p.target(), fight.kills()));
+        Dropped.Since since = new Dropped.Since(self.getId(), EffectLedger.mark());
+        return new Start<>(
+                fight, () -> new CombatContracts.Fought(p.mode(), p.target(), fight.kills(), Dropped.struck(since)));
     }
 
     /** Where a combat request keeps its fight, or null for anywhere. */

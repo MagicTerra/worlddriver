@@ -63,6 +63,7 @@ import net.magicterra.worlddriver.bot.world.WorldModel;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.BotConfig;
 import net.magicterra.worlddriver.game.body.Body;
+import net.magicterra.worlddriver.game.observe.EffectLedger;
 import net.magicterra.worlddriver.game.ui.ClientScreen;
 import net.magicterra.worlddriver.game.ui.InputReleaseGate;
 import net.minecraft.core.BlockPos;
@@ -587,9 +588,10 @@ public final class BotBrain {
         view.channel.cancel(null, h -> h.supersede(fight.id()));
     }
 
-    /** {@code mc.bot.combat}: take up the fight {@code p} names, ending {@code action} with it. */
-    public void engage(CombatContracts.Params p, ActionHandle action) {
+    /** {@code mc.bot.combat}: {@code body} takes up the fight {@code p} names, ending {@code action} with it. */
+    public void engage(Body body, CombatContracts.Params p, ActionHandle action) {
         fightTakesTheView(action);
+        Dropped.Since since = new Dropped.Since(body.entity().getId(), EffectLedger.mark());
         combatChain.engage(
                 VerbOrders.mode(p.mode()),
                 VerbOrders.entityId(p),
@@ -598,7 +600,7 @@ public final class BotBrain {
                 p.force(),
                 VerbOrders.area(p),
                 ActionTickets.of(action),
-                kills -> new CombatContracts.Fought(p.mode(), p.target(), kills));
+                kills -> new CombatContracts.Fought(p.mode(), p.target(), kills, Dropped.struck(since)));
     }
 
     /** {@code mc.bot.equip}: put the best armour (and, unless armour only, weapon and shield) on {@code body}. */

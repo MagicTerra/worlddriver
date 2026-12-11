@@ -201,7 +201,8 @@ class BodyTaskContractsTest {
         assertEquals(
                 "{\"kind\":\"mine\",\"blocks\":[\"minecraft:stone\"],\"quantity\":2,\"radius\":16,\"broken\":2,"
                         + "\"placed\":[{\"pos\":{\"x\":1,\"y\":64,\"z\":-3},\"block\":\"minecraft:dirt\"}],"
-                        + "\"dug\":[{\"pos\":{\"x\":2,\"y\":65,\"z\":-3},\"block\":\"minecraft:gravel\"}]}",
+                        + "\"dug\":[{\"pos\":{\"x\":2,\"y\":65,\"z\":-3},\"block\":\"minecraft:gravel\"}],"
+                        + "\"drops\":[7],\"left\":[]}",
                 String.valueOf(GatherContracts.MINE_RESULT.encode(new GatherContracts.Mined(
                         List.of("minecraft:stone"),
                         Optional.empty(),
@@ -210,7 +211,9 @@ class BodyTaskContractsTest {
                         2,
                         List.of(new GotoContracts.BlockAt(new CommonTypes.BlockPosition(1, 64, -3), "minecraft:dirt")),
                         List.of(new GotoContracts.BlockAt(
-                                new CommonTypes.BlockPosition(2, 65, -3), "minecraft:gravel"))))));
+                                new CommonTypes.BlockPosition(2, 65, -3), "minecraft:gravel")),
+                        List.of(7),
+                        List.of()))));
         assertEquals(
                 "tower",
                 BuildContracts.CONSTRUCT_RESULT
