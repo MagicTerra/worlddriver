@@ -303,10 +303,16 @@ public final class Responses {
             InteractContracts.UsedOn on,
 
             @Doc("When the click did nothing, what was missing: the cell is air, the bot's own body or another entity"
-                    + " stands where the block would go, the item is cooling down, not hungry, or the target does"
-                    + " nothing with this item.")
+                    + " stands where the block would go, the item is cooling down, not hungry, the target does"
+                    + " nothing with this item, or for an item that casts a ray, what the ray met instead.")
             @Length(max = 256)
-            Optional<String> why)
+            Optional<String> why,
+
+            @Doc("Where the body looked from at the click.") Optional<InteractContracts.Eye> eye,
+
+            @Doc("The ray the item's own use cast, for an item that casts one and a click that reached its use;"
+                    + " absent otherwise.")
+            Optional<InteractContracts.Ray> ray)
             implements ImmediateResponse, ActionResponse<InteractContracts.HeldUse> {}
 
     /**

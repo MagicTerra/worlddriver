@@ -31,6 +31,7 @@ import net.magicterra.worlddriver.api.schema.annotation.Default;
 import net.magicterra.worlddriver.api.schema.annotation.Doc;
 import net.magicterra.worlddriver.api.schema.annotation.Length;
 import net.magicterra.worlddriver.api.schema.annotation.Named;
+import net.magicterra.worlddriver.api.schema.annotation.OneOf;
 import net.magicterra.worlddriver.api.schema.annotation.Range;
 import net.magicterra.worlddriver.api.schema.annotation.Tag;
 import net.magicterra.worlddriver.api.schema.annotation.Variant;
@@ -391,6 +392,46 @@ public final class InteractContracts {
             Optional<String> screen,
             Optional<String> menu)
             implements UsedOn {}
+
+    /** Where the body looked from at the click: the eye, the view, and whether the eye was under water. */
+    @Named("UseEye")
+    public record Eye(CommonTypes.Point pos, double yaw, double pitch, boolean inWater) {}
+
+    /**
+     * The ray the item's own use cast from the eye, for an item that casts one: a bucket, a glass bottle, a lily pad, a
+     * boat, a spawn egg. Read the instant before the click on the side that clicked; the server casts its own a tick
+     * later, from where it then has the player.
+     */
+    @Named("UseRay")
+    public record Ray(
+            @Doc("Which fluids stop it: none passes through all fluid (a full bucket), sourceOnly stops at a source and"
+                    + " passes flowing fluid (an empty bucket, a bottle), any stops at both (a boat).")
+            @OneOf(
+                    name = "UseRayFluids",
+                    value = {"none", "sourceOnly", "any"})
+            String fluids,
+
+            @Doc("How far it reaches, the block interaction range.") @Range(min = 0)
+            double reach,
+
+            @Doc("The block it hit; absent when it met nothing within reach.")
+            Optional<RayHit> hit,
+
+            @Doc("For a ray that only a source stops: the first flowing fluid it passed before what it hit.")
+            Optional<RayFluid> passed) {}
+
+    /** The cell a use's ray hit, the face it entered by, the block there and the fluid in it, if any. */
+    @Named("UseRayHit")
+    public record RayHit(
+            BlockPosition pos, Face face, @ResourceId String block, Optional<RayFluid> fluid) {}
+
+    /** A fluid in a cell: its id, whether it is a source, and its amount, 8 for a source and less as it flows. */
+    @Named("UseRayFluid")
+    public record RayFluid(
+            BlockPosition pos,
+            @ResourceId String fluid,
+            boolean source,
+            @Range(min = 0, max = 8) int amount) {}
 
     // ------------------------------------------------------------------ attackEntity
 

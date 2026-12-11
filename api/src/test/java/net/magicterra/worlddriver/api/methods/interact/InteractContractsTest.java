@@ -104,6 +104,8 @@ class InteractContractsTest {
                                 Optional.of("minecraft:boat"),
                                 Optional.empty(),
                                 Optional.empty()),
+                        Optional.empty(),
+                        Optional.empty(),
                         Optional.empty())));
         assertEquals(
                 "{\"outcome\":\"done\",\"hand\":\"main\",\"item\":\"minecraft:air\",\"holding\":\"minecraft:air\",\"result\":\"success\",\"on\":"

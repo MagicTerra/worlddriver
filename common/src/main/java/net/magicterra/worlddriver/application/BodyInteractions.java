@@ -19,6 +19,7 @@ import net.magicterra.worlddriver.game.body.BotUtil;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.HandVerbs;
 import net.magicterra.worlddriver.game.body.UseFailure;
+import net.magicterra.worlddriver.game.body.UseRay;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -127,6 +128,7 @@ final class BodyInteractions {
         InteractionHand hand = HandWords.hand(p.hand());
         sp.setShiftKeyDown(false);
         ItemStack before = sp.getItemInHand(hand).copy();
+        UseRay.Reading look = UseRay.read(sp, before);
         InteractionResult result = sp.gameMode.useItem(sp, sp.serverLevel(), sp.getItemInHand(hand), hand);
         if (result.consumesAction()) {
             sp.swing(hand, true);
@@ -137,7 +139,9 @@ final class BodyInteractions {
                 RegistryIds.itemId(sp.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.InAir(),
-                UseFailure.unless(result, () -> UseFailure.inAir(sp, before)));
+                UseFailure.unless(result, () -> UseRay.why(sp, sp.serverLevel(), look, before)),
+                UseReadings.eye(look),
+                UseReadings.ray(look));
     }
 
     private static ImmediateResponse useOnBlock(ServerPlayer sp, InteractContracts.UseParams p, BlockPosition at) {
@@ -154,10 +158,13 @@ final class BodyInteractions {
             return new Refused<>(RefusalReason.INVALID_WORLD_TARGET, "pos " + pos.toShortString() + " is out of reach");
         }
         ItemStack before = sp.getItemInHand(hand).copy();
+        UseRay.Reading look = UseRay.read(sp, before);
         InteractionResult result = sp.gameMode.useItemOn(
                 sp, sp.serverLevel(), sp.getItemInHand(hand), hand, new BlockHitResult(hit, face, pos, false));
         // What the mouse button does next: a click the block passes on goes to the item's own use along the look.
-        if (result == InteractionResult.PASS && !sp.getItemInHand(hand).isEmpty()) {
+        boolean alongTheLook =
+                result == InteractionResult.PASS && !sp.getItemInHand(hand).isEmpty();
+        if (alongTheLook) {
             result = sp.gameMode.useItem(sp, sp.serverLevel(), sp.getItemInHand(hand), hand);
         }
         if (result.consumesAction()) {
@@ -169,7 +176,13 @@ final class BodyInteractions {
                 RegistryIds.itemId(sp.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
-                UseFailure.unless(result, () -> UseFailure.onBlock(sp, sp.serverLevel(), before, pos, face)));
+                UseFailure.unless(
+                        result,
+                        () -> alongTheLook && look.cast() != null
+                                ? UseRay.why(sp, sp.serverLevel(), look, before)
+                                : UseFailure.onBlock(sp, sp.serverLevel(), before, pos, face)),
+                UseReadings.eye(look),
+                alongTheLook ? UseReadings.ray(look) : Optional.empty());
     }
 
     private static ImmediateResponse useOnEntity(ServerPlayer sp, InteractContracts.UseParams p, int entityId) {
@@ -193,6 +206,7 @@ final class BodyInteractions {
         sp.setShiftKeyDown(p.sneak());
         try {
             ItemStack before = sp.getItemInHand(hand).copy();
+            UseRay.Reading look = UseRay.read(sp, ItemStack.EMPTY);
             // The client's pair of packets: interactAt first, interact when that did not consume. Its hit is
             // the entity's position, so the location relative to the entity is zero.
             InteractionResult result = target.interactAt(sp, Vec3.ZERO, hand);
@@ -217,7 +231,9 @@ final class BodyInteractions {
                             sp.containerMenu == sp.inventoryMenu
                                     ? Optional.empty()
                                     : Optional.of(sp.containerMenu.getClass().getSimpleName())),
-                    UseFailure.unless(result, () -> UseFailure.onEntity(before, target)));
+                    UseFailure.unless(result, () -> UseFailure.onEntity(before, target)),
+                    UseReadings.eye(look),
+                    Optional.empty());
         } finally {
             sp.setShiftKeyDown(false);
         }

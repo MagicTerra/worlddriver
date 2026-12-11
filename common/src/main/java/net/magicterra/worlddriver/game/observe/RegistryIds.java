@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.material.FluidState;
 
 /**
  * Registry lookups by a string id. {@code Registry.get} on a defaulted registry (blocks, items) answers AIR for an id
@@ -57,6 +58,11 @@ public final class RegistryIds {
 
     private static <T extends Comparable<T>> String valueName(BlockState st, Property<T> prop) {
         return prop.getName(st.getValue(prop));
+    }
+
+    /** The namespaced id of the fluid's type, such as {@code minecraft:flowing_water}. */
+    public static String fluidId(FluidState f) {
+        return BuiltInRegistries.FLUID.getKey(f.getType()).toString();
     }
 
     /** The namespaced id of the entity's type, such as {@code minecraft:zombie}. */

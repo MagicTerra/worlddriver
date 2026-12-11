@@ -13,10 +13,12 @@ import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
+import net.magicterra.worlddriver.application.UseReadings;
 import net.magicterra.worlddriver.game.body.ClientPlayerBody;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.HandVerbs;
 import net.magicterra.worlddriver.game.body.UseFailure;
+import net.magicterra.worlddriver.game.body.UseRay;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -70,6 +72,7 @@ final class InteractionCommands {
         // A process may have left keyShift down; vanilla's useItem does not read it, but the next click would.
         player.setShiftKeyDown(false);
         ItemStack before = player.getItemInHand(hand).copy();
+        UseRay.Reading look = UseRay.read(player, before);
         InteractionResult result = mc.gameMode.useItem(player, hand);
         if (result.consumesAction()) {
             player.swing(hand);
@@ -80,7 +83,9 @@ final class InteractionCommands {
                 RegistryIds.itemId(player.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.InAir(),
-                UseFailure.unless(result, () -> UseFailure.inAir(player, before)));
+                UseFailure.unless(result, () -> UseRay.why(player, mc.level, look, before)),
+                UseReadings.eye(look),
+                UseReadings.ray(look));
     }
 
     private static ImmediateResponse useOnBlock(InteractContracts.UseParams p, BlockPosition at) {
@@ -98,9 +103,12 @@ final class InteractionCommands {
         }
         player.setShiftKeyDown(false);
         ItemStack before = player.getItemInHand(hand).copy();
+        UseRay.Reading look = UseRay.read(player, before);
         InteractionResult result = mc.gameMode.useItemOn(player, hand, new BlockHitResult(hit, face, blockPos, false));
         // What the mouse button does next: a click the block passes on goes to the item's own use along the look.
-        if (result == InteractionResult.PASS && !player.getItemInHand(hand).isEmpty()) {
+        boolean alongTheLook =
+                result == InteractionResult.PASS && !player.getItemInHand(hand).isEmpty();
+        if (alongTheLook) {
             result = mc.gameMode.useItem(player, hand);
         }
         if (result.consumesAction()) {
@@ -112,7 +120,13 @@ final class InteractionCommands {
                 RegistryIds.itemId(player.getItemInHand(hand)),
                 HandWords.interaction(result),
                 new InteractContracts.OnBlock(at, Face.valueOf(face.name())),
-                UseFailure.unless(result, () -> UseFailure.onBlock(player, mc.level, before, blockPos, face)));
+                UseFailure.unless(
+                        result,
+                        () -> alongTheLook && look.cast() != null
+                                ? UseRay.why(player, mc.level, look, before)
+                                : UseFailure.onBlock(player, mc.level, before, blockPos, face)),
+                UseReadings.eye(look),
+                alongTheLook ? UseReadings.ray(look) : Optional.empty());
     }
 
     private static ImmediateResponse useOnEntity(InteractContracts.UseParams p, int entityId) {
@@ -142,6 +156,7 @@ final class InteractionCommands {
                     Optional.empty(),
                     Optional.empty()));
             ItemStack heldBefore = player.getItemInHand(hand).copy();
+            UseRay.Reading look = UseRay.read(player, ItemStack.EMPTY);
             // Vanilla's startUseItem entity branch: interactAt, then interact when that did not consume.
             InteractionResult result = mc.gameMode.interactAt(player, target, new EntityHitResult(target), hand);
             if (!result.consumesAction()) {
@@ -156,7 +171,9 @@ final class InteractionCommands {
                     RegistryIds.itemId(player.getItemInHand(hand)),
                     HandWords.interaction(result),
                     before,
-                    UseFailure.unless(result, () -> UseFailure.onEntity(heldBefore, target)));
+                    UseFailure.unless(result, () -> UseFailure.onEntity(heldBefore, target)),
+                    UseReadings.eye(look),
+                    Optional.empty());
         } finally {
             player.setShiftKeyDown(false);
         }

@@ -618,6 +618,25 @@ public final class SceneBot implements Bot {
                         0))));
     }
 
+    /** Right-click in the air with the main hand as the bot is aimed: the whole answer, or null for a refusal. */
+    public Responses.Used useInAir() {
+        return game.onServer(s -> interact()
+                                .useItem(new InteractContracts.UseParams(
+                                        ref(),
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        InteractContracts.Hand.MAIN,
+                                        false,
+                                        false,
+                                        Optional.empty(),
+                                        0))
+                        instanceof Responses.Used u
+                ? u
+                : null);
+    }
+
     /** Right-click {@code face} of {@code cell} with the main hand, without turning first: what vanilla answered. */
     public String useOn(BlockPos cell, Direction face) {
         return useOn(Optional.empty(), cell, face);

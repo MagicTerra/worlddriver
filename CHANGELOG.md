@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A use says where it looked and what its ray met.** A bucket that did nothing in a stream left a caller
+  guessing whether it aimed wrong or stood wrong. `mc.bot.useItem` now answers the eye position, view and
+  whether the eye was under water at the click (`eye`), and, for an item whose use casts a ray (buckets, a glass
+  bottle, a lily pad, a boat, a spawn egg), that ray (`ray`): which fluids stop it, its reach, the cell, face,
+  block and fluid it hit, and the flowing fluid a source-only ray passed. A click that did nothing with such an
+  item says why in those terms, such as passing flowing water and hitting the stone beneath, which an empty
+  bucket cannot take. The ray is read on the side that clicked, the instant before the click.
 - **A mine and a fight sum up what they did.** `mc.bot.mine`'s result now lists the item entities the mined
   blocks dropped (`drops`) and which of them were still on the ground when it ended (`left`), so a caller sees
   what its body did not pick up without scanning for items. `mc.bot.combat`'s result lists each entity struck

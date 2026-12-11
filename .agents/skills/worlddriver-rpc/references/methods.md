@@ -3432,6 +3432,20 @@ type UsedOn =
     | { kind: 'air'; }
     | { kind: 'block'; pos: BlockPosition; face: BlockFace; }
     | { kind: 'entity'; entityId: number; type: string; distance: number; riding?: string; screen?: string; menu?: string; };
+interface UseEye { pos: Point; yaw: number; pitch: number; inWater: boolean; }
+type UseRayFluids = 'none' | 'sourceOnly' | 'any';
+interface UseRayFluid { pos: BlockPosition; fluid: string; source: boolean; amount: number; }
+interface UseRayHit { pos: BlockPosition; face: BlockFace; block: string; fluid?: UseRayFluid; }
+interface UseRay {
+    /** Which fluids stop it: none passes through all fluid (a full bucket), sourceOnly stops at a source and passes flowing fluid (an empty bucket, a bottle), any stops at both (a boat). */
+    fluids: UseRayFluids;
+    /** How far it reaches, the block interaction range. */
+    reach: number;
+    /** The block it hit; absent when it met nothing within reach. */
+    hit?: UseRayHit;
+    /** For a ray that only a source stops: the first flowing fluid it passed before what it hit. */
+    passed?: UseRayFluid;
+}
 type UseItemResponse =
     | { outcome: 'accepted';
         action: UseItemAction;
@@ -3453,8 +3467,12 @@ type UseItemResponse =
         /** What the game made of the click: the success and consume values did something, pass and fail did nothing. It says nothing of whether the item was used up: a first click on food only starts eating. */
         result: Interaction;
         on: UsedOn;
-        /** When the click did nothing, what was missing: the cell is air, the bot's own body or another entity stands where the block would go, the item is cooling down, not hungry, or the target does nothing with this item. */
+        /** When the click did nothing, what was missing: the cell is air, the bot's own body or another entity stands where the block would go, the item is cooling down, not hungry, the target does nothing with this item, or for an item that casts a ray, what the ray met instead. */
         why?: string;
+        /** Where the body looked from at the click. */
+        eye?: UseEye;
+        /** The ray the item's own use cast, for an item that casts one and a click that reached its use; absent otherwise. */
+        ray?: UseRay;
     };
 type WaypointParams =
     | { op: 'save';
