@@ -344,8 +344,8 @@ public final class RouteContracts {
 
             @Doc("Follow the shoreline.") Optional<Hug> hug,
 
-            @Doc("Stay near an anchor. A column anchor with a vertical goal pins a straight shaft: the reliable way "
-                    + "to dig to a Y level.")
+            @Doc("Stay near an anchor. A column anchor over the feet, hard, radius 1.5, with break 'prefer', pins a"
+                    + " straight shaft: the reliable way to dig down to a Y level.")
             Optional<Leash> leash,
 
             @Default("[]") @Length(max = 64) List<RegionSpec> regions,

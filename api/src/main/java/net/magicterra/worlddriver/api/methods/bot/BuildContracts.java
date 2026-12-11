@@ -98,8 +98,9 @@ public final class BuildContracts {
                     ESCAPE_PARAMS,
                     Responses.response("Escape", ESCAPE_RESULT),
                     "Carve a staircase up the dry walls of a pit or well and climb out, without pathfinding: the way "
-                            + "out of a shaft goto cannot solve. Needs the allowBreak setting on and a solid wall that "
-                            + "does not fall; fails when no direction can be carved.")
+                            + "out of a shaft goto cannot solve. A targetY below the feet carves a staircase down "
+                            + "instead. Needs the allowBreak setting on and a solid wall that does not fall; fails when "
+                            + "no direction can be carved.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.WORLD_WRITE)
             .mayWait();
 
