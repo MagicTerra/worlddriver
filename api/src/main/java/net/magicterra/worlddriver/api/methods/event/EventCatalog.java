@@ -140,6 +140,13 @@ public final class EventCatalog {
     public static final Entry<ToolBroke> TOOL_BROKE =
             entry("tool.broke", ApiTypes.record(ToolBroke.class), Level.WARNING, "The main-hand tool broke.");
 
+    public static final Entry<SmeltEnded> SMELT_ENDED = entry(
+            "smelt.ended",
+            ApiTypes.record(SmeltEnded.class),
+            Level.NOTICE,
+            "A furnace a smelt with leave loaded stopped cooking; pos is the furnace. Only where the server runs in"
+                    + " the same game: a client joined to a remote server cannot see into a furnace.");
+
     public static final Entry<Advancement> ADVANCEMENT = entry(
             "advancement",
             ApiTypes.record(Advancement.class),
@@ -351,6 +358,24 @@ public final class EventCatalog {
 
             @Doc("How many the inventory holds now.") @Range(min = 0)
             int total) {}
+
+    /** The {@code smelt.ended} payload: why the furnace stopped and what its output slot holds. */
+    @Named("SmeltEndedEvent")
+    public record SmeltEnded(
+            @Doc("done: the ingredient is all cooked. noFuel: ingredient is left and the fire is out with no fuel."
+                    + " gone: the furnace is no longer there.")
+            @OneOf(
+                    name = "SmeltEnd",
+                    value = {"done", "noFuel", "gone"})
+            String ended,
+
+            @Doc("What the output slot holds; absent when it is empty or the furnace is gone.")
+            Optional<@ResourceId String> item,
+
+            @Range(min = 0, max = 64) int count,
+
+            @Doc("Ingredient still uncooked.") @Range(min = 0, max = 64)
+            int left) {}
 
     /** The {@code tool.broke} payload: the tool's item id and its last known damage out of its maximum. */
     @Named("ToolBrokeEvent")

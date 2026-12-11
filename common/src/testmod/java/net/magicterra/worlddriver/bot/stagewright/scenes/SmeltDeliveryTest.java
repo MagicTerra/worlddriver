@@ -2,9 +2,15 @@ package net.magicterra.worlddriver.bot.stagewright.scenes;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.Map;
+import java.util.Optional;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.GatherContracts;
+import net.magicterra.worlddriver.api.methods.event.EventBlockingApi;
+import net.magicterra.worlddriver.api.methods.event.EventContracts;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Staging;
@@ -58,6 +64,52 @@ class SmeltDeliveryTest {
      * cook → collect path is exercised whole; phase 2 then reuses the furnace left standing. (A furnace left loaded is
      * fine: the plot's restore discards whatever its removal drops.)
      */
+    /**
+     * A smelt with leave ends once the furnace cooks, the furnace says when it is done, and a second smelt of the same
+     * item takes the ingots. Waiting it out stood the body beside the furnace for 200 ticks an item.
+     */
+    @Test
+    void serverSmeltLeavesTheFurnaceCooking(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
+        bot.give(Items.FURNACE, 1).give(Items.RAW_IRON, 2).give(Items.COAL, 1);
+        long cursor = game.api(EventBlockingApi::of)
+                .cursor(new EventContracts.CursorParams())
+                .cursor();
+
+        String left = game.onServer(
+                s -> bot.smelt("minecraft:raw_iron", 2, null, false, true).actionId());
+        game.await().within(100).as("the smelt ends once the furnace cooks").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(left));
+        game.check(
+                ended instanceof Responses.Succeeded<Object> ok
+                        && ok.result() instanceof GatherContracts.Smelted smelted
+                        && smelted.readyInTicks().equals(Optional.of(400))
+                        && smelted.fuelFor().equals(Optional.of(8)),
+                "the smelt left the furnace cooking two raw iron on a coal: " + ended);
+
+        game.await()
+                .within(600)
+                .as("the furnace says it is done")
+                .until(() ->
+                        !ExternalEventsTest.since(game, cursor, "smelt.ended").isEmpty());
+        Object said = ExternalEventsTest.data(
+                ExternalEventsTest.since(game, cursor, "smelt.ended").get(0));
+        game.check(
+                said instanceof Map<?, ?> m
+                        && "done".equals(m.get("ended"))
+                        && "minecraft:iron_ingot".equals(m.get("item"))
+                        && m.get("count") instanceof Number n
+                        && n.intValue() == 2,
+                "smelt.ended says the furnace cooked both: " + said);
+
+        bot.smelt("minecraft:raw_iron", 2);
+        game.await().within(300).as("the second smelt takes the ingots").until(() -> !bot.busy());
+        int ingots = game.onServer(s -> Staging.countItem(bot.player(), Items.IRON_INGOT));
+        game.check(ingots == 2, "two iron ingots in the bag after coming back, not " + ingots);
+    }
+
     @Test
     void serverSmeltDeliversTheIngot(Game game, @Plot.Centered Plot plot) {
         Settings.pin(game).set("navigatorDebug", false);

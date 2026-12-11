@@ -12,6 +12,7 @@ import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.Menus;
 import net.magicterra.worlddriver.game.body.Stations;
 import net.magicterra.worlddriver.game.observe.BuildBlocks;
+import net.magicterra.worlddriver.game.observe.FurnaceWatch;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -96,6 +97,14 @@ public final class SmeltProcess implements BotProcess {
 
     private final boolean reclaim; // take back a furnace this smelt placed
 
+    /** End once the furnace is cooking, and leave it to cook. */
+    private final boolean leave;
+
+    /** Set when the smelt left a cooking furnace: ticks to cook what is in it, and the items its fuel cooks. */
+    private Integer readyInTicks;
+
+    private Integer fuelFor;
+
     private StationReclaim reclaiming;
 
     private boolean stranded; // the failure left items in the furnace that the bag had no room for
@@ -163,13 +172,24 @@ public final class SmeltProcess implements BotProcess {
 
     /**
      * Creates a smelt of {@code count} items of {@code input}, fuelled by {@code fuelId} or any inventory fuel, taking
-     * back a furnace it places when {@code reclaim}.
+     * back a furnace it places when {@code reclaim}, and ending once the furnace cooks when {@code leave}.
      */
-    public SmeltProcess(String input, int count, String fuelId, boolean reclaim) {
+    public SmeltProcess(String input, int count, String fuelId, boolean reclaim, boolean leave) {
         this.input = input;
         this.count = Math.max(1, count);
         this.fuelId = fuelId == null || fuelId.isBlank() ? null : fuelId.trim();
         this.reclaim = reclaim;
+        this.leave = leave;
+    }
+
+    /** Ticks until a furnace this smelt left has cooked what is in it; null unless it left one. */
+    public Integer readyInTicks() {
+        return readyInTicks;
+    }
+
+    /** How many items the fuel in a furnace this smelt left cooks; null unless it left one. */
+    public Integer fuelFor() {
+        return fuelFor;
     }
 
     @Override
@@ -479,6 +499,9 @@ public final class SmeltProcess implements BotProcess {
             st = St.COLLECT;
             return;
         }
+        if (leftCooking(p, in, fm)) {
+            return;
+        }
         // Fire died with input still to cook (gap#64②): reload fuel instead of
         // burning the whole timeout budget standing at a cold furnace. The reload
         // resets the wait budget — fresh fuel restarts real progress. BOUNDED:
@@ -551,6 +574,27 @@ public final class SmeltProcess implements BotProcess {
                 st = St.COLLECT;
             }
         }
+    }
+
+    /**
+     * With leave, end once the ingredient is in and the fire lit, so the checks after it that a load landed have had
+     * their say; a smelt that adopted a furnace came back for its output and waits for it. True when it left.
+     */
+    private boolean leftCooking(Player p, ItemStack in, AbstractFurnaceMenu fm) {
+        if (!leave || adopt || in.isEmpty() || !fm.isLit()) {
+            return false;
+        }
+        readyInTicks = in.getCount() * COOK_TICKS_PER_ITEM;
+        fuelFor = fuelBurnLoaded / COOK_TICKS_PER_ITEM;
+        FurnaceWatch.watch(p.level().dimension(), furnacePos);
+        LOG.info(
+                "[smelt] LEAVE: furnace={} in={} ready≈{}t fuelFor={}",
+                furnacePos,
+                in.getCount(),
+                readyInTicks,
+                fuelFor);
+        st = St.DONE;
+        return true;
     }
 
     /** The fire died with input still to cook: put fuel back in, a bounded number of tries. */

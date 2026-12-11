@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A smelt can load the furnace and go.** `mc.bot.smelt` waited beside the furnace for the whole batch, 200 ticks an
+  item, so 36 raw iron held the body for six minutes when a furnace needs nobody beside it. With `leave` it ends
+  once the ingredient is in and the fire is lit, answering `readyInTicks` and how many items the fuel loaded cooks
+  (`fuelFor`); the new `smelt.ended` event says when that furnace is done, runs out of fuel, or is gone, and a
+  later smelt of the same item beside it waits out the rest and takes the output. The event needs the server in the
+  same game; joined to a remote server a client cannot see into a furnace, and `readyInTicks` is all there is.
 - **A mine keeps to the band of where it began.** `mc.bot.mine` looks `mine.searchVerticalRadius` up and down, and
   that band was measured from the feet, so every block taken near its top raised the next search: an iron run at
   y=41 ended on the surface at night, and a deepslate one climbed fourteen blocks. The band is now measured from

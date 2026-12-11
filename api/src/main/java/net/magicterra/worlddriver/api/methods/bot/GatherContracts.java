@@ -75,7 +75,8 @@ public final class GatherContracts {
                     SMELT_PARAMS,
                     Responses.response("Smelt", SMELT_RESULT),
                     "Smelt in a furnace within reach, or one placed from the bag: load the ingredient and fuel, wait "
-                            + "for the output (about 200 ticks an item) and take it back. The furnace stays where it "
+                            + "for the output (about 200 ticks an item) and take it back; with leave, end once it is "
+                            + "loaded and come back for the output. The furnace stays where it "
                             + "stood unless reclaim takes it back; the result's station says where. A missing "
                             + "ingredient fails the action with 'missing N x X'.")
             .effects(MethodSpec.Effect.BODY_TASK, MethodSpec.Effect.INVENTORY_WRITE, MethodSpec.Effect.WORLD_WRITE)
@@ -242,6 +243,11 @@ public final class GatherContracts {
             @Default("false")
             boolean reclaim,
 
+            @Doc("Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it"
+                    + " stops, and a later smelt of the same item beside it waits out the rest and takes the output.")
+            @Default("false")
+            boolean leave,
+
             @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
@@ -254,7 +260,13 @@ public final class GatherContracts {
             Optional<@Length(min = 1, max = 256) String> fuel,
 
             @Doc("The furnace it used; absent when it never got one.")
-            Optional<Station> station) {}
+            Optional<Station> station,
+
+            @Doc("With leave: ticks until the last item is cooked, if the fuel lasts.")
+            Optional<@Range(min = 0) Integer> readyInTicks,
+
+            @Doc("With leave: how many items the fuel loaded cooks; fewer than count leaves the rest raw.")
+            Optional<@Range(min = 0) Integer> fuelFor) {}
 
     /** A crop {@code mc.bot.farm} harvests; its wire name is the crop block's id. */
     @Named("Crop")

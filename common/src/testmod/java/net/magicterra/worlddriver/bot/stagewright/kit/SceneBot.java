@@ -485,10 +485,16 @@ public final class SceneBot implements Bot {
      */
     public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(
             String item, int count, String fuel, boolean reclaim) {
+        return smelt(item, count, fuel, reclaim, false);
+    }
+
+    /** As {@link #smelt(String, int, String, boolean)}, ending once the furnace is loaded when {@code leave}. */
+    public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(
+            String item, int count, String fuel, boolean reclaim, boolean leave) {
         return started(
                 "smelt " + item,
                 () -> tasks().smelt(new GatherContracts.SmeltParams(
-                        ref(), item, count, Optional.ofNullable(fuel), reclaim, false, 0)));
+                        ref(), item, count, Optional.ofNullable(fuel), reclaim, leave, false, 0)));
     }
 
     /** What the action {@code id} ended with, or its running snapshot while it runs. */

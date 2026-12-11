@@ -333,7 +333,7 @@ class NpcTest {
             out.put(
                     "smelt",
                     tasks.smelt(new GatherContracts.SmeltParams(
-                            ref, "minecraft:raw_iron", 1, Optional.of("minecraft:coal"), false, false, 0)));
+                            ref, "minecraft:raw_iron", 1, Optional.of("minecraft:coal"), false, false, false, 0)));
             out.put(
                     "combat",
                     tasks.combat(new CombatContracts.Params(

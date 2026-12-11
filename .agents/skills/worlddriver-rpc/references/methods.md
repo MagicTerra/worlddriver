@@ -241,7 +241,7 @@ Walk to the nearest bed and sleep in it. The game decides whether sleeping is al
 
 ### `mc.bot.smelt`
 
-Smelt in a furnace within reach, or one placed from the bag: load the ingredient and fuel, wait for the output (about 200 ticks an item) and take it back. The furnace stays where it stood unless reclaim takes it back; the result's station says where. A missing ingredient fails the action with 'missing N x X'.
+Smelt in a furnace within reach, or one placed from the bag: load the ingredient and fuel, wait for the output (about 200 ticks an item) and take it back; with leave, end once it is loaded and come back for the output. The furnace stays where it stood unless reclaim takes it back; the result's station says where. A missing ingredient fails the action with 'missing N x X'.
 
 - Params: `SmeltParams`; reply: `SmeltResponse`
 - Effects: body_task, inventory_write, world_write; may wait
@@ -484,7 +484,7 @@ The newest event's seq, as a decimal string. Pass it as the cursor of mc.observe
 
 ### `mc.observe.eventsSince`
 
-The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
+The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, smelt.ended, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
 
 - Params: `EventsSinceParams` (may be omitted); reply: `EventPage`
 - Effects: snapshot_read
@@ -1020,6 +1020,7 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `time.phase` | `TimePhaseEvent` | info | The day moved to another phase: day, sunset, night or sunrise. |
 | `item.pickup` | `ItemPickupEvent` | info | The client's inventory gained items. |
 | `tool.broke` | `ToolBrokeEvent` | warning | The main-hand tool broke. |
+| `smelt.ended` | `SmeltEndedEvent` | notice | A furnace a smelt with leave loaded stopped cooking; pos is the furnace. Only where the server runs in the same game: a client joined to a remote server cannot see into a furnace. |
 | `advancement` | `AdvancementEvent` | info | The client's player completed an advancement. |
 | `screen.autoClosed` | `ScreenAutoClosedEvent` | info | A screen that blocked the bot's movement was closed for it. |
 | `client.message` | `ClientMessageEvent` | info, untrusted | The client received a chat or system line. |
@@ -1500,6 +1501,10 @@ type ActionResult =
         fuel?: string;
         /** The furnace it used; absent when it never got one. */
         station?: Station;
+        /** With leave: ticks until the last item is cooked, if the fuel lasts. */
+        readyInTicks?: number;
+        /** With leave: how many items the fuel loaded cooks; fewer than count leaves the rest raw. */
+        fuelFor?: number;
     }
     | { kind: 'farm'; from: BlockPosition; to: BlockPosition; crops: Crop[]; replant: boolean; harvested: number; replanted: number; }
     | { kind: 'build';
@@ -3196,6 +3201,8 @@ interface SmeltParams {
     fuel?: string;
     /** Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace needs a pickaxe to drop, so with none it stays anyway. */
     reclaim?: boolean;
+    /** Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it stops, and a later smelt of the same item beside it waits out the rest and takes the output. */
+    leave?: boolean;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
     awaitMs?: number;
@@ -3207,6 +3214,10 @@ type SmeltResult =
         fuel?: string;
         /** The furnace it used; absent when it never got one. */
         station?: Station;
+        /** With leave: ticks until the last item is cooked, if the fuel lasts. */
+        readyInTicks?: number;
+        /** With leave: how many items the fuel loaded cooks; fewer than count leaves the rest raw. */
+        fuelFor?: number;
     };
 type SmeltAction =
     | { state: 'running';
@@ -4810,6 +4821,16 @@ interface ItemPickupEvent {
     total: number;
 }
 interface ToolBrokeEvent { id: string; damage: number; maxDamage: number; }
+type SmeltEnd = 'done' | 'noFuel' | 'gone';
+interface SmeltEndedEvent {
+    /** done: the ingredient is all cooked. noFuel: ingredient is left and the fire is out with no fuel. gone: the furnace is no longer there. */
+    ended: SmeltEnd;
+    /** What the output slot holds; absent when it is empty or the furnace is gone. */
+    item?: string;
+    count: number;
+    /** Ingredient still uncooked. */
+    left: number;
+}
 interface AdvancementEvent { id: string; }
 interface ScreenAutoClosedEvent {
     /** The screen's class name. */

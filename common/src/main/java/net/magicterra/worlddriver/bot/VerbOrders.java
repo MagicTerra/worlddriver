@@ -230,11 +230,16 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("smelt");
         }
-        SmeltProcess s = new SmeltProcess(p.item(), p.count(), p.fuel().orElse(null), p.reclaim());
+        SmeltProcess s = new SmeltProcess(p.item(), p.count(), p.fuel().orElse(null), p.reclaim(), p.leave());
         return new Start<>(
                 s,
                 () -> new GatherContracts.Smelted(
-                        p.item(), p.count(), Optional.ofNullable(s.fuelChosen()), station(s.furnace())));
+                        p.item(),
+                        p.count(),
+                        Optional.ofNullable(s.fuelChosen()),
+                        station(s.furnace()),
+                        Optional.ofNullable(s.readyInTicks()),
+                        Optional.ofNullable(s.fuelFor())));
     }
 
     /**

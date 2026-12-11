@@ -1,6 +1,8 @@
 package net.magicterra.worlddriver;
 
 import com.mojang.brigadier.CommandDispatcher;
+import java.util.List;
+import java.util.Optional;
 import net.magicterra.worlddriver.api.game.DriverHost;
 import net.magicterra.worlddriver.api.game.WorldDriver;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
@@ -8,6 +10,8 @@ import net.magicterra.worlddriver.application.TickClock;
 import net.magicterra.worlddriver.bot.BotCommand;
 import net.magicterra.worlddriver.bot.BotTicker;
 import net.magicterra.worlddriver.game.body.JoinedPlayers;
+import net.magicterra.worlddriver.game.observe.FurnaceWatch;
+import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.magicterra.worlddriver.script.ScriptEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -60,6 +64,7 @@ public final class WorldDriverEvents {
      */
     public static void serverStopping(MinecraftServer server) {
         TickClock.server().reset();
+        FurnaceWatch.clear();
         WorldDriverCommon.onServerStopping();
     }
 
@@ -69,15 +74,34 @@ public final class WorldDriverEvents {
     }
 
     /**
-     * The end of a server tick: copy the tick's work time, fire the script tick, drive the server-side agents, then
-     * update the bot players no agent stepped. StageWright ticks its own harness from its own registration; it is a
-     * mod, not a library the driver pumps.
+     * The end of a server tick: copy the tick's work time, fire the script tick, drive the server-side agents, update
+     * the bot players no agent stepped, then say which left furnaces stopped. StageWright ticks its own harness from
+     * its own registration; it is a mod, not a library the driver pumps.
      */
     public static void serverTickEnd(MinecraftServer server) {
         TickClock.server().record(server);
         ScriptEvents.fireTick();
         BotTicker.tickAll();
         JoinedPlayers.endOfServerTick(server);
+        smeltsEnded(server);
+    }
+
+    private static void smeltsEnded(MinecraftServer server) {
+        List<FurnaceWatch.Ended> ended = FurnaceWatch.poll(server);
+        DriverHost api = WorldDriver.host();
+        if (ended.isEmpty() || api == null) {
+            return;
+        }
+        for (FurnaceWatch.Ended e : ended) {
+            api.emitExternal(
+                    EventCatalog.SMELT_ENDED,
+                    e.pos(),
+                    new EventCatalog.SmeltEnded(
+                            e.ended(),
+                            e.output().isEmpty() ? Optional.empty() : Optional.of(RegistryIds.itemId(e.output())),
+                            e.output().getCount(),
+                            e.left()));
+        }
     }
 
     /** Registers the {@code /worlddriver} commands, the driver's and the bot's, on {@code dispatcher}. */
