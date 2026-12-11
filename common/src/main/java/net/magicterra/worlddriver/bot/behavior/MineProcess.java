@@ -209,6 +209,9 @@ public final class MineProcess implements BotProcess, Navigating {
 
     private final Set<BlockPos> blacklist = new HashSet<>();
 
+    /** Every block this mine broke toward its quota; a target beside one is followed past the vertical band. */
+    private final Set<BlockPos> mined = new HashSet<>();
+
     private int broken;
 
     // When the last SEARCH returned no usable target ONLY because every in-range
@@ -784,6 +787,7 @@ public final class MineProcess implements BotProcess, Navigating {
             // becomes reach-mineable on the next scan.
             if (!currentTargetClearing) {
                 broken++;
+                mined.add(currentTarget.immutable());
                 // Remember where the block stood so COLLECT can walk
                 // back through it. Keep only the last 8 — past that,
                 // the trail is long enough that the drops have likely
@@ -1755,7 +1759,7 @@ public final class MineProcess implements BotProcess, Navigating {
     private String nothingInRange(int r, int cut) {
         return String.format(
                 java.util.Locale.ROOT,
-                "nothing to mine in range: no %s within %d blocks across and %d up or down%s",
+                "nothing to mine in range: no %s within %d blocks across and %d up or down of where the mine began%s",
                 String.join(", ", targetIds.stream().sorted().toList()),
                 r,
                 BehaviorConfig.mineSearchVerticalRadius,
@@ -1993,17 +1997,36 @@ public final class MineProcess implements BotProcess, Navigating {
     }
 
     /**
-     * True when {@code bp} is farther from where the command began than the configured drift cap, so a chain of SEARCH
-     * hops can't walk the bot across the world / an ocean.
+     * True when {@code bp} is farther from where the command began than the configured drift cap across, or than the
+     * search's vertical band up or down, so a chain of SEARCH hops can't walk the bot across the world / an ocean or up
+     * out of the ground.
      */
     private boolean beyondDriftCap(BlockPos bp) {
-        if (BehaviorConfig.mineMaxDriftFromStart <= 0 || startAnchor == null) {
+        if (startAnchor == null) {
+            return false;
+        }
+        // The vertical band is the start's, not the feet's: measured from the feet, each block mined at the top of the
+        // band raised the next search, and an ore run underground climbed to the surface at night. A block touching
+        // one already mined is the same trunk or vein, which the mine follows past the band.
+        if (Math.abs(bp.getY() - startAnchor.getY()) > BehaviorConfig.mineSearchVerticalRadius && !besideMined(bp)) {
+            return true;
+        }
+        if (BehaviorConfig.mineMaxDriftFromStart <= 0) {
             return false;
         }
         long hx = bp.getX() - startAnchor.getX();
         long hz = bp.getZ() - startAnchor.getZ();
         long cap = BehaviorConfig.mineMaxDriftFromStart;
         return hx * hx + hz * hz > cap * cap;
+    }
+
+    private boolean besideMined(BlockPos bp) {
+        for (BlockPos n : BlockPos.betweenClosed(bp.offset(-1, -1, -1), bp.offset(1, 1, 1))) {
+            if (mined.contains(n)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Access to an occluded real target: a leaf to clear, else (when digging is allowed) a stand to tunnel to. */

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A mine keeps to the band of where it began.** `mc.bot.mine` looks `mine.searchVerticalRadius` up and down, and
+  that band was measured from the feet, so every block taken near its top raised the next search: an iron run at
+  y=41 ended on the surface at night, and a deepslate one climbed fourteen blocks. The band is now measured from
+  where the mine began. A block touching one the mine already broke is still followed past it, so a vein running out
+  of the band is not cut off where it crosses.
 - **A walk that may dig goes to a buried target instead of a cave beside it.** A target cell nobody could stand in
   was moved, once, to the nearest standable cell within six blocks, a rule for a target buried where the walk could
   not dig. It ran on walks that could dig too, so a preview that dug a shaft straight down to a target in stone was

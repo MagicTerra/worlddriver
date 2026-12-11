@@ -123,7 +123,8 @@ public final class GatherContracts {
             @Doc("How many blocks to break.") @Default("1") @Range(min = 1, max = 256)
             int quantity,
 
-            @Doc("Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting.")
+            @Doc("Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting, up and down of"
+                    + " where the mine began, past which only a block touching one already mined is followed.")
             @Default("16")
             @Range(min = 1, max = 64)
             int radius,

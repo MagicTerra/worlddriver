@@ -200,6 +200,38 @@ class WalkEditsTest {
     }
 
     /**
+     * Ore beside a stair that climbs eleven blocks: the mine takes what lies within its vertical band of where it began
+     * and leaves the top one. Measured from the feet, the band climbed with each ore taken, and an ore run underground
+     * walked the bot up to the surface.
+     */
+    @Test
+    void mineKeepsToTheBandOfWhereItBegan(Game game, @Plot.Centered @Plot.Size(x = 48, y = 24, z = 16) Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-2, 0, -2, 22, 0, 2, Blocks.STONE);
+        plot.fill(-2, 1, -2, 22, 11, 2, Blocks.AIR);
+        for (int x = 2; x <= 22; x++) {
+            plot.fill(x, 1, -1, x, x / 2, 1, Blocks.STONE);
+        }
+        int[] oreX = {4, 8, 12, 16, 20};
+        for (int x : oreX) {
+            plot.place(x, x / 2 + 1, 2, Blocks.IRON_ORE);
+        }
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        bot.give(Items.STONE_PICKAXE, 1);
+        BlockPos top = plot.at(20, 11, 2);
+        game.onServer(
+                s -> bot.mine(List.of("minecraft:iron_ore"), oreX.length, 32).actionId());
+        game.await().within(2400).as("the mine ends").until(() -> !bot.busy());
+        boolean topLeft = game.onServer(s -> bot.level().getBlockState(top).is(Blocks.IRON_ORE));
+        boolean nineUpTaken =
+                game.onServer(s -> !bot.level().getBlockState(plot.at(16, 9, 2)).is(Blocks.IRON_ORE));
+        assertTrue(
+                topLeft && nineUpTaken,
+                "the ore eight up was " + (nineUpTaken ? "" : "not ") + "taken and the one ten up was "
+                        + (topLeft ? "left" : "taken"));
+    }
+
+    /**
      * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
      * looked, rather than calling the log unreachable when it never saw it.
      */
