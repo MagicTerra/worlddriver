@@ -427,7 +427,7 @@ public final class Navigator implements Locomotor {
      * standable lets the search terminate and the bot settle at the closest reachable spot. Uses the SAME predicate the
      * planner uses, so planning and arrival ({@code goal.reached}) stay consistent. No-op for standable targets,
      * non-Block goals (Near/XZ already tolerate it), or when nothing standable is near (then the goal is unchanged —
-     * fails as before, never worse).
+     * fails as before, never worse). A target a walk that may dig can dig out is not snapped either.
      */
     public void snapGoalToStandable(WorldView world, BlockPos foot) {
         if (!(goal instanceof Goal.Block b)) {
@@ -442,6 +442,12 @@ public final class Navigator implements Locomotor {
         if (WorldConfig.pathfinderSurfaceWaterNodes
                 && world.isWater(t)
                 && profile.capability().allowsOptIn(Capability.DIVE)) {
+            return;
+        }
+        // A walk that may dig reaches a buried target by digging the target and the cell over it out, as a preview of
+        // the same walk does; moving it to a cave nearby sent an adopted shaft route searching for that cave instead.
+        // Whether each dig is affordable is the search's to price; this only asks that there is ground and no fluid.
+        if (mayBreak() && world.isSolid(t.below()) && dry(world, t) && dry(world, t.above())) {
             return;
         }
         // navigatorPillarReachGoalNoSnap: don't snap an elevated AIR goal DOWN when it's reachable
@@ -504,6 +510,10 @@ public final class Navigator implements Locomotor {
             this.goal = new Goal.Block(best);
             this.goalSnapped = true;
         }
+    }
+
+    private static boolean dry(WorldView world, BlockPos cell) {
+        return !world.isWater(cell) && !world.isHazard(cell);
     }
 
     /**

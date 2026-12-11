@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A walk that may dig goes to a buried target instead of a cave beside it.** A target cell nobody could stand in
+  was moved, once, to the nearest standable cell within six blocks, a rule for a target buried where the walk could
+  not dig. It ran on walks that could dig too, so a preview that dug a shaft straight down to a target in stone was
+  walked toward a cave eight blocks off, and the shaft's leash then failed that search after a hundred thousand
+  nodes. The target now stays where it is when the walk may break blocks and its cell and the one over it can be
+  dug.
 - **A dig takes the cheapest tool that drops the block.** Every dig ranked the tools by speed once the block would
   drop, so an 88-block shaft through stone wore an iron pickaxe out with four stone ones in the bag, and the diamonds
   below then had no pickaxe to drop for. Among the tools made for a block that drop it, the one with the least full

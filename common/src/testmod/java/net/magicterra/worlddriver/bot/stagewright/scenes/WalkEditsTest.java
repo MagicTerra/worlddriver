@@ -176,6 +176,30 @@ class WalkEditsTest {
     }
 
     /**
+     * A target buried in stone, with a cave three blocks beside it: a walk that may dig digs down to the target. Taken
+     * as unreachable, the target was moved to the cave, and a previewed shaft route was then searched toward the cave.
+     */
+    @Test
+    void walkDigsDownToABuriedTargetBesideACave(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 12, z = 16) Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false).set("allowBreak", true);
+        plot.fill(-5, -6, -5, 5, 0, 5, Blocks.STONE);
+        plot.fill(-5, 1, -5, 5, 4, 5, Blocks.AIR);
+        plot.fill(3, -4, 0, 3, -3, 0, Blocks.AIR);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        bot.give(Items.STONE_PICKAXE, 1);
+        BlockPos target = plot.at(0, -4, 0);
+        String id = game.onServer(s -> bot.goTo(Targets.block(target)).actionId());
+        game.await().within(600).as("the walk ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        BlockPos at = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> && at.equals(target),
+                "the walk ended at " + at.toShortString() + ", not at the buried target " + target.toShortString()
+                        + ": " + ended);
+    }
+
+    /**
      * A log ten blocks above the bot is outside the mine's vertical band: the mine fails at once and says how far it
      * looked, rather than calling the log unreachable when it never saw it.
      */
