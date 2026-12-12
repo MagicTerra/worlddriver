@@ -31,6 +31,7 @@ import net.magicterra.worlddriver.config.WorldConfig;
 import net.magicterra.worlddriver.game.body.BlockInteraction;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
+import net.magicterra.worlddriver.game.body.ToolPick;
 import net.magicterra.worlddriver.game.observe.BlockMatch;
 import net.magicterra.worlddriver.game.observe.CellText;
 import net.magicterra.worlddriver.game.observe.NearestFirstScan;
@@ -1993,7 +1994,10 @@ public final class MineProcess implements BotProcess, Navigating {
         }
         return "blocked: "
                 + BuiltInRegistries.BLOCK.getKey(lvl.getBlockState(toolBlocked).getBlock())
-                + " needs " + tool + " — none held or in inventory";
+                + " needs " + tool + " — none held or in inventory"
+                + (GameConfig.toolKeepDurability > 0
+                        ? " with more than " + GameConfig.toolKeepDurability + " durability left (toolKeepDurability)"
+                        : "");
     }
 
     /**
@@ -2076,7 +2080,7 @@ public final class MineProcess implements BotProcess, Navigating {
         }
         var items = p.getInventory().items;
         for (ItemStack stk : items) {
-            if (!stk.isEmpty() && stk.isCorrectToolForDrops(bs)) {
+            if (!stk.isEmpty() && stk.isCorrectToolForDrops(bs) && !ToolPick.kept(stk)) {
                 return true;
             }
         }

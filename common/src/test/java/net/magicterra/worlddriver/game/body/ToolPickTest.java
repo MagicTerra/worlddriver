@@ -1,9 +1,12 @@
 package net.magicterra.worlddriver.game.body;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import net.magicterra.worlddriver.VanillaBoot;
+import net.magicterra.worlddriver.config.GameConfig;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,6 +41,30 @@ class ToolPickTest {
             }
         }
         return best.getItem();
+    }
+
+    @Test
+    void aToolWornToTheKeepIsPutAwayForTheNextBest() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        ItemStack worn = new ItemStack(Items.STONE_PICKAXE);
+        worn.setDamageValue(worn.getMaxDamage() - 5);
+        ItemStack iron = new ItemStack(Items.IRON_PICKAXE);
+        int before = GameConfig.toolKeepDurability;
+        try {
+            GameConfig.toolKeepDurability = 5;
+            assertTrue(
+                    ToolPick.better(iron, iron.getDestroySpeed(stone), true, worn, worn.getDestroySpeed(stone), true));
+            assertTrue(
+                    ToolPick.better(ItemStack.EMPTY, 1f, false, worn, worn.getDestroySpeed(stone), true),
+                    "the bare hand stands in for a kept tool");
+            assertFalse(ToolPick.better(worn, worn.getDestroySpeed(stone), true, ItemStack.EMPTY, 1f, false));
+            GameConfig.toolKeepDurability = 0;
+            assertTrue(
+                    ToolPick.better(worn, worn.getDestroySpeed(stone), true, iron, iron.getDestroySpeed(stone), true),
+                    "with nothing kept the worn stone pickaxe is used up first");
+        } finally {
+            GameConfig.toolKeepDurability = before;
+        }
     }
 
     @Test

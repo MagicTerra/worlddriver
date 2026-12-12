@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A tool's wear is told as it happens, and a caller can keep a tool back.** A long dig or escape wore a
+  pickaxe from well above a tenth of its durability to broken inside one action, and the caller heard only
+  `tool.broke`. `tool.wearing` now comes the first tick the held tool is at or below `toolWearWarnFraction` of a
+  new one's durability (0.1 by default; once per hotbar slot and tool until it is mended or replaced), with the
+  points left. `toolKeepDurability` (0 by default: use a tool until it breaks) puts away a tool worn down to
+  that many points: digging picks another tool or the bare hand, and a mine that needs that kind of tool stops
+  with `blocked: ... needs a pickaxe`, saying the setting is why.
 - **Replies say what to do instead of leaving it to be guessed.** `mc.bot.mine` on one cell that the walk could
   not bring into reach said `is out of reach from where the walk ended (REACHED)`, though the walk had arrived
   and the trouble was a block in the line of sight; it now names the reason: too far (with the distance and the

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
 import net.magicterra.worlddriver.bot.BotBrain;
+import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.game.observe.EffectLedger;
 import net.magicterra.worlddriver.game.observe.TimeSnap;
 import net.magicterra.worlddriver.game.ui.ClientChatLog;
@@ -54,6 +55,9 @@ final class ClientEventDetector {
     private int evtMainhandDamage;
 
     private int evtMainhandMax;
+
+    /** Hotbar slot and item id of each worn tool tool.wearing has warned about, until it is mended or replaced. */
+    private final Set<String> evtWearWarned = new HashSet<>();
 
     // Advancement-earned detection (client-side, best-effort): completed advancement
     // ids seen so far; new ones emit. evtAdvInit seeds the first poll silently.
@@ -291,6 +295,7 @@ final class ClientEventDetector {
                         new EventCatalog.ToolBroke(evtMainhandId, evtMainhandDamage, evtMainhandMax));
             }
             ItemStack mh = pl.getMainHandItem();
+            warnWearing(pl, mh, at);
             if (!mh.isEmpty() && mh.isDamageableItem()) {
                 evtMainhandId = BuiltInRegistries.ITEM.getKey(mh.getItem()).toString();
                 evtMainhandDamage = mh.getDamageValue();
@@ -344,6 +349,30 @@ final class ClientEventDetector {
             } catch (Throwable ignored) {
                 /* mapping/AT differences — never break ticks */
             }
+        }
+    }
+
+    /**
+     * Send tool.wearing the first tick the held tool is at or below {@link GameConfig#toolWearWarnFraction} of its
+     * durability: a long dig or escape can wear a tool from well above that to broken in one action, so the warning
+     * comes as it happens rather than in the next action's result.
+     */
+    private void warnWearing(
+            net.minecraft.client.player.LocalPlayer pl, ItemStack held, net.minecraft.core.BlockPos at) {
+        if (GameConfig.toolWearWarnFraction <= 0 || held.isEmpty() || !held.isDamageableItem()) {
+            return;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+        int slot = pl.getInventory().selected;
+        String key = slot + "|" + id;
+        int left = held.getMaxDamage() - held.getDamageValue();
+        if (left > held.getMaxDamage() * GameConfig.toolWearWarnFraction) {
+            evtWearWarned.remove(key); // mended, or a fresh tool in the slot
+            return;
+        }
+        if (evtWearWarned.add(key)) {
+            brain.emit(
+                    EventCatalog.TOOL_WEARING, at, new EventCatalog.ToolWearing(id, left, held.getMaxDamage(), slot));
         }
     }
 

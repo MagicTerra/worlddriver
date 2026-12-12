@@ -109,6 +109,15 @@ public final class GameConfig {
     public static volatile boolean placeWaitsForUseDelay = GameSettings.DEFAULTS.placeWaitsForUseDelay();
 
     /**
+     * A tool worn down to this many points is no longer picked to dig, so a caller can keep a tool whole to repair or
+     * to finish a job with; 0 keeps nothing back.
+     */
+    public static volatile int toolKeepDurability = GameSettings.DEFAULTS.toolKeepDurability();
+
+    /** The fraction of a tool's durability at which {@code tool.wearing} warns, once per held tool. */
+    public static volatile double toolWearWarnFraction = GameSettings.DEFAULTS.toolWearWarnFraction();
+
+    /**
      * Max yaw degrees/tick for the {@link #cameraSlew} clamp. 30°/tick ≈ 600°/s → a 180° turn takes ~6 ticks (~0.3 s):
      * smooth on stream yet responsive.
      */

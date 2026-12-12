@@ -484,7 +484,7 @@ The newest event's seq, as a decimal string. Pass it as the cursor of mc.observe
 
 ### `mc.observe.eventsSince`
 
-The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, entity.hurt, item.spawn, item.merge, item.taken, item.gone, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, smelt.ended, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
+The events after cursor, oldest first, at most limit of them. Only the newest 4096 events are kept, so a cursor older than that gets what is left. The driver's own types are block.break, block.place, block.fill, entity.death, entity.hurt, item.spawn, item.merge, item.taken, item.gone, player.join, player.leave, chat.message, world.restore, command.result, wait.done, condition.met, player.death, player.hurt, player.vitals, player.breath, player.fire, player.inWall, player.enteredWater, player.enteredLava, time.phase, item.pickup, tool.broke, tool.wearing, smelt.ended, advancement, screen.autoClosed, client.message, client.actionBar, client.title, duskExposed, cornered, threat.appeared, route.blocked, route.detour, route.exposed; whatever mc.events emit names comes too. After an action, returnEvents on the action saves this round trip. Needs a server.
 
 - Params: `EventsSinceParams` (may be omitted); reply: `EventPage`
 - Effects: snapshot_read
@@ -991,6 +991,8 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `mouseYield` | `boolean` | `true` |  |
 | `mouseYieldHud` | `boolean` | `true` |  |
 | `keepTickingUnfocused` | `boolean` | `true` |  |
+| `toolKeepDurability` | integer 0–2031 | `0` | Remaining durability at which a tool is put away instead of used: digging picks another tool or the bare hand, and a mine that needs that kind of tool stops. 0 uses a tool until it breaks. |
+| `toolWearWarnFraction` | number 0–1 | `0.1` | Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; 0 sends none. |
 
 ## Events
 
@@ -1025,6 +1027,7 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `time.phase` | `TimePhaseEvent` | info | The day moved to another phase: day, sunset, night or sunrise. |
 | `item.pickup` | `ItemPickupEvent` | info | The client's inventory gained items. |
 | `tool.broke` | `ToolBrokeEvent` | warning | The main-hand tool broke. |
+| `tool.wearing` | `ToolWearingEvent` | warning | The main-hand tool wore down to the toolWearWarnFraction setting's share of its durability; sent once for a tool in a hotbar slot until it is mended or replaced. |
 | `smelt.ended` | `SmeltEndedEvent` | notice | A furnace a smelt with leave loaded stopped cooking; pos is the furnace. Only where the server runs in the same game: a client joined to a remote server cannot see into a furnace. |
 | `advancement` | `AdvancementEvent` | info | The client's player completed an advancement. |
 | `screen.autoClosed` | `ScreenAutoClosedEvent` | info | A screen that blocked the bot's movement was closed for it. |
@@ -3177,6 +3180,10 @@ interface SettingValues {
     mouseYieldHud?: boolean;
     /** @default true */
     keepTickingUnfocused?: boolean;
+    /** Remaining durability at which a tool is put away instead of used: digging picks another tool or the bare hand, and a mine that needs that kind of tool stops. 0 uses a tool until it breaks. @default 0 */
+    toolKeepDurability?: number;
+    /** Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; 0 sends none. @default 0.1 */
+    toolWearWarnFraction?: number;
 }
 type SettingsControl = 'paused' | 'debugFly';
 type SettingsParams =
@@ -4960,6 +4967,13 @@ interface ItemPickupEvent {
     total: number;
 }
 interface ToolBrokeEvent { id: string; damage: number; maxDamage: number; }
+interface ToolWearingEvent {
+    id: string;
+    /** Points left: about one block dug or one hit each, more with Unbreaking. */
+    durability: number;
+    maxDamage: number;
+    hotbarSlot: number;
+}
 type SmeltEnd = 'done' | 'noFuel' | 'gone';
 interface SmeltEndedEvent {
     /** done: the ingredient is all cooked. noFuel: ingredient is left and the fire is out with no fuel. gone: the furnace is no longer there. */

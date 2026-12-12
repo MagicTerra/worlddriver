@@ -81,7 +81,19 @@ public record GameSettings(
         @Default("20.0") double cameraPitchSlewDegPerTick,
         @Default("true") boolean mouseYield,
         @Default("true") boolean mouseYieldHud,
-        @Default("true") boolean keepTickingUnfocused) {
+        @Default("true") boolean keepTickingUnfocused,
+
+        @Doc("Remaining durability at which a tool is put away instead of used: digging picks another tool or the "
+                + "bare hand, and a mine that needs that kind of tool stops. 0 uses a tool until it breaks.")
+        @Default("0")
+        @Range(min = 0, max = 2031)
+        int toolKeepDurability,
+
+        @Doc("Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for "
+                + "the held tool; 0 sends none.")
+        @Default("0.1")
+        @Range(min = 0, max = 1)
+        double toolWearWarnFraction) {
 
     public static final GameSettings DEFAULTS =
             ApiTypes.record(GameSettings.class).decode(new JsonObject());

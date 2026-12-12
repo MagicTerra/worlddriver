@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.game.body;
 
+import net.magicterra.worlddriver.config.GameConfig;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -24,6 +25,10 @@ public final class ToolPick {
      */
     public static boolean better(
             ItemStack candidate, float speed, boolean correct, ItemStack best, float bestSpeed, boolean bestCorrect) {
+        // A kept tool is out of play: anything else beats it, the bare hand included, and it beats nothing.
+        if (kept(candidate) || kept(best)) {
+            return !kept(candidate);
+        }
         if (correct != bestCorrect) {
             return correct;
         }
@@ -38,6 +43,13 @@ public final class ToolPick {
             return speed > bestSpeed;
         }
         return wears(best) && !wears(candidate);
+    }
+
+    /** Whether {@code s} is a tool worn down to {@link GameConfig#toolKeepDurability}, which is put away, not used. */
+    public static boolean kept(ItemStack s) {
+        return GameConfig.toolKeepDurability > 0
+                && wears(s)
+                && s.getMaxDamage() - s.getDamageValue() <= GameConfig.toolKeepDurability;
     }
 
     private static boolean wears(ItemStack s) {

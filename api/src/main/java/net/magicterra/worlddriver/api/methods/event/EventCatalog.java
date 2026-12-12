@@ -177,6 +177,13 @@ public final class EventCatalog {
     public static final Entry<ToolBroke> TOOL_BROKE =
             entry("tool.broke", ApiTypes.record(ToolBroke.class), Level.WARNING, "The main-hand tool broke.");
 
+    public static final Entry<ToolWearing> TOOL_WEARING = entry(
+            "tool.wearing",
+            ApiTypes.record(ToolWearing.class),
+            Level.WARNING,
+            "The main-hand tool wore down to the toolWearWarnFraction setting's share of its durability; sent once"
+                    + " for a tool in a hotbar slot until it is mended or replaced.");
+
     public static final Entry<SmeltEnded> SMELT_ENDED = entry(
             "smelt.ended",
             ApiTypes.record(SmeltEnded.class),
@@ -545,6 +552,17 @@ public final class EventCatalog {
             @ResourceId String id,
             @Range(min = 0) int damage,
             @Range(min = 0) int maxDamage) {}
+
+    /** The {@code tool.wearing} payload: the held tool, the points it has left, and a new one's. */
+    @Named("ToolWearingEvent")
+    public record ToolWearing(
+            @ResourceId String id,
+
+            @Doc("Points left: about one block dug or one hit each, more with Unbreaking.") @Range(min = 0)
+            int durability,
+
+            @Range(min = 1) int maxDamage,
+            @Range(min = 0, max = 8) int hotbarSlot) {}
 
     /** The {@code advancement} payload: the completed advancement's id. */
     @Named("AdvancementEvent")
