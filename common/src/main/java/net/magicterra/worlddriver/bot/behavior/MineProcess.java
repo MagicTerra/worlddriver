@@ -40,6 +40,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -123,6 +124,9 @@ public final class MineProcess implements BotProcess, Navigating {
 
     /** Largest vein the route counts; a bigger one already holds more than a mine order usually wants. */
     private static final int VEIN_MAX_BLOCKS = 32;
+
+    /** Walks closer than this are the same walk; they are sums of whole and half blocks and diagonals. */
+    private static final double WALK_TIE = 1.0e-6;
 
     /** Horizontal reach of the walk ranking around the bot, in blocks. */
     private static final int WALK_RANK_RADIUS = 20;
@@ -626,7 +630,9 @@ public final class MineProcess implements BotProcess, Navigating {
      */
     private void beginBreaking(Body a, Equipment equipment, Level lvl) {
         equipment.selectTool(currentTarget);
-        a.aimAtBlock(currentTarget);
+        if (a.turnTowardBlock(currentTarget)) {
+            a.aimAtBlock(currentTarget);
+        }
         breakingTicks = 0;
         offCrosshairTicks = 0;
         breakStartId = currentBlockId(lvl);
@@ -768,10 +774,7 @@ public final class MineProcess implements BotProcess, Navigating {
                     "exposed but still cannot be broken ⇒ out of reach, and standing still cannot close the distance");
             return;
         }
-        a.aimAtBlock(currentTarget);
-        blocks.breakHold(true);
-        blocks.continueDestroy(currentTarget);
-        if (crosshairWaitRanOut(a, p, lvl)) {
+        if (!driveDig(a) || crosshairWaitRanOut(a, p, lvl)) {
             return;
         }
 
@@ -832,6 +835,24 @@ public final class MineProcess implements BotProcess, Navigating {
             retireTarget("still unbroken after " + breakingTicks + "t of mining (limit "
                     + ControlConfig.breakTimeoutTicks + "t)");
         }
+    }
+
+    /**
+     * Aim exactly at {@link #currentTarget} and drive this tick's dig on it, once the camera has turned to within one
+     * slew step of it; until then turn one step with the dig let go and answer false. The exact aim alone drew as a
+     * jump of a hundred degrees and more between neighbours. The turn costs nothing while it spends the post-break
+     * cooldown, which counts down only under a held attack and never starts a dig.
+     */
+    private boolean driveDig(Body a) {
+        if (!a.turnTowardBlock(currentTarget)) {
+            blocks.breakHold(false);
+            blocks.burnDigCooldown(currentTarget);
+            return false;
+        }
+        a.aimAtBlock(currentTarget);
+        blocks.breakHold(true);
+        blocks.continueDestroy(currentTarget);
+        return true;
     }
 
     /**
@@ -1726,7 +1747,7 @@ public final class MineProcess implements BotProcess, Navigating {
                 }
             }
         }
-        found = nearest == null || nearest.isEmpty() ? found : rankByWalk(lvl, foot, nearest);
+        found = nearest == null || nearest.isEmpty() ? found : rankByWalk(lvl, p, foot, nearest);
         if (found != null) {
             return found;
         }
@@ -1800,10 +1821,10 @@ public final class MineProcess implements BotProcess, Navigating {
     }
 
     /** The next target among {@code candidates}: by the vein route when that is on, else by the walk to it. */
-    private Target rankByWalk(Level lvl, BlockPos foot, List<Target> candidates) {
+    private Target rankByWalk(Level lvl, Player p, BlockPos foot, List<Target> candidates) {
         return BehaviorConfig.mineRouteByVeins
-                ? firstOfShortestRoute(lvl, foot, candidates)
-                : nearestByWalk(lvl, foot, candidates);
+                ? firstOfShortestRoute(lvl, p, foot, candidates)
+                : nearestByWalk(lvl, p, foot, candidates);
     }
 
     /**
@@ -1817,7 +1838,7 @@ public final class MineProcess implements BotProcess, Navigating {
      * nearest that, and ended with a walk round the whole block to a vein a person would simply have left: two of
      * twelve were spare, and which two decides the walk.
      */
-    private Target firstOfShortestRoute(Level lvl, BlockPos foot, List<Target> candidates) {
+    private Target firstOfShortestRoute(Level lvl, Player p, BlockPos foot, List<Target> candidates) {
         int wanted = desiredQty - broken;
         List<Set<BlockPos>> veins = new ArrayList<>();
         Set<BlockPos> stands = new HashSet<>();
@@ -1831,7 +1852,7 @@ public final class MineProcess implements BotProcess, Navigating {
         double bestWalk = Double.MAX_VALUE;
         for (int s = 0; s < candidates.size(); s++) {
             double walk = routeWalk(lvl, foot, s, wanted, candidates, veins, stands, walks);
-            if (walk < bestWalk) {
+            if (walk < Double.MAX_VALUE && walksBetter(p, walk, candidates.get(s), bestWalk, best)) {
                 bestWalk = walk;
                 best = candidates.get(s);
             }
@@ -1907,7 +1928,7 @@ public final class MineProcess implements BotProcess, Navigating {
      * diagonals only past two open sides. A candidate whose stand it does not reach keeps its place behind every one it
      * does; when it reaches none, the nearest-first order stands.
      */
-    private Target nearestByWalk(Level lvl, BlockPos foot, List<Target> candidates) {
+    private Target nearestByWalk(Level lvl, Player p, BlockPos foot, List<Target> candidates) {
         Set<BlockPos> stands = new HashSet<>();
         for (Target t : candidates) {
             stands.add(t.stand());
@@ -1917,12 +1938,31 @@ public final class MineProcess implements BotProcess, Navigating {
         double bestWalk = dist.getOrDefault(best.stand(), Double.MAX_VALUE);
         for (Target t : candidates) {
             double walk = dist.getOrDefault(t.stand(), Double.MAX_VALUE);
-            if (walk < bestWalk) {
+            if (walk < Double.MAX_VALUE && walksBetter(p, walk, t, bestWalk, best)) {
                 bestWalk = walk;
                 best = t;
             }
         }
         return best;
+    }
+
+    /**
+     * Whether {@code candidate}, {@code walk} away, beats {@code best}: a shorter walk, or the same walk and a smaller
+     * turn of the view. Every block in reach of one stand is the same walk, and taking them in scan order swung the
+     * camera from one side to the other and back between neighbours.
+     */
+    private static boolean walksBetter(Player p, double walk, Target candidate, double bestWalk, Target best) {
+        if (best == null || walk < bestWalk - WALK_TIE) {
+            return true;
+        }
+        return walk <= bestWalk + WALK_TIE && turnTo(p, candidate.block()) < turnTo(p, best.block());
+    }
+
+    /** Degrees between the view of {@code p} this tick and the line from its eye to the centre of {@code block}. */
+    private static double turnTo(Player p, BlockPos block) {
+        Vec3 view = p.getViewVector(1f);
+        Vec3 toBlock = Vec3.atCenterOf(block).subtract(p.getEyePosition()).normalize();
+        return Math.toDegrees(Math.acos(Mth.clamp(view.dot(toBlock), -1.0, 1.0)));
     }
 
     /**

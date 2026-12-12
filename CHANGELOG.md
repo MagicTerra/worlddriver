@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-13
+
+- **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
+  slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
+  70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at
+  the slew rate (`cameraSlewDegPerTick`, `cameraPitchSlewDegPerTick`) until the rest of the turn fits in one step,
+  then aims exactly; the turn spends the post-break dig cooldown, so a turn of up to five steps costs no time. Of
+  targets the same walk away, a mine now takes the one needing the smallest turn first, where it had taken them in
+  scan order and swung from one side to the other and back.
+
 ## 2026-12-12
 
 - **Smelting can spread over several furnaces.** A smelt always took the nearest furnace in reach, so 49 raw

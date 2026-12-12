@@ -146,6 +146,11 @@ public final class Actuate {
         }
 
         @Override
+        public boolean turnTowardBlock(BlockPos cell) {
+            return real.turnTowardBlock(cell);
+        }
+
+        @Override
         public BlockPos lookingAtBlock() {
             return real.lookingAtBlock();
         }

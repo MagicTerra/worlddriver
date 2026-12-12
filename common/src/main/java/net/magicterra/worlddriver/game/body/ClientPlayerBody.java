@@ -190,6 +190,11 @@ public final class ClientPlayerBody implements Body, Equipment, Attack, BlockInt
     }
 
     @Override
+    public boolean turnTowardBlock(BlockPos cell) {
+        return BotInteract.turnTowardBlock(player, cell);
+    }
+
+    @Override
     public BlockPos lookingAtBlock() {
         return mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult br ? br.getBlockPos() : null;
     }

@@ -16,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
@@ -459,6 +460,46 @@ public final class BotInteract {
      * the dig is refused until the caller moves or clears the way.
      */
     public static void aimAtBlockSnap(LocalPlayer p, BlockPos block) {
+        HandVerbs.turn(p, blockAim(p, block));
+        // Functional exact aim: vanilla's use-item pass / interaction raycasts off
+        // the crosshair, so this snap must NOT be rate-limited by the global camera
+        // slew (a lagged crosshair would mine/click the wrong block). Exempt this one
+        // tick — see LookController. Cosmetic aims (synthetic placement, look-down)
+        // do NOT call this, so they stay smoothed.
+        LookController.requestSnap();
+    }
+
+    /**
+     * One camera-slew step toward the aim {@link #aimAtBlockSnap} takes on {@code block}; true, without turning, once
+     * the rest of the turn fits in one step or the slew is off. The snap exists so the crosshair is exactly on the
+     * block on the tick the dig starts, and for a turn of a hundred degrees or more it drew as a jump; a turn taken
+     * this way first leaves the snap no bigger than any slewed turn.
+     */
+    public static boolean turnTowardBlock(LocalPlayer p, BlockPos block) {
+        if (!GameConfig.cameraSlew) {
+            return true;
+        }
+        float[] aim = blockAim(p, block);
+        float yawLeft = Mth.wrapDegrees(aim[0] - p.getYRot());
+        float pitchLeft = aim[1] - p.getXRot();
+        float yawStep = GameConfig.cameraSlewDegPerTick;
+        float pitchStep = GameConfig.cameraPitchSlewDegPerTick;
+        if (Math.abs(yawLeft) <= yawStep && Math.abs(pitchLeft) <= pitchStep) {
+            return true;
+        }
+        // Added to the current yaw rather than written as the aim's own number, which differs from it by whole turns.
+        HandVerbs.turn(p, new float[] {
+            p.getYRot() + Mth.clamp(yawLeft, -yawStep, yawStep),
+            p.getXRot() + Mth.clamp(pitchLeft, -pitchStep, pitchStep)
+        });
+        return false;
+    }
+
+    /**
+     * The yaw and pitch that put the crosshair on {@code block}: at its centre, or, under
+     * {@link GameConfig#digOnlyUnderCrosshair} with the centre hidden, at a point of it the eye can see.
+     */
+    private static float[] blockAim(LocalPlayer p, BlockPos block) {
         Vec3 eye = p.getEyePosition();
         Vec3 centre = Vec3.atCenterOf(block);
         Vec3 point =
@@ -472,17 +513,10 @@ public final class BotInteract {
                 && Math.abs(centre.y - eye.y) > 0.5) {
             // Within this radius of the column a vertical ray still lands on the block's face, so the yaw is free;
             // see GameConfig.aimOverheadKeepsYaw for why it must not follow the drift.
-            HandVerbs.turn(p, new float[] {p.getYRot(), centre.y > eye.y ? -90f : 90f});
-        } else {
-            Vec3 at = point == null ? centre : point;
-            BotUtil.aimAt(p, at.x, at.y, at.z);
+            return new float[] {p.getYRot(), centre.y > eye.y ? -90f : 90f};
         }
-        // Functional exact aim: vanilla's use-item pass / interaction raycasts off
-        // the crosshair, so this snap must NOT be rate-limited by the global camera
-        // slew (a lagged crosshair would mine/click the wrong block). Exempt this one
-        // tick — see LookController. Cosmetic aims (synthetic placement, look-down)
-        // do NOT call this, so they stay smoothed.
-        LookController.requestSnap();
+        Vec3 at = point == null ? centre : point;
+        return HandVerbs.anglesTo(eye, at.x, at.y, at.z);
     }
 
     /** Efficiency as this level's registry has it, or null for a data pack without the vanilla enchantment. */

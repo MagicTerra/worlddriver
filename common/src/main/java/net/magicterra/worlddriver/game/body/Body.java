@@ -169,6 +169,15 @@ public interface Body {
     void aimAtBlock(BlockPos cell);
 
     /**
+     * Turn the look one camera-slew step toward the aim {@link #aimAtBlock} would take on {@code cell}; true once the
+     * remaining turn fits in one step, so the snap that follows is no bigger than an ordinary slewed turn. A body with
+     * no camera to slew answers true at once.
+     */
+    default boolean turnTowardBlock(BlockPos cell) {
+        return true;
+    }
+
+    /**
      * The block the player's crosshair/look currently points at, or {@code null}. Client reads {@code mc.hitResult};
      * server raycasts from the eye along the view vector. Used by processes that gate an action on what they're aiming
      * at (e.g. bbox-fill only breaking cells inside its region).
