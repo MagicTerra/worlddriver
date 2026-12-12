@@ -55,6 +55,9 @@ public final class LavaProximityEscape {
     /** A walk to water within the largest radius takes about a hundred ticks; past this it is not getting there. */
     private static final int MAX_QUENCH_TICKS = 200;
 
+    /** How far, along either horizontal axis, a bot in lava looks for a dry cell to swim to. */
+    private static final int SHORE_RADIUS = 6;
+
     private boolean active;
 
     private int linger;
@@ -129,7 +132,8 @@ public final class LavaProximityEscape {
             reset("clear");
             return false;
         }
-        if (++episodeTicks > MAX_EPISODE_TICKS) {
+        // A bot still in the lava has nothing better to hand the keys to, and a swim out of a lake can outlast the cap.
+        if (++episodeTicks > MAX_EPISODE_TICKS && !p.isInLava()) {
             reset("episode-cap");
             return false;
         }
@@ -143,6 +147,20 @@ public final class LavaProximityEscape {
     /** Face directly away from the last sighted lava cell and hold forward; always drives, so always true. */
     private boolean walkAway(Body body, Level level, LivingEntity p) {
         Vec3 me = p.position();
+        if (p.isInLava()) {
+            // In a lake every cardinal is lava, and the away-vector from the bot's own cell is no direction at all:
+            // head for the nearest dry cell instead, swimming through the lava to it.
+            BlockPos shore = towardShore(level, p.blockPosition(), SHORE_RADIUS);
+            if (shore != null) {
+                double sx = shore.getX() + 0.5 - me.x;
+                double sz = shore.getZ() + 0.5 - me.z;
+                p.setYRot((float) Math.toDegrees(Math.atan2(-sx, sz)));
+                p.setXRot(0f);
+                body.commandMove(0f, 1f);
+                body.commandJump(true);
+                return true;
+            }
+        }
         double dx = 0;
         double dz = 0;
         if (lastLava != null) {
@@ -337,6 +355,49 @@ public final class LavaProximityEscape {
             }
         }
         return null;
+    }
+
+    /**
+     * The first cell to swim to on the shortest way from {@code foot}, in lava, to a dry cell within {@code radius}
+     * blocks horizontally, or null when there is none. The way passes through lava; it moves one cardinal cell at a
+     * time, level, up one with room overhead, or down one; it ends in a cell the player fits, clear of lava, on a
+     * floor.
+     */
+    private static BlockPos towardShore(Level level, BlockPos foot, int radius) {
+        Map<BlockPos, BlockPos> firstStep = new HashMap<>();
+        Queue<BlockPos> open = new ArrayDeque<>();
+        firstStep.put(foot, foot);
+        open.add(foot);
+        while (!open.isEmpty()) {
+            BlockPos at = open.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos side = at.relative(d);
+                if (Math.abs(side.getX() - foot.getX()) > radius || Math.abs(side.getZ() - foot.getZ()) > radius) {
+                    continue;
+                }
+                for (BlockPos next : new BlockPos[] {side, side.above(), side.below()}) {
+                    boolean climbing = next.getY() > at.getY();
+                    if (firstStep.containsKey(next)
+                            || !swimmable(level, next)
+                            || (climbing && level.getBlockState(at.above(2)).blocksMotion())) {
+                        continue;
+                    }
+                    BlockPos first = at.equals(foot) ? next : firstStep.get(at);
+                    if (fits(level, next) && standable(level, next)) {
+                        return first;
+                    }
+                    firstStep.put(next, first);
+                    open.add(next);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The player's two cells at {@code feet} are free of anything solid; lava is no bar. */
+    private static boolean swimmable(Level level, BlockPos feet) {
+        return !level.getBlockState(feet).blocksMotion()
+                && !level.getBlockState(feet.above()).blocksMotion();
     }
 
     /** Where a step from {@code at} toward the column {@code side} ends: level, up one, or down one or two. */

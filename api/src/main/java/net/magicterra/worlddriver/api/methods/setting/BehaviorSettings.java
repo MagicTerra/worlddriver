@@ -197,7 +197,9 @@ public record BehaviorSettings(
         @Doc("Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma).") @Default("false")
         boolean contactDamageEscape,
 
-        @Doc("Walk away from flowing lava close by, and into water when still burning.") @Default("false")
+        @Doc("Walk away from flowing lava close by, swim out of lava to the nearest dry cell, and into water when "
+                + "still burning.")
+        @Default("false")
         boolean lavaProximityEscape,
 
         @Doc("Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there "

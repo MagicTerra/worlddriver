@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A bot in a lava lake swims for the shore.** `lavaProximityEscape` walked away from the lava cell nearest the
+  body, which for a body in the middle of a lake is its own cell and no direction at all; with every side lava it
+  pushed east, into whatever lay there. In lava it now swims to the nearest dry cell within six blocks, through
+  the lava, jumping as it goes, and the four-second cap on an escape no longer hands the keys back while the body
+  is still in lava.
 - **The run from a creeper backs down a tunnel instead of swinging in place.** The reflex chose a straight heading
   afresh each tick and tested only the two cells along it, so in a one-wide tunnel that turned one cell behind
   the body no heading passed but the one back at the creeper, and the run swung between that and the wall until

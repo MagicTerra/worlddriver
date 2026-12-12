@@ -403,6 +403,35 @@ class ReflexTest {
     }
 
     /**
+     * In a lava lake walled on three sides, the bot swims to the one shore, two cells west, through the lava. Its own
+     * cell gave no direction away and every side was lava or wall, so the escape pushed east into the wall until the
+     * bot died.
+     */
+    @Test
+    void lavaEscapeSwimsAcrossALakeToItsShore(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 16) Plot plot, TestReporter reporter) {
+        Settings.pin(game).set("lavaProximityEscape", true).set("lavaEscapeWaterRadius", 0);
+        plot.fill(-6, -2, -5, 6, 4, 5, Blocks.STONE);
+        plot.fill(-4, 1, -1, 1, 3, 1, Blocks.AIR);
+        plot.fill(-1, -1, -1, 1, 0, 1, Blocks.LAVA); // the lake, two deep, walled east, north and south
+        SceneBot bot = SceneBot.spawn(game, plot, 1, 0, 0);
+        bot.onServer(p -> {
+            p.getAbilities().invulnerable = true; // the scene asks where it swims, not whether it lives
+            p.onUpdateAbilities();
+            return null;
+        });
+        BlockPos inLava = plot.at(1, 0, 0);
+        double[] run = burnAndRun(game, bot, inLava, 100);
+        boolean stillInLava = game.onServer(s -> bot.player().isInLava());
+        reporter.publishEntry("inLava/x/z", run[0] + SLASH + run[4] + SLASH + run[5]);
+        assertTrue(run[0] > 0, "the bot was never in the lava");
+        assertTrue(
+                !stillInLava && run[4] < -1.5,
+                "after 100 ticks the bot was " + (stillInLava ? "still in the lava" : "out of the lava") + " at x "
+                        + run[4] + " from its cell, short of the shore two cells west");
+    }
+
+    /**
      * Stand the bot in {@code inLava} and tick it {@code ticks} times. Answers 1/0 for: it was in lava, it ended in
      * water, it ended burning; then the tick its fire went out (-1 if it did not) and its final x and z relative to the
      * cell.
