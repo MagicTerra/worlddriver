@@ -42,6 +42,9 @@ public final class SearchPhase {
      */
     private static final int REFUSALS_LOGGED = 8;
 
+    /** One game tick of wall time. */
+    private static final long TICK_NANOS = 50_000_000L;
+
     /** The rations and latches that stop a search from repeating itself; see {@link SearchGovernors}. */
     public final SearchGovernors gov = new SearchGovernors();
 
@@ -311,6 +314,21 @@ public final class SearchPhase {
         return null;
     }
 
+    /**
+     * The slice a tick may spend, scaled by the wall time since the previous slice began. A client that falls behind
+     * runs up to ten ticks before its next frame; given a full slice each, a 30 ms slice held frames 0.44 s apart for
+     * as long as a search ran, which only deepened the lag. Paced, a burst shares one tick's worth. An unbounded slice
+     * (scenes that measure whole searches) is left alone.
+     */
+    private static long pacedToWallTime(Route.SegmentCommit seg, long now, long want) {
+        long since = now - seg.sliceStartedAt;
+        seg.sliceStartedAt = now;
+        if (want >= Long.MAX_VALUE / TICK_NANOS || since >= TICK_NANOS || since < 0) {
+            return want;
+        }
+        return want * since / TICK_NANOS;
+    }
+
     /** Advance any in-flight search by one tick-slice; true when it has finished. */
     private static boolean advanceSearch(Navigator nav) {
         // Advance any in-flight search by one tick-slice so a big search never
@@ -336,6 +354,7 @@ public final class SearchPhase {
             long want = idleNoPath
                     ? Math.max(ControlConfig.pathfinderSliceMs, ControlConfig.pathfinderIdleSliceMs)
                     : ControlConfig.pathfinderSliceMs;
+            want = pacedToWallTime(nav.route.seg, sb, want);
             long slice =
                     Math.max(1, want - FrameSearchPump.takeSpentMs()); // less what frames spent: see FrameSearchPump
             searchDone = nav.route.seg.activeSearch.advance(slice);

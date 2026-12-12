@@ -210,7 +210,8 @@ public final class ControlConfig {
     /**
      * Per-tick compute slice (ms) for the time-sliced A* search. The Navigator advances an in-flight search by at most
      * this much each client tick, so a big search spreads over frames instead of blocking the render thread in one go
-     * (no stutter). The total search is still bounded by
+     * (no stutter). The slice is paced to wall time, so ticks a lagging client runs back to back share one slice
+     * instead of taking one each. The total search is still bounded by
      * {@link PlanningConfig#pathfinderMaxNodes}/{@link PlanningConfig#pathfinderMaxMs}. ~6 ms keeps a tick well under
      * one 16 ms frame.
      */

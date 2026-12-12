@@ -116,6 +116,12 @@ public final class Route {
         private int frontierWaitTicks; // bounded retries re-searching at a loaded-chunk frontier before giving up
         // (pathfinderFrontierCommit)
 
+        /**
+         * When the last tick slice began, in {@link System#nanoTime()}; 0 before the first. Kept across
+         * {@link #reset()} because what it paces is this thread's time, which a new plan does not give back.
+         */
+        long sliceStartedAt;
+
         void reset() {
             activeSearch = null;
             pathBestEffort = false;

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A long path search no longer freezes the client for most of a second.** A search gets a slice of each
+  client tick, and a client that falls behind runs up to ten ticks before drawing again. With a 30 ms slice
+  each, a 1.5 s search held frames about 0.44 s apart for as long as it ran, which looked like the game freezing
+  whenever a mine or goto planned a long way. Slices are now paced to wall time, so ticks run in a burst share one
+  tick's slice and the frames keep coming.
 - **A use says where it looked and what its ray met.** A bucket that did nothing in a stream left a caller
   guessing whether it aimed wrong or stood wrong. `mc.bot.useItem` now answers the eye position, view and
   whether the eye was under water at the click (`eye`), and, for an item whose use casts a ray (buckets, a glass
