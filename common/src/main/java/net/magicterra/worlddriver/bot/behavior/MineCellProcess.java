@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.behavior;
 
+import java.util.Locale;
 import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
@@ -7,9 +8,11 @@ import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.game.body.BlockInteraction;
+import net.magicterra.worlddriver.game.body.BlockSight;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -24,6 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class MineCellProcess implements BotProcess, Navigating {
     /** Ten seconds of holding the dig: obsidian with a diamond pickaxe takes about nine. */
     static final int DIG_BUDGET_TICKS = 200;
+
+    /** A player's block reach, for a body that is not a player. */
+    private static final double DEFAULT_REACH = 4.5;
 
     private final BlockPos target;
 
@@ -108,7 +114,12 @@ public final class MineCellProcess implements BotProcess, Navigating {
             }
             walking = false;
             if (!hands.canBreak(target)) {
-                return fail(st, target.toShortString() + " is out of reach from where the walk ended (" + s + ")");
+                double reach = a.entity() instanceof Player p ? p.blockInteractionRange() : DEFAULT_REACH;
+                return fail(
+                        st,
+                        target.toShortString() + " cannot be broken from where the walk ended ("
+                                + s.name().toLowerCase(Locale.ROOT) + "): "
+                                + BlockSight.whyHidden(a.entity(), target, reach));
             }
         }
         if (++digTicks > DIG_BUDGET_TICKS) {

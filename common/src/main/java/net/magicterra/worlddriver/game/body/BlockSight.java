@@ -2,6 +2,8 @@ package net.magicterra.worlddriver.game.body;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Locale;
+import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -46,6 +48,38 @@ public final class BlockSight {
      */
     public static Vec3 visiblePoint(Entity viewer, BlockPos block, double reach) {
         return visiblePointFrom(viewer, viewer.getEyePosition(), block, reach);
+    }
+
+    /**
+     * Why no point of {@code block} shows to {@code viewer}'s eye within {@code reach}, in words a caller can act on:
+     * too far, or the view blocked by a named block at a named cell, or every face covered.
+     */
+    public static String whyHidden(Entity viewer, BlockPos block, double reach) {
+        Level level = viewer.level();
+        Vec3 eye = viewer.getEyePosition();
+        Vec3 centre = Vec3.atCenterOf(block);
+        double far = eye.distanceTo(centre) - Math.sqrt(3) / 2;
+        if (far > reach) {
+            return String.format(Locale.ROOT, "it is %.1f blocks from the eye, past the reach of %.1f", far, reach);
+        }
+        boolean exposed = false;
+        for (Direction d : Direction.values()) {
+            if (!level.getBlockState(block.relative(d)).isSolidRender(level, block.relative(d))) {
+                exposed = true;
+                break;
+            }
+        }
+        if (!exposed) {
+            return "every face of it is covered by solid blocks";
+        }
+        BlockHitResult hit =
+                level.clip(new ClipContext(eye, centre, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, viewer));
+        if (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(block)) {
+            BlockPos in = hit.getBlockPos();
+            return "the view of it is blocked by " + RegistryIds.blockId(level.getBlockState(in)) + " at "
+                    + in.toShortString();
+        }
+        return "no part of it shows to the eye from here";
     }
 
     /**

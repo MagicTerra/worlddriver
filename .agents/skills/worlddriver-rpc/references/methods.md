@@ -1398,6 +1398,7 @@ interface CancelParams {
     process?: ProcessName;
 }
 type WidthBias = 'left' | 'right';
+type Direction = 'forward' | 'back' | 'left' | 'right' | 'north' | 'south' | 'east' | 'west' | 'up' | 'down';
 type Travel = 'walk' | 'fly' | 'walkWithoutElytra' | 'mover';
 interface PlanAdoption {
     planId: string;
@@ -1460,10 +1461,14 @@ type LookHoldEnd = 'ticks' | 'targetGone';
 type UseHoldEnd = 'ticks' | 'consumed' | 'screen';
 type ActionResult =
     | { kind: 'clearArea';
+        /** The box's lowest corner on every axis, whichever way a tunnel ran. */
         from: BlockPosition;
+        /** The box's highest corner on every axis. */
         to: BlockPosition;
         /** The bias a horizontal tunnel was cut with. */
         widthBias?: WidthBias;
+        /** The way a tunnel ran from the body, a turning word resolved to a compass direction: from and to alone do not say it. */
+        direction?: Direction;
     }
     | { kind: 'goto';
         /** For display only; its wording is not a format to parse. */
@@ -1589,7 +1594,6 @@ type CancelResponse =
         /** With bot_unavailable: what stops the bot from acting now, when the driver can tell. */
         unready?: Unready;
     };
-type Direction = 'forward' | 'back' | 'left' | 'right' | 'north' | 'south' | 'east' | 'west' | 'up' | 'down';
 type Region =
     | { kind: 'box'; from: BlockPosition; to: BlockPosition; }
     | { kind: 'tunnel';
@@ -1622,10 +1626,14 @@ interface ClearAreaParams {
 }
 type ClearAreaSummary =
     | { kind: 'clearArea';
+        /** The box's lowest corner on every axis, whichever way a tunnel ran. */
         from: BlockPosition;
+        /** The box's highest corner on every axis. */
         to: BlockPosition;
         /** The bias a horizontal tunnel was cut with. */
         widthBias?: WidthBias;
+        /** The way a tunnel ran from the body, a turning word resolved to a compass direction: from and to alone do not say it. */
+        direction?: Direction;
     };
 type ClearAreaAction =
     | { state: 'running';

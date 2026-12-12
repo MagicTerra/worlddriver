@@ -311,7 +311,7 @@ public final class SmeltProcess implements BotProcess {
 
     private void init(Body a, Player p, Level lvl) {
         if (!RegistryIds.registered(BuiltInRegistries.ITEM, input)) {
-            fail("unknown item: " + input);
+            fail("unknown item: " + input + RegistryIds.didYouMean(BuiltInRegistries.ITEM, input));
             return;
         }
         int have = countInInventory(p, input);

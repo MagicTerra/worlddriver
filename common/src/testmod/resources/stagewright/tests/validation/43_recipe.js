@@ -64,6 +64,18 @@ test("43_recipe", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                 t.assertTrue(allUseStick, "every result consumes a stick");
             });
 
+            ScriptTest.run("43_recipe: an unknown item names the ids it likely meant", function (t) {
+                var e = null;
+                try {
+                    Driver.invoke("mc.recipe.resolve", { target: "minecraft:bed", count: 1 });
+                } catch (err) {
+                    e = err;
+                }
+                t.assertTrue(e !== null, "minecraft:bed is refused");
+                var said = e.issues[0].message;
+                t.assertTrue(/did you mean minecraft:\w+_bed/.test(said), "offers a bed: " + said);
+            });
+
             ScriptTest.run("43_recipe: two logs make a wooden sword and the table it needs", function (t) {
                 // One log's four planks cover the sword's two and its stick's two; the other makes the table.
                 var r = Driver.invoke("mc.recipe.resolve", {

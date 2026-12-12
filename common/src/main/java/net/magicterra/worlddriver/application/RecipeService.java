@@ -230,8 +230,11 @@ public final class RecipeService implements RecipeApi {
      */
     private <T> CompletionStage<T> withPlanContext(PlanParams p, CallContext ctx, PlanBody<T> body) {
         String target = p.target();
-        if (!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(target))) {
-            throw ApiException.invalidParam("/target", ApiIssue.Code.INVALID_VALUE, "unknown item: " + target);
+        if (!RegistryIds.registered(BuiltInRegistries.ITEM, target)) {
+            throw ApiException.invalidParam(
+                    "/target",
+                    ApiIssue.Code.INVALID_VALUE,
+                    "unknown item: " + target + RegistryIds.didYouMean(BuiltInRegistries.ITEM, target));
         }
         ServerLevel level = api.level();
         return api.requireServerHop()

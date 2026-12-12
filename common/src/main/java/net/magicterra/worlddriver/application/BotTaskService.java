@@ -41,6 +41,7 @@ import net.magicterra.worlddriver.api.methods.bot.MoveContracts.FollowParams;
 import net.magicterra.worlddriver.api.methods.bot.MoveContracts.RunAwayParams;
 import net.magicterra.worlddriver.api.methods.bot.MoveContracts.SleepParams;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
 import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
@@ -287,7 +288,9 @@ final class BotTaskService implements BotTaskApi {
             }
             ClearAreaGeometry.Cells cells = fixedBox;
             Optional<WidthBias> used = Optional.empty();
+            Optional<CommonTypes.Direction> ran = Optional.empty();
             if (p.target() instanceof Tunnel t) {
+                ran = Optional.of(t.direction().against(CommonTypes.Direction.compass(body.getYRot())));
                 WidthBias bias = t.widthBias()
                         .orElse("right".equals(BotConfig.tunnelWidthBias) ? WidthBias.RIGHT : WidthBias.LEFT);
                 if (!t.direction().vertical()) {
@@ -313,7 +316,8 @@ final class BotTaskService implements BotTaskApi {
             BlockPos from = new BlockPos((int) cells.x0(), (int) cells.y0(), (int) cells.z0());
             BlockPos to = new BlockPos((int) cells.x1(), (int) cells.y1(), (int) cells.z1());
             return BodyTaskStarter.Start.reporting(
-                    VerbOrders.fill(from, to, fillId, filterFrom), new Summary(position(from), position(to), used));
+                    VerbOrders.fill(from, to, fillId, filterFrom),
+                    new Summary(position(from), position(to), used, ran));
         });
     }
 

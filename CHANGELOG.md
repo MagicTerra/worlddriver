@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **Replies say what to do instead of leaving it to be guessed.** `mc.bot.mine` on one cell that the walk could
+  not bring into reach said `is out of reach from where the walk ended (REACHED)`, though the walk had arrived
+  and the trouble was a block in the line of sight; it now names the reason: too far (with the distance and the
+  reach), the view blocked by a named block at a named cell, or every face covered. An unknown item id, in
+  `mc.bot.holdItem`/`useItem`, `mc.bot.craft`, `mc.bot.smelt` and the recipe plans, now ends with the ids it most
+  likely meant (`minecraft:bed` offers `minecraft:white_bed` and its colours). `mc.bot.clearArea`'s result now
+  says which way a tunnel ran (`direction`), since `from` and `to` are only the box's lowest and highest corners.
 - **A smelt loads the count it was given.** The load shift-clicked one bag stack into the furnace, so 40 asked of
   a stack of 49 loaded 49, while the result still said 40; it never drew on a second stack either. It now loads
   exactly `count` from as many stacks as that takes (up to the slot's 64), and the result's `count` says how many

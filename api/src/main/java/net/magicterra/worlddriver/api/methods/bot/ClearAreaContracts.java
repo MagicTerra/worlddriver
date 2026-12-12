@@ -151,9 +151,15 @@ public final class ClearAreaContracts {
     /** The box actually worked, and for a horizontal tunnel the bias it was cut with. */
     @Variant("clearArea")
     public record Summary(
+            @Doc("The box's lowest corner on every axis, whichever way a tunnel ran.")
             BlockPosition from,
-            BlockPosition to,
+
+            @Doc("The box's highest corner on every axis.") BlockPosition to,
 
             @Doc("The bias a horizontal tunnel was cut with.")
-            Optional<WidthBias> widthBias) {}
+            Optional<WidthBias> widthBias,
+
+            @Doc("The way a tunnel ran from the body, a turning word resolved to a compass direction: from and to"
+                    + " alone do not say it.")
+            Optional<Direction> direction) {}
 }

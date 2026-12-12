@@ -135,6 +135,7 @@ class ClearAreaContractsTest {
                                 new Summary(
                                         new BlockPosition(10, 64, 21),
                                         new BlockPosition(10, 65, 32),
+                                        Optional.empty(),
                                         Optional.empty())),
                         false))
                 .getAsJsonObject();

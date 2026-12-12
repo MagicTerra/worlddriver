@@ -15,6 +15,7 @@ import net.magicterra.worlddriver.game.body.Menus;
 import net.magicterra.worlddriver.game.body.Stations;
 import net.magicterra.worlddriver.game.observe.ItemCounts;
 import net.magicterra.worlddriver.game.observe.RecipeResolver;
+import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -250,7 +251,7 @@ public final class CraftProcess implements BotProcess {
             return;
         }
         if (targetItem() == Items.AIR) {
-            fail(p, "unknown item: " + target);
+            fail(p, "unknown item: " + target + RegistryIds.didYouMean(BuiltInRegistries.ITEM, target));
             return;
         }
         Map<String, Integer> have = ItemCounts.bag(p);

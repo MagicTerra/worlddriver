@@ -104,7 +104,9 @@ final class BodyInteractions {
     private static Item item(String id, String field) {
         return RegistryIds.lookup(BuiltInRegistries.ITEM, id)
                 .orElseThrow(() -> ApiException.invalidParam(
-                        field, ApiIssue.Code.INVALID_VALUE, "no item " + id + " in this game"));
+                        field,
+                        ApiIssue.Code.INVALID_VALUE,
+                        "no item " + id + " in this game" + RegistryIds.didYouMean(BuiltInRegistries.ITEM, id)));
     }
 
     static ImmediateResponse useItem(Bot host, InteractContracts.UseParams p) {
