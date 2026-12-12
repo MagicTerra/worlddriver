@@ -181,8 +181,8 @@ public final class EventCatalog {
             "tool.wearing",
             ApiTypes.record(ToolWearing.class),
             Level.WARNING,
-            "The main-hand tool wore down to the toolWearWarnFraction setting's share of its durability; sent once"
-                    + " for a tool in a hotbar slot until it is mended or replaced.");
+            "The main-hand tool wore down to the larger of the toolWearWarnFraction share of its durability and"
+                    + " toolWearWarnUses points; sent once for a tool in a hotbar slot until it is mended or replaced.");
 
     public static final Entry<SmeltEnded> SMELT_ENDED = entry(
             "smelt.ended",

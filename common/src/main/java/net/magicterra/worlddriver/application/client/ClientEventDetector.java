@@ -353,20 +353,24 @@ final class ClientEventDetector {
     }
 
     /**
-     * Send tool.wearing the first tick the held tool is at or below {@link GameConfig#toolWearWarnFraction} of its
-     * durability: a long dig or escape can wear a tool from well above that to broken in one action, so the warning
-     * comes as it happens rather than in the next action's result.
+     * Send tool.wearing the first tick the held tool is at or below {@link GameConfig#toolWearWarnAt}: a long dig or
+     * escape can wear a tool from well above that to broken in one action, so the warning comes as it happens rather
+     * than in the next action's result.
      */
     private void warnWearing(
             net.minecraft.client.player.LocalPlayer pl, ItemStack held, net.minecraft.core.BlockPos at) {
-        if (GameConfig.toolWearWarnFraction <= 0 || held.isEmpty() || !held.isDamageableItem()) {
+        if (held.isEmpty() || !held.isDamageableItem()) {
+            return;
+        }
+        double warnAt = GameConfig.toolWearWarnAt(held.getMaxDamage());
+        if (warnAt < 0) {
             return;
         }
         String id = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
         int slot = pl.getInventory().selected;
         String key = slot + "|" + id;
         int left = held.getMaxDamage() - held.getDamageValue();
-        if (left > held.getMaxDamage() * GameConfig.toolWearWarnFraction) {
+        if (left > warnAt) {
             evtWearWarned.remove(key); // mended, or a fresh tool in the slot
             return;
         }

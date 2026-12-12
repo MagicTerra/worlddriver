@@ -992,7 +992,8 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `mouseYieldHud` | `boolean` | `true` |  |
 | `keepTickingUnfocused` | `boolean` | `true` |  |
 | `toolKeepDurability` | integer 0–2031 | `0` | Remaining durability at which a tool is put away instead of used: digging picks another tool or the bare hand, and a mine that needs that kind of tool stops. 0 uses a tool until it breaks. |
-| `toolWearWarnFraction` | number 0–1 | `0.1` | Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; 0 sends none. |
+| `toolWearWarnFraction` | number 0–1 | `0.1` | Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; the warning comes at whichever of this and toolWearWarnUses leaves more. 0 turns this part off. |
+| `toolWearWarnUses` | integer 0–2031 | `20` | Remaining durability, in points, at or below which tool.wearing is sent once for the held tool, so a short-lived tool warns while it still has some uses left; the warning comes at whichever of this and toolWearWarnFraction leaves more. With both 0, none is sent. |
 
 ## Events
 
@@ -1027,7 +1028,7 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `time.phase` | `TimePhaseEvent` | info | The day moved to another phase: day, sunset, night or sunrise. |
 | `item.pickup` | `ItemPickupEvent` | info | The client's inventory gained items. |
 | `tool.broke` | `ToolBrokeEvent` | warning | The main-hand tool broke. |
-| `tool.wearing` | `ToolWearingEvent` | warning | The main-hand tool wore down to the toolWearWarnFraction setting's share of its durability; sent once for a tool in a hotbar slot until it is mended or replaced. |
+| `tool.wearing` | `ToolWearingEvent` | warning | The main-hand tool wore down to the larger of the toolWearWarnFraction share of its durability and toolWearWarnUses points; sent once for a tool in a hotbar slot until it is mended or replaced. |
 | `smelt.ended` | `SmeltEndedEvent` | notice | A furnace a smelt with leave loaded stopped cooking; pos is the furnace. Only where the server runs in the same game: a client joined to a remote server cannot see into a furnace. |
 | `advancement` | `AdvancementEvent` | info | The client's player completed an advancement. |
 | `screen.autoClosed` | `ScreenAutoClosedEvent` | info | A screen that blocked the bot's movement was closed for it. |
@@ -3182,8 +3183,10 @@ interface SettingValues {
     keepTickingUnfocused?: boolean;
     /** Remaining durability at which a tool is put away instead of used: digging picks another tool or the bare hand, and a mine that needs that kind of tool stops. 0 uses a tool until it breaks. @default 0 */
     toolKeepDurability?: number;
-    /** Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; 0 sends none. @default 0.1 */
+    /** Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for the held tool; the warning comes at whichever of this and toolWearWarnUses leaves more. 0 turns this part off. @default 0.1 */
     toolWearWarnFraction?: number;
+    /** Remaining durability, in points, at or below which tool.wearing is sent once for the held tool, so a short-lived tool warns while it still has some uses left; the warning comes at whichever of this and toolWearWarnFraction leaves more. With both 0, none is sent. @default 20 */
+    toolWearWarnUses?: number;
 }
 type SettingsControl = 'paused' | 'debugFly';
 type SettingsParams =

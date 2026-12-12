@@ -117,6 +117,9 @@ public final class GameConfig {
     /** The fraction of a tool's durability at which {@code tool.wearing} warns, once per held tool. */
     public static volatile double toolWearWarnFraction = GameSettings.DEFAULTS.toolWearWarnFraction();
 
+    /** Points of durability left at which {@code tool.wearing} warns, so a short-lived tool is not warned too late. */
+    public static volatile int toolWearWarnUses = GameSettings.DEFAULTS.toolWearWarnUses();
+
     /**
      * Max yaw degrees/tick for the {@link #cameraSlew} clamp. 30°/tick ≈ 600°/s → a 180° turn takes ~6 ticks (~0.3 s):
      * smooth on stream yet responsive.
@@ -191,4 +194,13 @@ public final class GameConfig {
     }
 
     private GameConfig() {}
+
+    /**
+     * Remaining durability at or below which a tool of {@code maxDamage} is warned about: the larger of the share and
+     * the count, because a tenth of a wooden pickaxe is gone in one short dig. Negative when neither warns.
+     */
+    public static double toolWearWarnAt(int maxDamage) {
+        double byShare = toolWearWarnFraction > 0 ? maxDamage * toolWearWarnFraction : -1;
+        return Math.max(byShare, toolWearWarnUses > 0 ? toolWearWarnUses : -1);
+    }
 }

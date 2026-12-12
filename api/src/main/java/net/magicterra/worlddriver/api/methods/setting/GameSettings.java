@@ -90,10 +90,18 @@ public record GameSettings(
         int toolKeepDurability,
 
         @Doc("Remaining durability, as a fraction of a new tool's, at or below which tool.wearing is sent once for "
-                + "the held tool; 0 sends none.")
+                + "the held tool; the warning comes at whichever of this and toolWearWarnUses leaves more. 0 turns "
+                + "this part off.")
         @Default("0.1")
         @Range(min = 0, max = 1)
-        double toolWearWarnFraction) {
+        double toolWearWarnFraction,
+
+        @Doc("Remaining durability, in points, at or below which tool.wearing is sent once for the held tool, so a "
+                + "short-lived tool warns while it still has some uses left; the warning comes at whichever of this "
+                + "and toolWearWarnFraction leaves more. With both 0, none is sent.")
+        @Default("20")
+        @Range(min = 0, max = 2031)
+        int toolWearWarnUses) {
 
     public static final GameSettings DEFAULTS =
             ApiTypes.record(GameSettings.class).decode(new JsonObject());
