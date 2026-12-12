@@ -268,9 +268,14 @@ public final class EffectEvents {
                         item.getId(), itemId(item), item.getItem().getCount(), Math.max(0, item.getAge())));
     }
 
-    /** Whether {@code item} is followed; the wrappers below skip their work otherwise. */
+    /**
+     * Whether {@code item} is followed; the wrappers below skip their work otherwise. Never on the client: in a
+     * single-player game the client's copy of an item has the server's id and runs the same hooks on the render thread,
+     * and its touch ending cleared the server's mid-pickup marker, so the server's own discard of the emptied stack
+     * read as a block taking it whole and failed the event's contract with a count of 0.
+     */
     public static boolean followed(ItemEntity item) {
-        return FOLLOWED.contains(item.getId());
+        return !item.level().isClientSide() && FOLLOWED.contains(item.getId());
     }
 
     /** {@code player} is about to touch {@code item}; returns the count before, or -1 when it is not followed. */
@@ -340,7 +345,10 @@ public final class EffectEvents {
 
     /** {@code entity} is being removed for {@code reason}; a followed item that left untaken is reported gone. */
     public static void removed(Entity entity, Entity.RemovalReason reason) {
-        if (!(entity instanceof ItemEntity item) || !FOLLOWED.remove(item.getId()) || explaining == item.getId()) {
+        if (!(entity instanceof ItemEntity item)
+                || !followed(item)
+                || !FOLLOWED.remove(item.getId())
+                || explaining == item.getId()) {
             return;
         }
         EffectLedger.ended(item.getId());

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **Picking up a followed item no longer crashes a single-player game.** The item hooks kept their state in
+  statics that the client's copy of each item, which carries the server's id, ran through on the render thread.
+  A client-side touch ending mid-pickup on the server made the server's own discard of the emptied stack look
+  like a block taking it whole, and that `item.taken` with a count of 0 failed its contract inside the player's
+  tick. The hooks now run on the server only, and an event whose payload breaks its contract is dropped with an
+  error in the log instead of thrown inside a tick.
 - **A failed walk says why, and a downward escape goes around what it cannot go through.** `goto` and every walk
   under it ended with `no path (expanded=N)` and nothing else; the message now goes on to say whether the goal cell
   is under water, in or over a hazard, or solid, whether the search gave up at its budget or tried everything it

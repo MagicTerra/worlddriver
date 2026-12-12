@@ -43,7 +43,11 @@ abstract class ItemEntityMixin {
     @WrapMethod(method = "hurt")
     @SuppressWarnings("PMD.UnusedPrivateMethod") // Mixin calls it in place of the method
     private boolean worlddriver$markTheDestruction(DamageSource source, float amount, Operation<Boolean> original) {
-        EffectEvents.beginItemHurt((ItemEntity) (Object) this);
+        ItemEntity self = (ItemEntity) (Object) this;
+        if (!EffectEvents.followed(self)) {
+            return original.call(source, amount);
+        }
+        EffectEvents.beginItemHurt(self);
         try {
             return original.call(source, amount);
         } finally {

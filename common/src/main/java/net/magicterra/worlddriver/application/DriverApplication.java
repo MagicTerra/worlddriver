@@ -1,5 +1,7 @@
 package net.magicterra.worlddriver.application;
 
+import static net.magicterra.worlddriver.config.Mod.LOG;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -23,6 +25,7 @@ import net.magicterra.worlddriver.api.methods.event.EventContracts;
 import net.magicterra.worlddriver.api.registry.ApiBatch;
 import net.magicterra.worlddriver.api.registry.ApiMethod;
 import net.magicterra.worlddriver.api.registry.ApiRegistry;
+import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.api.thread.ServerThreadGuard;
 import net.magicterra.worlddriver.api.thread.ServerThreadHop;
@@ -208,7 +211,31 @@ public final class DriverApplication implements DriverHost {
      */
     @Override
     public void emitExternal(String type, BlockPos pos, JsonValue data) {
-        emit(type, pos, data);
+        try {
+            emit(type, pos, data);
+        } catch (ApiException e) {
+            dropMalformed(type, e);
+        }
+    }
+
+    /**
+     * Encodes and appends, dropping an event whose payload breaks its own contract: these hooks run inside the game's
+     * tick, and a thrown contract check there crashes the server over a notification.
+     */
+    @Override
+    public <T> void emitExternal(EventCatalog.Entry<T> entry, BlockPos pos, T payload) {
+        JsonValue data;
+        try {
+            data = entry.encode(payload);
+        } catch (IllegalStateException e) {
+            dropMalformed(entry.type(), e);
+            return;
+        }
+        emitExternal(entry.type(), pos, data);
+    }
+
+    private static void dropMalformed(String type, RuntimeException e) {
+        LOG.error("[events] dropped a {} event whose payload breaks its contract", type, e);
     }
 
     /** Append a catalogued event, its payload encoded by the entry's own type. */
