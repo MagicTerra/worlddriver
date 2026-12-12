@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-13
 
+- **A mine fells a trunk taller than its reach from a pillar up the trunk's own column.** Cut from the ground, a
+  trunk of twelve logs stopped at the sixth with "no reachable target": the bot stood in the column it had cleared,
+  and the only stand for the next log was a pillar beside the trunk four blocks high at most. With blocks to build
+  with (carried ones first, the logs just cut last), the bot now builds straight up the cleared column to three
+  below the next log, cuts on from there, and digs the pillar out under its own feet when the logs are done; drops
+  from up the trunk are fetched where they land. Off by `allowPlace`.
 - **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
   slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
   70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at

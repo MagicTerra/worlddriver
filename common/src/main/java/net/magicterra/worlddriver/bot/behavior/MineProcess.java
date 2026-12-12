@@ -107,6 +107,9 @@ public final class MineProcess implements BotProcess, Navigating {
 
     private static final double PICKUP_INFLATE_Y = 0.5;
 
+    /** How far below a falling drop {@link #dropCell} looks for the floor it lands on. */
+    private static final int DROP_FALL_SCAN = 32;
+
     /** Half the player's width: how far a body's centre stays from the walls of a one-wide cell. */
     private static final double BODY_HALF_WIDTH = 0.3;
 
@@ -216,6 +219,19 @@ public final class MineProcess implements BotProcess, Navigating {
 
     /** Every block this mine broke toward its quota; a target beside one is followed past the vertical band. */
     private final Set<BlockPos> mined = new HashSet<>();
+
+    /** The pillar built up the column of a trunk cut from below; see {@link TrunkPillar}. */
+    private final TrunkPillar pillar = new TrunkPillar();
+
+    /** Whether the bot carries a block to build a pillar of, as of this tick. */
+    private boolean canBuildPillar;
+
+    /**
+     * Whether {@link #currentStand} hangs over an open trunk column, so the bot builds up to it ({@link TrunkPillar}).
+     * Only those: a stand one step up is entered in the air too, and stopped there to build, the bot was carried over
+     * its far edge.
+     */
+    private boolean climbsToStand;
 
     private int broken;
 
@@ -460,6 +476,8 @@ public final class MineProcess implements BotProcess, Navigating {
             return true;
         }
         Level lvl = p.level();
+        canBuildPillar = TrunkPillar.canBuild(p);
+        pillar.noteUnderFeet(p, lvl, mined);
         // Quota reached → switch to COLLECT instead of declaring done. The
         // old behaviour left the player wherever the last break completed,
         // so items that fell 2-3 blocks away (typical for trees: trunk
@@ -535,6 +553,11 @@ public final class MineProcess implements BotProcess, Navigating {
             case GOING -> tickGoing(a, w, st, p, lvl, equipment);
             case BREAKING -> tickBreaking(a, st, p, lvl);
             case COLLECT -> {
+                // The sweep after the last block starts at the foot of the pillar, which it would otherwise leave
+                // standing with the bot on top; the drops lie below it.
+                if (ownDropOrigin == null && pillar.tickTakeDown(a, blocks, equipment, p, lvl)) {
+                    return false;
+                }
                 return tickCollect(a, w, st, p, lvl);
             }
             default -> throw new IllegalStateException("mine phase " + phase + " has no tick");
@@ -584,7 +607,9 @@ public final class MineProcess implements BotProcess, Navigating {
         currentStand = t.stand;
         currentTargetClearing = t.clearing();
         st.mine.target = currentTarget;
-        navigator.start(new Goal.Block(t.stand));
+        BlockPos walkTo = TrunkPillar.approach(lvl, t.block, t.stand);
+        climbsToStand = !walkTo.equals(t.stand);
+        navigator.start(new Goal.Block(walkTo));
         phase = Phase.GOING;
         goingBestDist = Double.MAX_VALUE; // arm the no-progress watchdog
         goingStallTicks = 0;
@@ -608,17 +633,35 @@ public final class MineProcess implements BotProcess, Navigating {
             beginBreaking(a, equipment, lvl);
             return;
         }
+        if (climbsToStand && TrunkPillar.climbsTo(p, currentStand)) {
+            riseToStand(a, p, lvl, equipment);
+            return;
+        }
         Locomotor.Status s = navigator.tick(a, w);
         st.mine.pathLen = navigator.pathLen();
         st.mine.pathStep = navigator.pathStep();
         if (s == Locomotor.Status.FAILED) {
             onApproachFailed(st, p, lvl);
         } else if (s.ended()) {
-            beginBreaking(a, equipment, lvl);
+            // At the foot of a trunk column the walk is over and the climb is not; the next tick builds it.
+            if (!(climbsToStand && TrunkPillar.climbsTo(p, currentStand))) {
+                beginBreaking(a, equipment, lvl);
+            }
         } else if (currentStand != null) {
             watchApproachProgress(p);
             if (BehaviorConfig.mineHoldDigOnTheWay) {
                 blocks.burnDigCooldown(currentTarget);
+            }
+        }
+    }
+
+    /** GOING to a stand straight above the feet: build up to it ({@link TrunkPillar#tickRise}), then break. */
+    private void riseToStand(Body a, Player p, Level lvl, Equipment equipment) {
+        switch (pillar.tickRise(a, blocks, equipment, p, currentStand)) {
+            case ARRIVED -> beginBreaking(a, equipment, lvl);
+            case STUCK -> retireTarget("could not build up to its stand " + CellText.of(currentStand));
+            default -> {
+                // Still building.
             }
         }
     }
@@ -666,6 +709,7 @@ public final class MineProcess implements BotProcess, Navigating {
                 currentStand = clear.stand();
                 currentTargetClearing = true;
                 st.mine.target = currentTarget;
+                climbsToStand = false;
                 navigator.start(new Goal.Block(clear.stand()));
                 phase = Phase.GOING;
                 goingBestDist = Double.MAX_VALUE; // re-arm for the new (clearing) stand
@@ -797,7 +841,10 @@ public final class MineProcess implements BotProcess, Navigating {
                 // the trail is long enough that the drops have likely
                 // despawned anyway. Skip a cell that flooded with lava the
                 // moment we broke it — COLLECT must never path back into it.
-                if (!lavaTouching(lvl, currentTarget)) {
+                // Nor a cell above the head: its drop falls to the floor, and the sweep walked back up to the cell
+                // itself, building a pillar to every log it had cut from one.
+                if (!lavaTouching(lvl, currentTarget)
+                        && currentTarget.getY() <= p.blockPosition().getY() + 1) {
                     recentBreaks.addLast(currentTarget);
                     while (recentBreaks.size() > 8) {
                         recentBreaks.removeFirst();
@@ -822,7 +869,10 @@ public final class MineProcess implements BotProcess, Navigating {
                 // Fetch this block's drop now, while the bot stands at the hole it fell in. Left for the sweep
                 // after the quota, the drops of a vein lay one and two cells deep in holes the bot had walked away
                 // from, and the sweep ran out of time with half of them on the ground.
-                if (!startNextBlockInPlace(st, p, lvl, brokenCell)) {
+                if (pillar.contains(p.blockPosition().below())) {
+                    // Up a pillar the drop falls past the bot; the sweep after the pillar comes down takes it.
+                    phase = Phase.SEARCH;
+                } else if (!startNextBlockInPlace(st, p, lvl, brokenCell)) {
                     beginOwnDropPickup(brokenCell);
                 }
             } else if (broken >= desiredQty) {
@@ -1145,7 +1195,7 @@ public final class MineProcess implements BotProcess, Navigating {
         double bestD2 = Double.MAX_VALUE;
         AABB near = new AABB(origin, origin).inflate(OWN_DROP_RADIUS);
         for (ItemEntity it : lvl.getEntitiesOfClass(ItemEntity.class, near, ItemEntity::isAlive)) {
-            if (unreachableDrops.contains(blockPosOf(it))) {
+            if (unreachableDrops.contains(dropCell(lvl, it))) {
                 continue;
             }
             double d2 = it.distanceToSqr(origin);
@@ -1155,7 +1205,7 @@ public final class MineProcess implements BotProcess, Navigating {
             }
         }
         collectItem = best;
-        return best == null ? null : blockPosOf(best);
+        return best == null ? null : dropCell(lvl, best);
     }
 
     /**
@@ -1284,9 +1334,10 @@ public final class MineProcess implements BotProcess, Navigating {
      */
     private static Goal pickupGoal(Level lvl, ItemEntity item) {
         List<Goal> cells = new ArrayList<>();
-        BlockPos at = blockPosOf(item);
-        int lowY = (int) Math.floor(item.getY() - 1.8 - PICKUP_INFLATE_Y) + 1;
-        int highY = (int) Math.floor(item.getY() + item.getBbHeight() + PICKUP_INFLATE_Y);
+        BlockPos at = dropCell(lvl, item);
+        double itemY = Math.min(item.getY(), at.getY());
+        int lowY = (int) Math.floor(itemY - 1.8 - PICKUP_INFLATE_Y) + 1;
+        int highY = (int) Math.floor(itemY + item.getBbHeight() + PICKUP_INFLATE_Y);
         for (int y = lowY; y <= highY; y++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -1301,6 +1352,22 @@ public final class MineProcess implements BotProcess, Navigating {
             }
         }
         return cells.isEmpty() ? new Goal.Block(at) : new Goal.Composite(cells.toArray(Goal[]::new));
+    }
+
+    /**
+     * The cell a drop rests in, or for one still falling the cell it lands in: chased where it hung in the air, a log
+     * cut from up a trunk had the pickup build a pillar after it, one replan per cell it fell, and leave it standing.
+     */
+    private static BlockPos dropCell(Level lvl, ItemEntity item) {
+        BlockPos cell = blockPosOf(item);
+        if (item.onGround() || item.isInWater()) {
+            return cell;
+        }
+        int floor = Math.max(lvl.getMinBuildHeight(), cell.getY() - DROP_FALL_SCAN);
+        while (cell.getY() > floor && !lvl.getBlockState(cell.below()).blocksMotion()) {
+            cell = cell.below();
+        }
+        return cell;
     }
 
     /**
@@ -1464,7 +1531,7 @@ public final class MineProcess implements BotProcess, Navigating {
             ItemEntity bestItem = null;
             double bestD2 = Double.MAX_VALUE;
             for (var it : items) {
-                BlockPos cell = blockPosOf(it);
+                BlockPos cell = dropCell(lvl, it);
                 if (unreachableDrops.contains(cell)) {
                     continue; // the navigator already said no
                 }
@@ -1697,7 +1764,7 @@ public final class MineProcess implements BotProcess, Navigating {
         for (int i = 0; i < budget && found == null; i++) {
             scanned++;
             BlockPos bp = foot.offset(offsets[i]);
-            if (beyondDriftCap(bp) || blacklist.contains(bp)) {
+            if (beyondDriftCap(bp) || blacklist.contains(bp) || pillar.contains(bp)) {
                 continue;
             }
             BlockState bs = lvl.getBlockState(bp);
@@ -1911,7 +1978,10 @@ public final class MineProcess implements BotProcess, Navigating {
             BlockPos at = todo.poll();
             for (Direction d : Direction.values()) {
                 BlockPos n = at.relative(d);
-                if (!vein.contains(n) && !blacklist.contains(n) && isTarget(lvl.getBlockState(n))) {
+                if (!vein.contains(n)
+                        && !blacklist.contains(n)
+                        && !pillar.contains(n)
+                        && isTarget(lvl.getBlockState(n))) {
                     vein.add(n);
                     todo.add(n);
                 }
@@ -2258,6 +2328,13 @@ public final class MineProcess implements BotProcess, Navigating {
                 if (isLeaf(lvl.getBlockState(new BlockPos(block.getX(), y, block.getZ())))) {
                     return null;
                 }
+            }
+            // Up the trunk's own column, which the logs cut from below leave open, before any stand beside or on top
+            // of the log that a bot on the ground cannot reach: this pillar is taken down again (TrunkPillar), and the
+            // stand on top of the crown's last log was walked round and round until the log was retired.
+            BlockPos underStand = TrunkPillar.standBelow(lvl, block, foot, MAX_PILLAR_RISE, canBuildPillar);
+            if (underStand != null) {
+                return underStand;
             }
         }
         if (besideAndStandable(lvl, block, foot)) {

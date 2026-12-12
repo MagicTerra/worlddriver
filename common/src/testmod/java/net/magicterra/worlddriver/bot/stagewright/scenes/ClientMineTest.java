@@ -13,12 +13,14 @@ import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.GatherContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Baseline;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
@@ -42,6 +44,9 @@ class ClientMineTest {
 
     /** Two blocks of iron ore and their drops, with the turn between them, at a stone pickaxe's pace. */
     private static final int MINE_TICKS = 200;
+
+    /** Ten logs, a pillar up and down, and the drops; the server scene of twelve takes about five hundred. */
+    private static final int TRUNK_TICKS = 1600;
 
     @Test
     void clientMineTurnsToTheBlockBehind(
@@ -94,5 +99,64 @@ class ClientMineTest {
                         "the camera turned %.1f degrees in one tick, more than %.0f: it jumped to the block behind",
                         largest[0],
                         MAX_TURN_PER_TICK));
+    }
+
+    /**
+     * A trunk ten logs tall on the client's real player, whose blocks go down where its crosshair is: the pillar is
+     * built up the trunk's column, the logs out of reach from the ground are cut from its top, and it is dug out again.
+     */
+    @Test
+    void clientMineFellsATallTrunkFromAPillar(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 12, y = 20, z = 12) Plot plot,
+            TestReporter reporter) {
+        int floor = -9;
+        int height = 10;
+        plot.fill(-5, floor, -5, 5, floor, 5, Blocks.STONE);
+        plot.fill(-5, floor + 1, -5, 5, 9, 5, Blocks.AIR);
+        plot.fill(0, floor + 1, 0, 0, floor + height, 0, Blocks.OAK_LOG);
+        ClientRig rig = ClientRig.adopt(
+                game, client, player, Level.OVERWORLD, plot.at(2, floor + 1, 0), 90f, Baseline.COMPILED);
+        rig.settings().set("navigatorDebug", false);
+        rig.hold(new ItemStack(Items.STONE_AXE), new ItemStack(Items.DIRT, 16));
+        rig.sync(20);
+
+        Calls.started(
+                "mine a tall trunk",
+                rig.tasks()
+                        .mine(new GatherContracts.MineParams(
+                                SELF,
+                                List.of("minecraft:oak_log"),
+                                Optional.empty(),
+                                height,
+                                6,
+                                RouteContracts.PlacePolicy.ALLOW,
+                                List.of(),
+                                false,
+                                0)));
+        ClientRig.End end = rig.awaitIdle(TRUNK_TICKS, null);
+        rig.sync(10);
+        List<String> left = rig.onServer(p -> {
+            List<String> found = new java.util.ArrayList<>();
+            for (int y = floor + 1; y <= 9; y++) {
+                for (int x = -5; x <= 5; x++) {
+                    for (int z = -5; z <= 5; z++) {
+                        BlockPos cell = plot.at(x, y, z);
+                        if (!p.level().getBlockState(cell).isAir()) {
+                            found.add(cell.toShortString() + " "
+                                    + p.level().getBlockState(cell).getBlock());
+                        }
+                    }
+                }
+            }
+            return found;
+        });
+        double feetY = rig.feetY();
+        reporter.publishEntry("trunk.ticks", String.valueOf(end.ticks()));
+        game.check(end.ended(), "the mine did not finish within " + TRUNK_TICKS + " ticks: " + end.status());
+        game.check(left.isEmpty(), "logs or built blocks left standing: " + left);
+        game.check(feetY < plot.at(0, floor + 2, 0).getY(), "the player ended off the ground, feet at y " + feetY);
     }
 }
