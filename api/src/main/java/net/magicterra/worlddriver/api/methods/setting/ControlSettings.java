@@ -398,7 +398,8 @@ public record ControlSettings(
 
         @Default("true") boolean lethalEdgeBrake,
 
-        @Doc("At or below this HP the navigator suppresses sprint and keeps the lethal-edge sneak pin even across "
+        @Doc("At or below this HP the navigator suppresses sprint (except in mc.bot.runAway) and keeps the "
+                + "lethal-edge sneak pin even across "
                 + "PLANNED descents (residual momentum near a survivable-planned ledge is the killer at low HP); 0 "
                 + "disables.")
         @Default("6.0")

@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which on the rim of a cave was the whole run; a stride may now land after a drop of up to three blocks, and with
   no way down it walks along the same level (up to 16 cells, never back onto a cell it stood on) and tries again.
   When it does give up, it names what refused each direction.
+- **A run can be from an entity wherever it goes, and a flee sprints at low health.** `mc.bot.runAway` ran from
+  a fixed cell, so a creeper that followed was still at its heels when the run ended, and a caller re-running it
+  from the creeper's new cell led the bot 260 blocks with the creeper seven to nine behind. `entityId` (instead of
+  `from`) aims the run away from where that entity is, re-aimed as it moves, and ends once the body is `minDist`
+  from it or it is gone; the result adds `distance`, `entityId` and `gone`. At or below `lowHealthCareful` health
+  the walk drops the sprint, which in a flee kept a creeper level with the bot; a flee now sprints there, with the
+  ledge and lethal-drop rules still holding it back at a lip.
 - **A tool's wear is told as it happens, and a caller can keep a tool back.** A long dig or escape wore a
   pickaxe from well above a tenth of its durability to broken inside one action, and the caller heard only
   `tool.broke`. `tool.wearing` now comes the first tick the held tool is at or below the larger of

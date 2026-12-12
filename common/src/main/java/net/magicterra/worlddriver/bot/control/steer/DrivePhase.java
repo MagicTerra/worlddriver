@@ -1508,7 +1508,7 @@ public final class DrivePhase {
         // blocks, so ordinary walk/jump drift past the lip onto a deeper drop
         // kills. Below the threshold keep the sneak pin even across a planned
         // step-down: a pinned descent stalls and repaths (recoverable); a fall
-        // at 1-6 HP is not. Sprint is also suppressed below (same gate).
+        // at 1-6 HP is not. Sprint is also suppressed below (same gate, but for a flee).
         boolean lowHpCareful = ControlConfig.lowHealthCareful > 0 && p.getHealth() <= ControlConfig.lowHealthCareful;
         final boolean edgeBrake = lethalNear && (!plannedDescent || lowHpCareful);
         // Steep-descent SPRINT brake (NOT a sneak-pin): a survivable-but-deep drop in an
@@ -2120,13 +2120,16 @@ public final class DrivePhase {
         boolean poolRunOff = driveLatch.poolLeapAirborne
                 || (steppingOffWaterFall || steepDescentNear) && poolRunOff(nav, world, foot);
         boolean swimRise = swimUpSprint(world, p, foot, wp);
+        // A flee sprints at low health: walking, it never gains on a creeper at its heels, and the edge and lethal-drop
+        // vetoes below still hold the sprint back at a lip.
+        boolean lowHpWalk = lowHpCareful && !world.signals().fleeing;
         int sprintVeto = sprintVeto(
                 bridging,
                 steppingOffFall,
                 steppingOffWaterFall && !poolRunOff,
                 diagAscent && !leadJump && !diagSprint,
                 finalApproach(nav, p, wp, parkourEdge),
-                lowHpCareful,
+                lowHpWalk,
                 hazardAhead,
                 descendBrake,
                 lethalNear && !parkourEdge,

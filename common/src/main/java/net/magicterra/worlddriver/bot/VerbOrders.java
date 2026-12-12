@@ -73,6 +73,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -455,15 +456,31 @@ public final class VerbOrders {
         return new Start<>(e, () -> new MoveContracts.Explored(p.centerX(), p.centerZ(), p.maxChunks(), e.visited()));
     }
 
-    /** The order to run from a position, to at least the minimum distance. */
+    /** The order to run from a position, or from an entity wherever it goes, to at least the minimum distance. */
     public static Order<MoveContracts.RanAway> runAway(RunAwayParams p, LivingEntity self) {
-        BlockPos src = p.from()
-                .map(Positions::blockPos)
-                .orElseGet(() -> BlockPos.containing(self.getX(), self.getY(), self.getZ()));
-        BlockPosition from = position(src);
+        Integer id = p.entityId().orElse(null);
+        Entity chaser = id == null ? null : self.level().getEntity(id);
+        if (id != null && p.from().isPresent()) {
+            return new Refuse<>(RefusalReason.INVALID_WORLD_TARGET, "give from or entityId, not both");
+        }
+        if (id != null && (chaser == null || !chaser.isAlive())) {
+            return new Refuse<>(RefusalReason.INVALID_WORLD_TARGET, "no entity " + id + " alive to run from");
+        }
+        BlockPos src = chaser != null
+                ? chaser.blockPosition()
+                : p.from()
+                        .map(Positions::blockPos)
+                        .orElseGet(() -> BlockPos.containing(self.getX(), self.getY(), self.getZ()));
+        RunAwayProcess run = new RunAwayProcess(src, id == null ? -1 : id, p.minDist());
         return new Start<>(
-                new RunAwayProcess(src, p.minDist()),
-                () -> new MoveContracts.RanAway(from, p.minDist(), position(self.blockPosition())));
+                run,
+                () -> new MoveContracts.RanAway(
+                        position(run.from()),
+                        p.minDist(),
+                        position(self.blockPosition()),
+                        Math.max(0, Math.round(run.endDistance() * 10) / 10.0),
+                        p.entityId(),
+                        run.gone()));
     }
 
     /** With no usable elytra and {@code groundFallback}, a walk to {@code pos} rather than a refusal. */

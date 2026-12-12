@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.api.methods.bot.BuildContracts;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
 import net.magicterra.worlddriver.api.methods.bot.MoveContracts;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
@@ -27,9 +28,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -148,6 +151,93 @@ class ProcessTest {
                     "server runAway did not reach min flee distance: dist=" + dist + " (need " + minDist + ")");
             assertFalse(bot.busy(), "flee did not finish and go idle");
         });
+    }
+
+    /**
+     * A run from an entity is measured from where the entity is, not where it was: a creeper kept six blocks behind for
+     * two seconds holds the run going past ten blocks from its start, and the run ends ten blocks from where the
+     * creeper stops. At four health the flee still sprints; walking, a creeper at its heels never falls behind.
+     */
+    @Test
+    void serverFleeFromAChaser(Game game, @Plot.Centered @Plot.Size(64) Plot plot) {
+        Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false);
+        final int minDist = 10;
+        plot.fill(-31, 0, -31, 31, 0, 31, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        Creeper creeper = scriptedCreeper(game, plot, plot.at(-6, 1, 0));
+        String id = game.onServer(s -> bot.runAwayFrom(creeper.getId(), minDist).actionId());
+        int[] sprinted = {0};
+        int[] chased = {0};
+        game.await().within(40).as("the creeper keeps six blocks behind").until(() -> {
+            ServerPlayer fp = bot.player();
+            fp.setHealth(4f); // a fed body heals past the low-health line within the chase otherwise
+            bot.tick();
+            sprinted[0] += fp.isSprinting() ? 1 : 0;
+            Vec3 back = creeper.position().subtract(fp.position()).multiply(1, 0, 1);
+            Vec3 at = fp.position().add(back.normalize().scale(6));
+            creeper.setPos(at.x, fp.getY(), at.z);
+            return ++chased[0] >= 40;
+        });
+        boolean running = game.onServer(s -> bot.busy());
+        assertTrue(running, "the run ended with the creeper six blocks behind");
+        assertTrue(
+                sprinted[0] >= 20,
+                "the flee sprinted " + sprinted[0] + " of 40 ticks at four health with a creeper at its heels");
+        game.await().within(200).as("the run ends").until(() -> {
+            bot.tick();
+            return !bot.busy();
+        });
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        double apart = game.onServer(s -> bot.player().position().distanceTo(creeper.position()));
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof MoveContracts.RanAway r
+                        && r.distance() >= minDist
+                        && !r.gone()
+                        && r.entityId().equals(Optional.of(creeper.getId())),
+                "the run did not end ten blocks from where the creeper stood: " + ended);
+        assertTrue(apart >= minDist - 0.5, "the run ended " + apart + " blocks from the creeper");
+    }
+
+    /** A run from an entity that is gone ends there, and says so. */
+    @Test
+    void serverFleeEndsWhenTheChaserIsGone(Game game, @Plot.Centered @Plot.Size(32) Plot plot) {
+        Settings.pinUntimed(game).set(NAVIGATOR_DEBUG, false);
+        plot.fill(-15, 0, -15, 15, 0, 15, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        Creeper creeper = scriptedCreeper(game, plot, plot.at(-5, 1, 0));
+        String id = game.onServer(s -> bot.runAwayFrom(creeper.getId(), 30).actionId());
+        int[] ticks = {0};
+        game.await().within(10).as("the run starts").until(() -> {
+            bot.tick();
+            return ++ticks[0] >= 10;
+        });
+        game.runOnServer(s -> creeper.discard());
+        game.await().within(20).as("the run ends").until(() -> {
+            bot.tick();
+            return !bot.busy();
+        });
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof MoveContracts.RanAway r
+                        && r.gone()
+                        && r.distance() < 30,
+                "the run did not end, gone, when the creeper went: " + ended);
+    }
+
+    /** A creeper that stands where it is put and never swells, for a scene to move by hand. */
+    private static Creeper scriptedCreeper(Game game, Plot plot, BlockPos at) {
+        Creeper creeper = game.onServer(s -> {
+            Creeper c = new Creeper(EntityType.CREEPER, s.getLevel(plot.dimension()));
+            c.setNoAi(true);
+            c.setPersistenceRequired();
+            c.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            s.getLevel(plot.dimension()).addFreshEntity(c);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        return creeper;
     }
 
     /**

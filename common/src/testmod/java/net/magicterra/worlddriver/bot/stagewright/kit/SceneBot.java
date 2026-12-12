@@ -547,7 +547,15 @@ public final class SceneBot implements Bot {
         return started(
                 "run away from " + from.toShortString(),
                 () -> tasks().runAway(new MoveContracts.RunAwayParams(
-                        ref(), Optional.of(Targets.pos(from)), minDist, false, 0)));
+                        ref(), Optional.of(Targets.pos(from)), Optional.empty(), minDist, false, 0)));
+    }
+
+    /** Get at least {@code minDist} blocks away from entity {@code entityId}, wherever it goes. */
+    public Responses.ActionSnapshot<MoveContracts.RanAway> runAwayFrom(int entityId, int minDist) {
+        return started(
+                "run away from entity " + entityId,
+                () -> tasks().runAway(new MoveContracts.RunAwayParams(
+                        ref(), Optional.empty(), Optional.of(entityId), minDist, false, 0)));
     }
 
     /**

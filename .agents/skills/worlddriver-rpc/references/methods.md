@@ -861,7 +861,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `navigatorContinuationWaitsForChunks` | `boolean` | `true` | On a client, the continuation from a segment end waits (up to ten seconds) for the chunks around that end the client is still receiving, instead of planning to whatever edge of them has arrived. |
 | `pathfinderProgressive` | `boolean` | `true` | Progressive pathfinding: overlap search with movement — greedily march a safe coarse-direction stub (dry land + open water) toward the goal so the bot starts moving instantly instead of freezing while the big sliced A* runs. |
 | `lethalEdgeBrake` | `boolean` | `true` |  |
-| `lowHealthCareful` | number 0–20 | `6.0` | At or below this HP the navigator suppresses sprint and keeps the lethal-edge sneak pin even across PLANNED descents (residual momentum near a survivable-planned ledge is the killer at low HP); 0 disables. |
+| `lowHealthCareful` | number 0–20 | `6.0` | At or below this HP the navigator suppresses sprint (except in mc.bot.runAway) and keeps the lethal-edge sneak pin even across PLANNED descents (residual momentum near a survivable-planned ledge is the killer at low HP); 0 disables. |
 | `navigatorNoLaunchAtAdjacentBelowNode` | `boolean` | `true` |  |
 | `navigatorNoLaunchWithin` | `number` | `1.0` |  |
 | `navigatorDescentNodeHold` | `boolean` | `true` |  |
@@ -1565,7 +1565,16 @@ type ActionResult =
     | { kind: 'escape'; direction: Vertical; targetY: number; y: number; }
     | { kind: 'follow'; target: FollowTarget; radius: number; }
     | { kind: 'explore'; centerX: number; centerZ: number; maxChunks: number; visited: number; }
-    | { kind: 'runAway'; from: BlockPosition; minDist: number; at: BlockPosition; }
+    | { kind: 'runAway';
+        from: BlockPosition;
+        minDist: number;
+        at: BlockPosition;
+        /** Blocks between the body and what it ran from when it stopped. */
+        distance: number;
+        entityId?: number;
+        /** With entityId: the entity was dead or out of sight before the distance was reached. */
+        gone?: boolean;
+    }
     | { kind: 'sleep'; bed: BlockPosition; }
     | { kind: 'elytraFly'; mode: FlightMode; fireworks: boolean; }
     | { kind: 'combat';
@@ -2430,15 +2439,26 @@ type RosterResponse =
     };
 interface RunAwayParams {
     bot?: BotRef;
-    /** Omitted: where the body stands. */
+    /** Omitted: where the body stands, or the entity's cell with entityId. */
     from?: BlockPosition;
+    /** Run from this entity wherever it goes, instead of from: the run ends once the body is minDist from where the entity then is, or once it is gone. A creeper gives up the chase past 16 blocks. */
+    entityId?: number;
     minDist?: number;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
     awaitMs?: number;
 }
 type RunAwayResult =
-    | { kind: 'runAway'; from: BlockPosition; minDist: number; at: BlockPosition; };
+    | { kind: 'runAway';
+        from: BlockPosition;
+        minDist: number;
+        at: BlockPosition;
+        /** Blocks between the body and what it ran from when it stopped. */
+        distance: number;
+        entityId?: number;
+        /** With entityId: the entity was dead or out of sight before the distance was reached. */
+        gone?: boolean;
+    };
 type RunAwayAction =
     | { state: 'running';
         actionId: string;
@@ -2921,7 +2941,7 @@ interface SettingValues {
     pathfinderProgressive?: boolean;
     /** @default true */
     lethalEdgeBrake?: boolean;
-    /** At or below this HP the navigator suppresses sprint and keeps the lethal-edge sneak pin even across PLANNED descents (residual momentum near a survivable-planned ledge is the killer at low HP); 0 disables. @default 6.0 */
+    /** At or below this HP the navigator suppresses sprint (except in mc.bot.runAway) and keeps the lethal-edge sneak pin even across PLANNED descents (residual momentum near a survivable-planned ledge is the killer at low HP); 0 disables. @default 6.0 */
     lowHealthCareful?: number;
     /** @default true */
     navigatorNoLaunchAtAdjacentBelowNode?: boolean;

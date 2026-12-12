@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts.Route;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes.EntityId;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.ResourceId;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.shared.Responses.ActionResponse;
@@ -206,20 +207,44 @@ public final class MoveContracts {
 
     // ------------------------------------------------------------------ runAway
 
-    /** Parameters of {@code mc.bot.runAway}: the point to flee and how many blocks to put between it and the body. */
+    /**
+     * Parameters of {@code mc.bot.runAway}: the point or the entity to flee and how many blocks to put between it and
+     * the body.
+     */
     @Named("RunAwayParams")
     public record RunAwayParams(
             @Default("self") @BotRef String bot,
-            @Doc("Omitted: where the body stands.") Optional<BlockPosition> from,
+
+            @Doc("Omitted: where the body stands, or the entity's cell with entityId.")
+            Optional<BlockPosition> from,
+
+            @Doc("Run from this entity wherever it goes, instead of from: the run ends once the body is minDist from "
+                    + "where the entity then is, or once it is gone. A creeper gives up the chase past 16 blocks.")
+            Optional<@EntityId Integer> entityId,
+
             @Default("16") @Range(min = 4, max = 64) int minDist,
             @Doc(Responses.TEMPORARY) @Default("false") boolean temporary,
 
             @Default("0") @AwaitMs int awaitMs) {}
 
-    /** {@code at}: the cell it stopped in. */
+    /**
+     * {@code at}: the cell it stopped in; {@code from}: the cell it ran from, with {@code entityId} where that entity
+     * was last seen.
+     */
     @Variant("runAway")
     public record RanAway(
-            BlockPosition from, @Range(min = 4, max = 64) int minDist, BlockPosition at) {}
+            BlockPosition from,
+            @Range(min = 4, max = 64) int minDist,
+            BlockPosition at,
+
+            @Doc("Blocks between the body and what it ran from when it stopped.") @Range(min = 0)
+            double distance,
+
+            Optional<@EntityId Integer> entityId,
+
+            @Doc("With entityId: the entity was dead or out of sight before the distance was reached.")
+            @Default("false")
+            boolean gone) {}
 
     // ------------------------------------------------------------------ sleep
 
