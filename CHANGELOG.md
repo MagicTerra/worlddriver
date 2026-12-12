@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A craft plans with what its own steps leave over.** The recipe plan crafted each intermediate for the one
+  step that needed it and forgot the rest, so a wooden sword from two logs crafted planks three times (four for
+  the sword's two, four more for its stick's two, four for the table) and failed with `missing 1 x oak_log`. What
+  a step makes beyond its need is now on hand for the steps after it. `mc.bot.craft` also says plainly that
+  `count` is how many to hold, not how many to make, and that `crafted` is what it took to bring the bag up to it.
 - **A bot in a lava lake swims for the shore.** `lavaProximityEscape` walked away from the lava cell nearest the
   body, which for a body in the middle of a lake is its own cell and no direction at all; with every side lava it
   pushed east, into whatever lay there. In lava it now swims to the nearest dry cell within six blocks, through

@@ -64,6 +64,16 @@ test("43_recipe", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                 t.assertTrue(allUseStick, "every result consumes a stick");
             });
 
+            ScriptTest.run("43_recipe: two logs make a wooden sword and the table it needs", function (t) {
+                // One log's four planks cover the sword's two and its stick's two; the other makes the table.
+                var r = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:wooden_sword",
+                    count: 1,
+                    have: { "minecraft:oak_log": 2 },
+                });
+                t.assertEqual(r.missing.length, 0, "nothing missing: " + JSON.stringify(r.missing));
+            });
+
             ScriptTest.run("43_recipe: resolve diamond pickaxe — plan ordered, diamonds missing", function (t) {
                 // Give planks so only diamonds are unobtainable; exercises stick->pickaxe.
                 var r = Driver.invoke("mc.recipe.resolve", {

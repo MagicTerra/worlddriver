@@ -197,7 +197,11 @@ public final class GatherContracts {
             @Doc("The item to end up with, e.g. minecraft:wooden_pickaxe.") @ResourceId
             String item,
 
-            @Default("1") @Range(min = 1, max = 256) int count,
+            @Doc("How many of item to hold once done, not how many to make: what the bag already holds counts, so 2"
+                    + " with 1 in the bag crafts 1.")
+            @Default("1")
+            @Range(min = 1, max = 256)
+            int count,
 
             @Doc("Break a crafting table this craft placed and wait for it to reach the bag; by default it stays.")
             @Default("false")
@@ -223,9 +227,13 @@ public final class GatherContracts {
     @Variant("craft")
     public record Crafted(
             @ResourceId String item,
-            @Range(min = 1, max = 256) int count,
 
-            @Doc("Of item, what this craft made; the steps that made its ingredients are not counted.") @Range(min = 0)
+            @Doc("The count asked for: how many to hold.") @Range(min = 1, max = 256)
+            int count,
+
+            @Doc("Of item, what this craft made: enough to bring the bag up to count, or more when one craft yields"
+                    + " several; the steps that made its ingredients are not counted.")
+            @Range(min = 0)
             int crafted,
 
             @Doc("Of item, what the inventory holds now.") @Range(min = 0)

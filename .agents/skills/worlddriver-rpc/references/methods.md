@@ -1512,8 +1512,9 @@ type ActionResult =
     }
     | { kind: 'craft';
         item: string;
+        /** The count asked for: how many to hold. */
         count: number;
-        /** Of item, what this craft made; the steps that made its ingredients are not counted. */
+        /** Of item, what this craft made: enough to bring the bag up to count, or more when one craft yields several; the steps that made its ingredients are not counted. */
         crafted: number;
         /** Of item, what the inventory holds now. */
         held: number;
@@ -1760,6 +1761,7 @@ interface CraftParams {
     bot?: BotRef;
     /** The item to end up with, e.g. minecraft:wooden_pickaxe. */
     item: string;
+    /** How many of item to hold once done, not how many to make: what the bag already holds counts, so 2 with 1 in the bag crafts 1. */
     count?: number;
     /** Break a crafting table this craft placed and wait for it to reach the bag; by default it stays. */
     reclaim?: boolean;
@@ -1770,8 +1772,9 @@ interface CraftParams {
 type CraftResult =
     | { kind: 'craft';
         item: string;
+        /** The count asked for: how many to hold. */
         count: number;
-        /** Of item, what this craft made; the steps that made its ingredients are not counted. */
+        /** Of item, what this craft made: enough to bring the bag up to count, or more when one craft yields several; the steps that made its ingredients are not counted. */
         crafted: number;
         /** Of item, what the inventory holds now. */
         held: number;

@@ -187,6 +187,13 @@ public final class RecipeResolver {
             }
         }
         x.jobs().add(new Job(itemId, crafts, yield, chosen, station, fromParts));
+        // What the job makes beyond this branch's need is on hand for the branches after it: a log makes four planks,
+        // and a sword's two planks left two for its stick, which without this crafted a second log, and a third for
+        // the table.
+        int surplus = crafts * yield - remaining;
+        if (surplus > 0) {
+            have.merge(itemId, surplus, Integer::sum);
+        }
     }
 
     // === recipe selection ====================================================
