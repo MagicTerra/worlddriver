@@ -2,29 +2,48 @@ package net.magicterra.worlddriver.bot.arbitration;
 
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
+import java.util.List;
 import java.util.Locale;
 import net.magicterra.worlddriver.bot.behavior.BotState;
+import net.magicterra.worlddriver.bot.behavior.RetreatRoute;
 import net.magicterra.worlddriver.bot.behavior.StepAway;
+import net.magicterra.worlddriver.bot.world.SurvivalMath;
 import net.magicterra.worlddriver.bot.world.ThreatScanner;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.Body;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Phase B top-priority reflex — a creeper is close enough to be lethal, so sprint straight away from it. A creeper's
- * fuse is ~1.5 s; pathfinding away is too slow to plan, so this is a blunt immediate response (turn back to the
- * creeper, hold forward + sprint) rather than a planned route. Outbids everything except the water-bucket clutch. Gated
- * on {@link ArbitrationConfig#autoDodge}.
+ * Phase B top-priority reflex — a creeper is close enough to be lethal, so sprint away from it. A creeper's fuse is
+ * ~1.5 s, too short for the pathfinder, so the run walks a {@link RetreatRoute}: a few cells flooded from the body's
+ * own, never nearer the creeper, which follows a tunnel back the way it came. Outbids everything except the
+ * water-bucket clutch. Gated on {@link ArbitrationConfig#autoDodge}.
  */
 public final class PanicChain implements Chain {
 
     /** Every this many ticks of a run, one line saying where it heads and whether it moves. */
     private static final int LOG_EVERY = 4;
 
+    /** Ticks a retreat is walked before it is planned again from where the body then stands. */
+    private static final int REPLAN_TICKS = 20;
+
+    /** Horizontal distance from a cell's middle at which the body counts as on it. */
+    private static final double REACHED = 0.35;
+
     private int logTicks;
+
+    /** The cells this run walks; empty when it has none. */
+    private List<BlockPos> retreat = List.of();
+
+    /** Index into {@link #retreat} of the cell the body heads for. */
+    private int retreatStep;
+
+    /** Ticks since {@link #retreat} was planned. */
+    private int retreatAge;
 
     @Override
     public String name() {
@@ -51,11 +70,17 @@ public final class PanicChain implements Chain {
             body.releaseControls();
             return;
         }
-        // Sprinting straight away from a creeper is lethal if "away" runs off a
-        // cliff or into lava/deep water (death #7 sibling: the bot backed off a
-        // ledge). Take the heading closest to straight-away whose next 1-2 cells
-        // are walkable and non-lethal.
-        double[] heading = StepAway.heading(w, p, creeper.position(), 2, 180.0);
+        BlockPos next = nextRetreatCell(w, p, creeper);
+        if (next != null) {
+            BlockPos at = retreat.get(RetreatRoute.aim(w, p.position(), retreat, retreatStep));
+            run(body, p, creeper, at.getX() + 0.5 - p.getX(), at.getZ() + 0.5 - p.getZ());
+            body.commandJump(p.onGround() && next.getY() > p.getY() + 0.5);
+            return;
+        }
+        // No cell leads away (open ground beyond the flood's reach, or a dead end): the heading closest to
+        // straight away whose next cells are walkable and not lethal, never more than square to the creeper,
+        // since a run back at it is the one way sure to end in the blast.
+        double[] heading = StepAway.heading(w, p, creeper.position(), 2, 90.0);
         if (heading == null) {
             // Cornered: every heading steps into a lethal cell. Holding still and
             // eating the blast (a full-HP bot often survives a single creeper) beats
@@ -68,6 +93,55 @@ public final class PanicChain implements Chain {
             p.setXRot(0f);
             return;
         }
+        body.commandJump(false);
+        run(body, p, creeper, heading[0], heading[1]);
+    }
+
+    /**
+     * The next cell of the retreat this run walks, planned again only once it is walked, spent or blocked: a run that
+     * chose afresh every tick swung between two headings in a tunnel and went nowhere.
+     */
+    private BlockPos nextRetreatCell(WorldView w, LivingEntity p, Entity creeper) {
+        retreatAge++;
+        // Steering straight at a later cell crosses the ones between off their middles; standing in one counts.
+        BlockPos feet = p.blockPosition();
+        for (int i = retreat.size() - 1; i > retreatStep; i--) {
+            if (retreat.get(i).equals(feet)) {
+                retreatStep = i;
+                break;
+            }
+        }
+        while (retreatStep < retreat.size() && reached(p, retreat.get(retreatStep))) {
+            retreatStep++;
+        }
+        if (retreatStep >= retreat.size() || retreatAge > REPLAN_TICKS || !w.canStandAt(retreat.get(retreatStep))) {
+            retreat = RetreatRoute.from(
+                    w, p.blockPosition(), creeper.position(), SurvivalMath.survivableFall(p.getHealth()));
+            retreatStep = 0;
+            retreatAge = 0;
+            if (!retreat.isEmpty()) {
+                LOG.info(
+                        "[panic] retreat of {} cells from {} to {}, creeper at {}",
+                        retreat.size(),
+                        p.blockPosition().toShortString(),
+                        retreat.getLast().toShortString(),
+                        creeper.blockPosition().toShortString());
+            }
+        }
+        return retreatStep < retreat.size() ? retreat.get(retreatStep) : null;
+    }
+
+    /** On the cell: over its middle, and within a jump or a short drop of its floor. */
+    private static boolean reached(LivingEntity p, BlockPos cell) {
+        double dx = cell.getX() + 0.5 - p.getX();
+        double dz = cell.getZ() + 0.5 - p.getZ();
+        return dx * dx + dz * dz <= REACHED * REACHED && Math.abs(p.getY() - cell.getY()) <= 1.25;
+    }
+
+    /** Sprint along {@code heading}, a horizontal {x, z} of any length. */
+    private void run(Body body, LivingEntity p, Entity creeper, double towardX, double towardZ) {
+        double length = Math.max(1.0e-6, Math.sqrt(towardX * towardX + towardZ * towardZ));
+        double[] heading = {towardX / length, towardZ / length};
         p.setYRot(StepAway.yawOf(heading));
         p.setXRot(0f);
         body.commandForward(1f);
@@ -92,11 +166,13 @@ public final class PanicChain implements Chain {
         if (body != null) {
             body.releaseControls();
         }
+        retreat = List.of();
     }
 
     @Override
     public void onResume() {
-        // Stateless between bids: nothing to restore.
+        // A retreat planned before the interruption starts from where the body no longer is.
+        retreat = List.of();
     }
 
     private static String hundredths(double v) {

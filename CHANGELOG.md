@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **The run from a creeper backs down a tunnel instead of swinging in place.** The reflex chose a straight heading
+  afresh each tick and tested only the two cells along it, so in a one-wide tunnel that turned one cell behind
+  the body no heading passed but the one back at the creeper, and the run swung between that and the wall until
+  the blast. It now floods the cells within eight blocks it can step, jump or drop to without coming nearer the
+  creeper, walks to the one farthest from it, and plans again only when that walk is done, blocked or a second
+  old. Where no cell leads away it keeps to a heading at most square to the creeper, never back at it.
 - **A long path search no longer freezes the client for most of a second.** A search gets a slice of each
   client tick, and a client that falls behind runs up to ten ticks before drawing again. With a 30 ms slice
   each, a 1.5 s search held frames about 0.44 s apart for as long as it ran, which looked like the game freezing

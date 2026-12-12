@@ -1412,6 +1412,56 @@ class MobFightTest {
                 "after a creeper's fuse the bot was " + away + " blocks from it, at " + feet.toShortString());
     }
 
+    /**
+     * The run from a swelling creeper in a one-wide tunnel goes back down the tunnel, which turns one cell behind the
+     * bot, with a step down after the turn. No straight heading clears both that cell and the turn, and the run used to
+     * swing between the wall and the creeper's room until the blast.
+     */
+    @Test
+    void theRunFromACreeperBacksDownATurningTunnel(
+            Game game, @Plot.Centered @Plot.Size(x = 32, y = 16, z = 32) Plot plot) {
+        Settings.pinUntimed(game)
+                .set(NAVIGATOR_DEBUG, false)
+                .set("allowBreak", false)
+                .set("autoDodge", true);
+        plot.fill(-8, -2, -6, 8, 4, 14, Blocks.STONE);
+        plot.fill(-1, 1, 0, 0, 2, 0, Blocks.AIR); // the bot's cell and the one behind it
+        plot.fill(-1, 1, 1, -1, 2, 5, Blocks.AIR); // the tunnel, turning one cell behind
+        plot.fill(-1, 0, 6, -1, 2, 12, Blocks.AIR); // a step down, then on
+        plot.fill(1, 1, -2, 4, 2, 0, Blocks.AIR); // the room the creeper came from
+        SceneBot bot = fighter(
+                game,
+                plot,
+                plot.at(0, 0, 0).getX(),
+                plot.at(0, 0, 0).getY(),
+                plot.at(0, 0, 0).getZ(),
+                Items.DIAMOND_SWORD);
+        Creeper creeper = game.onServer(s -> {
+            ServerLevel level = s.getLevel(plot.dimension());
+            Creeper c = new Creeper(EntityType.CREEPER, level);
+            c.setNoAi(true);
+            c.setPersistenceRequired();
+            BlockPos at = plot.at(3, 1, -1);
+            c.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            c.setSwellDir(1);
+            level.addFreshEntity(c);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        int[] t = {0};
+        // Taken off two ticks before the fuse ends, so the scene measures the run and not a blast.
+        game.await().within(60).as("a creeper's fuse").until(() -> {
+            bot.tick();
+            return ++t[0] >= 26;
+        });
+        double away = game.onServer(s -> bot.player().position().distanceTo(creeper.position()));
+        game.runOnServer(s -> creeper.discard());
+        BlockPos feet = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                away > 6.0,
+                "after a creeper's fuse the bot was " + away + " blocks from it, at " + feet.toShortString());
+    }
+
     private static Sheep stillSheep(Game game, Plot plot, BlockPos feet) {
         Sheep sheep = game.onServer(s -> {
             ServerLevel level = s.getLevel(plot.dimension());
