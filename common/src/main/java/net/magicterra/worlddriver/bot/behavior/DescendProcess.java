@@ -4,6 +4,10 @@ import static net.magicterra.worlddriver.config.Mod.LOG;
 import static net.magicterra.worlddriver.game.body.BotUtil.isFalling;
 import static net.magicterra.worlddriver.game.body.BotUtil.yawFor;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -38,6 +42,23 @@ public final class DescendProcess implements BotProcess {
     private static final int MAX_STEPS = 96;
 
     private static final int FUTILE_LIMIT = 4;
+
+    /** The deepest open drop a stride may land after: three blocks is the most a fall takes without harm. */
+    private static final int MAX_DROP = 3;
+
+    /**
+     * Level moves allowed in one descent when no way down is safe where the body stands. On the rim of a cave too deep
+     * to drop into, or beside water, a few cells along the rim usually find rock to stair down through.
+     */
+    private static final int MAX_SHIFTS = 16;
+
+    /** Foot cells this descent has stood on, so a level move never walks back to one. */
+    private final Set<BlockPos> visited = new HashSet<>();
+
+    private int shifts = 0;
+
+    /** How far the current stride goes down: one for a stair step, zero for a level move. */
+    private int strideDrop = 1;
 
     /**
      * HP lost since start that aborts the dig (mob in a breached cave, drip damage...) — mirrors MineProcess's
@@ -178,19 +199,106 @@ public final class DescendProcess implements BotProcess {
      * floor. All opened cells must be dry, non-hazard and finitely breakable.
      */
     private boolean strideSafe(WorldView w, Level lvl, BlockPos foot, Direction d) {
+        return strideRefusal(w, lvl, foot, d) == null;
+    }
+
+    /** Why the stride toward {@code d} is unsafe, naming the cell, or null when it is safe. */
+    private static String strideRefusal(WorldView w, Level lvl, BlockPos foot, Direction d) {
         BlockPos b = foot.relative(d);
-        BlockPos aboveCell = b.above();
-        BlockPos c = b.below();
-        BlockPos floor = c.below();
-        for (BlockPos cell : new BlockPos[] {aboveCell, b, c}) {
-            if (w.isHazard(cell) || w.isWater(cell)) {
-                return false;
+        for (BlockPos cell : new BlockPos[] {b.above(), b, b.below()}) {
+            String wet = wetOrHazard(w, cell, " at ");
+            if (wet != null) {
+                return wet;
             }
             if (w.isSolid(cell) && Double.isInfinite(w.breakCost(cell))) {
-                return false;
+                return "unbreakable at " + cell.toShortString();
             }
         }
-        return w.isSolid(floor) && !w.isHazard(floor) && !isFalling(lvl, floor);
+        return landingRefusal(w, lvl, b.below());
+    }
+
+    /** "water" or "a hazard", then {@code where} and the cell, when {@code cell} is one; otherwise null. */
+    private static String wetOrHazard(WorldView w, BlockPos cell, String where) {
+        if (w.isWater(cell)) {
+            return "water" + where + cell.toShortString();
+        }
+        return w.isHazard(cell) ? "a hazard" + where + cell.toShortString() : null;
+    }
+
+    /** The failure text naming what refused each way down from {@code foot}. */
+    private static String noWayDown(WorldView w, Level lvl, BlockPos foot, String ownRefusal) {
+        StringBuilder why = new StringBuilder();
+        for (Direction d : new Direction[] {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            why.append(d.getName())
+                    .append(": ")
+                    .append(strideRefusal(w, lvl, foot, d))
+                    .append("; ");
+        }
+        return "no safe descent stride at " + foot.toShortString() + " (" + why + "straight down: " + ownRefusal + ")";
+    }
+
+    /** Why digging the body's own floor at {@code foot} would not land it safely, or null when it would. */
+    private static String ownColumnRefusal(WorldView w, Level lvl, BlockPos foot) {
+        BlockPos below = foot.below();
+        String wet = wetOrHazard(w, below, " at ");
+        if (wet != null) {
+            return wet;
+        }
+        if (!w.isSolid(below) || Double.isInfinite(w.breakCost(below))) {
+            return "nothing breakable at " + below.toShortString();
+        }
+        return landingRefusal(w, lvl, below);
+    }
+
+    /**
+     * Why a body stepping down into {@code feet} would not land safely, or null when it would: on a floor right below,
+     * or after a drop of at most {@link #MAX_DROP} through open air, which costs no health. A cave's mouth under the
+     * stair used to end the whole descent although its floor was a block or two lower.
+     */
+    private static String landingRefusal(WorldView w, Level lvl, BlockPos feet) {
+        for (int drop = 0; drop <= MAX_DROP; drop++) {
+            BlockPos at = feet.below(drop);
+            BlockPos floor = at.below();
+            String wet = drop > 0 ? wetOrHazard(w, at, " at ") : null;
+            if (wet == null) {
+                wet = wetOrHazard(w, floor, " under the landing at ");
+            }
+            if (wet != null) {
+                return wet;
+            }
+            if (w.isSolid(floor)) {
+                return isFalling(lvl, floor) ? "sand or gravel under the landing at " + floor.toShortString() : null;
+            }
+        }
+        return "a drop deeper than " + MAX_DROP + " into open space below " + feet.toShortString();
+    }
+
+    /**
+     * A cardinal to move one cell along the same level, keeping the current heading when it can, or null when none is
+     * safe: the two cells to open must be dry, harmless and breakable, the floor beside solid, and the cell not one
+     * this descent already stood on.
+     */
+    private Direction levelMove(WorldView w, Level lvl, BlockPos foot) {
+        List<Direction> order =
+                new ArrayList<>(List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST));
+        if (dir != null) {
+            order.remove(dir);
+            order.add(0, dir);
+        }
+        for (Direction d : order) {
+            BlockPos b = foot.relative(d);
+            BlockPos floor = b.below();
+            boolean open = true;
+            for (BlockPos cell : new BlockPos[] {b, b.above()}) {
+                if (w.isHazard(cell) || w.isWater(cell) || w.isSolid(cell) && Double.isInfinite(w.breakCost(cell))) {
+                    open = false;
+                }
+            }
+            if (open && !visited.contains(b) && w.isSolid(floor) && !w.isHazard(floor) && !isFalling(lvl, floor)) {
+                return d;
+            }
+        }
+        return null;
     }
 
     private boolean pick(Body a, WorldView w, LivingEntity p, BlockPos foot, BotState st) {
@@ -207,6 +315,7 @@ public final class DescendProcess implements BotProcess {
         }
         p.setPos(foot.getX() + 0.5, p.getY(), foot.getZ() + 0.5);
         p.setDeltaMovement(0, p.getDeltaMovement().y, 0);
+        visited.add(foot.immutable());
         // Keep the current direction while it stays safe: a straight staircase
         // reads as one clean tunnel and never spirals around its own shaft.
         Direction best = null;
@@ -224,18 +333,21 @@ public final class DescendProcess implements BotProcess {
             }
         }
         if (best == null) {
-            // No sideways stride is safe — dig the bot's own floor cell if the
-            // cell two below is a solid dry landing (a bounded 1-block drop).
-            BlockPos below = foot.below();
-            BlockPos below2 = below.below();
-            boolean ownSafe = w.isSolid(below)
-                    && !Double.isInfinite(w.breakCost(below))
-                    && !w.isHazard(below)
-                    && !w.isWater(below)
-                    && w.isSolid(below2)
-                    && !w.isHazard(below2)
-                    && !isFalling(p.level(), below2);
-            if (ownSafe) {
+            // No sideways stride is safe: dig the bot's own floor cell when a dry floor lies within a harmless drop.
+            String ownRefusal = ownColumnRefusal(w, p.level(), foot);
+            Direction aside = shifts < MAX_SHIFTS ? levelMove(w, p.level(), foot) : null;
+            if (ownRefusal != null && aside != null) {
+                shifts++;
+                dir = aside;
+                strideDrop = 0;
+                base = foot.immutable();
+                phase = Phase.CARVE;
+                actTicks = 0;
+                actTarget = null;
+                dbg("PICK no way down at {} → level move {} ({}/{})", foot, aside, shifts, MAX_SHIFTS);
+                return false;
+            }
+            if (ownRefusal == null) {
                 base = foot.immutable();
                 phase = Phase.DIG_OWN;
                 actTicks = 0;
@@ -243,13 +355,10 @@ public final class DescendProcess implements BotProcess {
                 dbg("PICK no safe stride → DIG_OWN at {}", foot);
                 return false;
             }
-            return done(
-                    a,
-                    st,
-                    "no safe descent stride at " + foot.toShortString()
-                            + " (all cardinals + own column wet/hazard/unbreakable)");
+            return done(a, st, noWayDown(w, p.level(), foot, ownRefusal));
         }
         dir = best;
+        strideDrop = 1;
         base = foot.immutable();
         phase = Phase.CARVE;
         actTicks = 0;
@@ -263,7 +372,8 @@ public final class DescendProcess implements BotProcess {
         BlockPos aboveCell = b.above();
         BlockPos c = b.below();
         // Top-down so falling gravel above can't refill a just-cleared cell.
-        BlockPos target = w.isSolid(aboveCell) ? aboveCell : w.isSolid(b) ? b : w.isSolid(c) ? c : null;
+        BlockPos target =
+                w.isSolid(aboveCell) ? aboveCell : w.isSolid(b) ? b : strideDrop > 0 && w.isSolid(c) ? c : null;
         if (target == null) {
             dbg("CARVE clear dir={} → STEP_DOWN", dir);
             phase = Phase.STEP_DOWN;
@@ -291,7 +401,7 @@ public final class DescendProcess implements BotProcess {
 
     private boolean stepDown(Body a, LivingEntity p, BlockPos foot) {
         blocks.breakHold(false);
-        BlockPos destFeet = base.relative(dir).below();
+        BlockPos destFeet = base.relative(dir).below(strideDrop);
         boolean atDest =
                 foot.getX() == destFeet.getX() && foot.getZ() == destFeet.getZ() && foot.getY() <= destFeet.getY();
         if (atDest && p.onGround()) {

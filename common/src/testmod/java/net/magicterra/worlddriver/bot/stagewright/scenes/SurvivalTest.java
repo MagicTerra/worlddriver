@@ -72,6 +72,31 @@ class SurvivalTest {
         });
     }
 
+    /**
+     * A downward escape that stairs onto the roof of a cave too deep to drop into walks along the roof to its rim and
+     * stairs down through the rock beside the cave, instead of ending at the first stride with no safe landing.
+     */
+    @Test
+    void serverDescentWalksAroundACave(Game game, @Plot.Centered @Plot.Size(24) Plot plot) {
+        Settings.pinUntimed(game).set("allowBreak", true).set(NAVIGATOR_DEBUG, false);
+        // Stone from -10 to 2, standing on 2; a cave from -9 to -1 under the middle, roofed by 0..2.
+        plot.fill(-8, -10, -8, 8, 2, 8, Blocks.STONE);
+        plot.fill(-3, -9, -3, 3, -1, 3, Blocks.AIR);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 3, 0);
+        bot.give(Items.IRON_PICKAXE, 1);
+        int target = plot.at(0, -6, 0).getY();
+        game.runOnServer(s -> {
+            bot.escape(target);
+            bot.tickUntilIdle(3000);
+            ServerPlayer fp = bot.player();
+            assertFalse(bot.busy(), "the descent did not finish: y=" + fp.getY());
+            assertTrue(
+                    fp.getBlockY() <= target,
+                    "the descent stopped at " + fp.blockPosition().toShortString() + ", above " + target);
+            assertTrue(fp.getHealth() >= fp.getMaxHealth() - 1f, "the descent fell: health " + fp.getHealth());
+        });
+    }
+
     /** Real RunAwayProcess, 2-HP lethal-edge discipline (DEATH #3). */
     @Test
     void serverLowHpEdgePin(Game game, @Plot.Centered @Plot.Size(x = 48, y = 32, z = 16) Plot plot) {

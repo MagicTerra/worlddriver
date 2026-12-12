@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A failed walk says why, and a downward escape goes around what it cannot go through.** `goto` and every walk
+  under it ended with `no path (expanded=N)` and nothing else; the message now goes on to say whether the goal cell
+  is under water, in or over a hazard, or solid, whether the search gave up at its budget or tried everything it
+  could reach, whether it ran into unloaded chunks, which rules refused the most cells, and whether there was a
+  block to bridge with. `mc.bot.escape` downward ended at the first place where no stair step could land safely,
+  which on the rim of a cave was the whole run; a stride may now land after a drop of up to three blocks, and with
+  no way down it walks along the same level (up to 16 cells, never back onto a cell it stood on) and tries again.
+  When it does give up, it names what refused each direction.
 - **A tool's wear is told as it happens, and a caller can keep a tool back.** A long dig or escape wore a
   pickaxe from well above a tenth of its durability to broken inside one action, and the caller heard only
   `tool.broke`. `tool.wearing` now comes the first tick the held tool is at or below `toolWearWarnFraction` of a

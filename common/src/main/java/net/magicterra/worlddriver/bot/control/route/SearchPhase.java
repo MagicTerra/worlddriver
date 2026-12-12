@@ -9,8 +9,11 @@ import static net.magicterra.worlddriver.bot.control.NavigatorConstants.SEGMENT_
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.countPlaceEdges;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorTelemetry;
 import net.magicterra.worlddriver.bot.control.ResetScope;
@@ -20,9 +23,11 @@ import net.magicterra.worlddriver.bot.control.act.Keys;
 import net.magicterra.worlddriver.bot.planning.PathFinder;
 import net.magicterra.worlddriver.bot.planning.PathTrace;
 import net.magicterra.worlddriver.bot.planning.PathTraceHolder;
+import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
+import net.magicterra.worlddriver.config.PlanningConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
@@ -327,6 +332,47 @@ public final class SearchPhase {
             return want;
         }
         return want * since / TICK_NANOS;
+    }
+
+    /**
+     * What a failed search can say about why, in words a caller can act on: whether it gave up at its budget or tried
+     * every cell it could reach, whether it ran into unloaded chunks, which rules refused the most cells (the leash, a
+     * height band, a hazard rule), and whether there was a block to bridge or climb with.
+     */
+    static String whyNoPath(PathFinder.Result res, WorldView world, Goal goal) {
+        List<String> said = new ArrayList<>();
+        BlockPos target = goal == null ? null : goal.targetPos();
+        if (target != null && world.isKnown(target)) {
+            if (world.isHazard(target) || world.isHazard(target.below())) {
+                said.add("the goal cell " + target.toShortString() + " is in or over a hazard such as lava");
+            } else if (world.isWater(target)) {
+                said.add("the goal cell " + target.toShortString() + " is under water");
+            } else if (!world.isPassable(target)) {
+                said.add("the goal cell " + target.toShortString() + " is solid");
+            }
+        }
+        if (res.expanded() >= PlanningConfig.pathfinderMaxNodes || res.ms() >= PlanningConfig.pathfinderMaxMs) {
+            said.add("the search used up its budget (pathfinder.maxNodes, pathfinder.maxMs) before reaching the goal,"
+                    + " so the goal may be far or behind a long detour");
+        } else {
+            said.add("every cell reachable from here was tried and none reaches the goal");
+        }
+        if (res.snapshotTruncated()) {
+            said.add("it ran into chunks that are not loaded");
+        }
+        if (!res.prunedBy().isEmpty()) {
+            said.add("cells refused by "
+                    + res.prunedBy().entrySet().stream()
+                            .sorted(Map.Entry.<String, Integer>comparingByValue()
+                                    .reversed())
+                            .limit(3)
+                            .map(e -> e.getKey() + " " + e.getValue())
+                            .collect(Collectors.joining(", ")));
+        }
+        if (world.placeableBlockCount() == 0) {
+            said.add("no block to place, so no bridge or pillar");
+        }
+        return String.join("; ", said);
     }
 
     /** Advance any in-flight search by one tick-slice; true when it has finished. */
@@ -664,9 +710,8 @@ public final class SearchPhase {
             p.setSprinting(false);
             return TickStep.WALKING;
         }
-        // A climb or a bridge is impossible with nothing to place; saying so spares the caller guessing at terrain.
-        nav.error = "no path (expanded=" + res.expanded()
-                + (world.placeableBlockCount() == 0 ? ", no block to place" : "") + ")";
+        // A bare "no path" left callers guessing whether the goal sat in water, behind a cave or past a leash.
+        nav.error = "no path (expanded=" + res.expanded() + "): " + whyNoPath(res, world, nav.goal);
         return nav.terminalReport(
                 TickStep.FAILED, PathTrace.Outcome.NO_PATH, nav.error, "failed:" + nav.error, p.blockPosition());
     }
