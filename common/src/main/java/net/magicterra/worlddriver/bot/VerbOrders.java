@@ -243,7 +243,7 @@ public final class VerbOrders {
                 s,
                 () -> new GatherContracts.Smelted(
                         p.item(),
-                        p.count(),
+                        Math.max(1, s.handled()),
                         Optional.ofNullable(s.fuelChosen()),
                         station(s.furnace()),
                         Optional.ofNullable(s.readyInTicks()),

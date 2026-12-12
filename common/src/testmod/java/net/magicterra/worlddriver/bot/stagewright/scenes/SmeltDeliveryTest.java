@@ -73,7 +73,8 @@ class SmeltDeliveryTest {
         Settings.pin(game).set("navigatorDebug", false);
         plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
         SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
-        bot.give(Items.FURNACE, 1).give(Items.RAW_IRON, 2).give(Items.COAL, 1);
+        // Three in the bag for two asked: the load takes exactly two, where a shift-click took the whole stack.
+        bot.give(Items.FURNACE, 1).give(Items.RAW_IRON, 3).give(Items.COAL, 1);
         long cursor = game.api(EventBlockingApi::of)
                 .cursor(new EventContracts.CursorParams())
                 .cursor();
@@ -85,9 +86,12 @@ class SmeltDeliveryTest {
         game.check(
                 ended instanceof Responses.Succeeded<Object> ok
                         && ok.result() instanceof GatherContracts.Smelted smelted
+                        && smelted.count() == 2
                         && smelted.readyInTicks().equals(Optional.of(400))
                         && smelted.fuelFor().equals(Optional.of(8)),
                 "the smelt left the furnace cooking two raw iron on a coal: " + ended);
+        int rawLeft = game.onServer(s -> Staging.countItem(bot.player(), Items.RAW_IRON));
+        game.check(rawLeft == 1, "the third raw iron stays in the bag, but the bag holds " + rawLeft);
 
         game.await()
                 .within(600)
@@ -104,7 +108,8 @@ class SmeltDeliveryTest {
                         && n.intValue() == 2,
                 "smelt.ended says the furnace cooked both: " + said);
 
-        bot.smelt("minecraft:raw_iron", 2);
+        // By the output's name: the bag still holds a raw iron, which a smelt of raw_iron would load instead.
+        bot.smelt("minecraft:iron_ingot", 2);
         game.await().within(300).as("the second smelt takes the ingots").until(() -> !bot.busy());
         int ingots = game.onServer(s -> Staging.countItem(bot.player(), Items.IRON_INGOT));
         game.check(ingots == 2, "two iron ingots in the bag after coming back, not " + ingots);

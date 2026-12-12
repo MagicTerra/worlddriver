@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.game.observe.FurnaceWatch;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
@@ -338,7 +339,8 @@ public final class SmeltProcess implements BotProcess {
                 st = St.OPEN_WAIT;
                 return;
             }
-            fail("missing " + count + TIMES + path(input));
+            // A caller coming back for a furnace's output reads this too: say that the furnace is what is missing.
+            fail("missing " + count + TIMES + path(input) + ", and no furnace within reach to take any back from");
             return;
         }
         targetOut = Math.min(count, have);
@@ -409,13 +411,17 @@ public final class SmeltProcess implements BotProcess {
             st = St.SMELT_WAIT;
             return;
         }
-        // Shift-click the ingredient from the inventory → routes to the input slot.
         int inSlot = findInvMenuSlot(menu, st2 -> itemId(st2.getItem()).equals(input));
         if (inSlot < 0) {
             fail("no " + path(input) + " in the inventory");
             return;
         }
-        menus.containerClick(menu.containerId, inSlot, 0, ClickType.QUICK_MOVE);
+        ItemStack already = menu.getSlot(AbstractFurnaceMenu.INGREDIENT_SLOT).getItem();
+        if (!already.isEmpty() && !itemId(already).equals(input)) {
+            fail("the furnace is cooking " + already.getCount() + TIMES + path(itemId(already)) + " already");
+            return;
+        }
+        targetOut = loadIngredient(menu);
 
         int burn = loadFuel(menu);
         if (burn < 0) {
@@ -443,6 +449,44 @@ public final class SmeltProcess implements BotProcess {
         waited = 0;
         coldTicks = 0;
         st = St.SMELT_WAIT;
+    }
+
+    /**
+     * Put {@link #targetOut} of the ingredient in the input slot, from as many bag stacks as that takes, and answer
+     * what the slot then holds. A shift-click moved a whole stack, so 40 asked of a stack of 49 loaded 49, and it
+     * stopped at the first stack. The last stack is laid in one item at a time and the rest goes back.
+     */
+    private int loadIngredient(AbstractContainerMenu menu) {
+        Slot slot = menu.getSlot(AbstractFurnaceMenu.INGREDIENT_SLOT);
+        for (int stacks = 0; stacks < Inventory.INVENTORY_SIZE; stacks++) {
+            int there = slot.getItem().getCount();
+            int want = targetOut - there;
+            int from = want > 0 ? findInvMenuSlot(menu, s -> itemId(s.getItem()).equals(input)) : -1;
+            if (from < 0) {
+                break;
+            }
+            int carried = menu.getSlot(from).getItem().getCount();
+            menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
+            if (carried <= want) {
+                menus.containerClick(menu.containerId, AbstractFurnaceMenu.INGREDIENT_SLOT, 0, ClickType.PICKUP);
+            } else {
+                for (int i = 0; i < want; i++) {
+                    menus.containerClick(menu.containerId, AbstractFurnaceMenu.INGREDIENT_SLOT, 1, ClickType.PICKUP);
+                }
+            }
+            if (!menu.getCarried().isEmpty()) {
+                menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
+            }
+            if (slot.getItem().getCount() == there) {
+                break; // the slot is full, or the clicks did not land
+            }
+        }
+        return slot.getItem().getCount();
+    }
+
+    /** How many this smelt loaded, or found in the furnace it came back to. */
+    public int handled() {
+        return targetOut;
     }
 
     /**

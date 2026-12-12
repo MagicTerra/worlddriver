@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A smelt loads the count it was given.** The load shift-clicked one bag stack into the furnace, so 40 asked of
+  a stack of 49 loaded 49, while the result still said 40; it never drew on a second stack either. It now loads
+  exactly `count` from as many stacks as that takes (up to the slot's 64), and the result's `count` says how many
+  it loaded. The `leave` description now says how to come back for the output: within reach of the furnace, with
+  none of `item` in the bag, naming the ingredient or the output; a smelt with neither says no furnace was within
+  reach rather than only `missing N x X`.
 - **A dropped item says how long it has lain, and a death says what it dropped.** An agent tracking what it
   lost could not tell how soon the items would vanish. `mc.query` entity rows for dropped items now carry `age`,
   the ticks the item has lain (vanilla removes it at 6000; the count stops while its chunk is unloaded; server

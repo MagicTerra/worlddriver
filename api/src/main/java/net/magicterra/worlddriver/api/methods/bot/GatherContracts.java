@@ -251,7 +251,9 @@ public final class GatherContracts {
             @Doc("The ingredient, e.g. minecraft:raw_iron.") @ResourceId
             String item,
 
-            @Doc("Capped at what the inventory holds.") @Default("1") @Range(min = 1, max = 256)
+            @Doc("Loaded exactly, capped at what the inventory holds and at one furnace slot's 64.")
+            @Default("1")
+            @Range(min = 1, max = 256)
             int count,
 
             @Doc("Omitted: picked from the inventory by burn time.")
@@ -263,7 +265,9 @@ public final class GatherContracts {
             boolean reclaim,
 
             @Doc("Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it"
-                    + " stops, and a later smelt of the same item beside it waits out the rest and takes the output.")
+                    + " stops. To take the output, smelt again standing within reach of that furnace with none of"
+                    + " item in the bag, naming the ingredient or the output (minecraft:iron_ingot): it waits out the"
+                    + " rest and takes the output.")
             @Default("false")
             boolean leave,
 
@@ -275,7 +279,11 @@ public final class GatherContracts {
     @Variant("smelt")
     public record Smelted(
             @ResourceId String item,
-            @Range(min = 1, max = 256) int count,
+
+            @Doc("How many it loaded, or, coming back for the output, how many it waited for.")
+            @Range(min = 1, max = 256)
+            int count,
+
             Optional<@Length(min = 1, max = 256) String> fuel,
 
             @Doc("The furnace it used; absent when it never got one.")

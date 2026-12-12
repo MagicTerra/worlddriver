@@ -1524,6 +1524,7 @@ type ActionResult =
     }
     | { kind: 'smelt';
         item: string;
+        /** How many it loaded, or, coming back for the output, how many it waited for. */
         count: number;
         fuel?: string;
         /** The furnace it used; absent when it never got one. */
@@ -3232,13 +3233,13 @@ interface SmeltParams {
     bot?: BotRef;
     /** The ingredient, e.g. minecraft:raw_iron. */
     item: string;
-    /** Capped at what the inventory holds. */
+    /** Loaded exactly, capped at what the inventory holds and at one furnace slot's 64. */
     count?: number;
     /** Omitted: picked from the inventory by burn time. */
     fuel?: string;
     /** Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace needs a pickaxe to drop, so with none it stays anyway. */
     reclaim?: boolean;
-    /** Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it stops, and a later smelt of the same item beside it waits out the rest and takes the output. */
+    /** Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it stops. To take the output, smelt again standing within reach of that furnace with none of item in the bag, naming the ingredient or the output (minecraft:iron_ingot): it waits out the rest and takes the output. */
     leave?: boolean;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */
     temporary?: boolean;
@@ -3247,6 +3248,7 @@ interface SmeltParams {
 type SmeltResult =
     | { kind: 'smelt';
         item: string;
+        /** How many it loaded, or, coming back for the output, how many it waited for. */
         count: number;
         fuel?: string;
         /** The furnace it used; absent when it never got one. */
