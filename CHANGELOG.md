@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was met or the climb was given up. The climb's timeout and the takedown's now count per block: counted across the
   whole pillar, they gave up a few blocks in. A mine for anything but logs leaves its blocks, since a bridge to a vein
   is its way back.
+- **A felling places only up the trunk's column, and climbs centred in it.** Live, a climb beside a branch stopped
+  three blocks up: the bot stood a quarter block off the column's centre, its head struck the branch log over the next
+  column at the top of every jump, and the feet never cleared the block. It now centres before each jump. The walks
+  of a felling, to a log and to its drops, no longer place: they bridged out along branches and pillared beside the
+  trunk, more blocks than could be taken back, and the bot fell seven blocks digging a bridge out from on top. A log
+  only a bridge reaches is left. Placed blocks in reach are dug out from where the bot stands before it comes down,
+  the walk to one out of reach may not place, and none is dug from on top with more than three blocks of fall under
+  it. A mine aborted by damage still leaves what it placed.
 - **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
   slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
   70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at

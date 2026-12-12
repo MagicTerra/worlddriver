@@ -13,6 +13,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 
@@ -128,6 +129,72 @@ class TallTrunkTest {
         plot.fill(-6, FLOOR + 8, 0, -6, FLOOR + 9, 0, Blocks.OAK_LOG);
         bot.give(Items.DIRT, 24);
         fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT - 7 + 2);
+    }
+
+    /**
+     * The hanging trunk with a column of leaves diagonal to its column from two up, and the bot standing a quarter
+     * block off the column's centre toward it, as it was left by the walk in: jumping from there the head strikes the
+     * leaves and the feet never clear the first block. The bot centres in the column before each jump and climbs.
+     */
+    @Test
+    void mineCentresInTheColumnBeforeEachJump(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        // Up to the ceiling, so it has no top for a stand that would draw the mine off the column.
+        BlockPos floor = plot.at(0, FLOOR + 1, 0);
+        game.onServer(s -> {
+            for (int y = FLOOR + 3; y <= TOP; y++) {
+                bot.level()
+                        .setBlockAndUpdate(
+                                plot.at(1, y, 1),
+                                Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
+            }
+            bot.player().teleportTo(floor.getX() + 0.78, floor.getY(), floor.getZ() + 0.78);
+            return null;
+        });
+        bot.give(Items.DIRT, 24);
+        fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT - 7);
+    }
+
+    /**
+     * A hanging trunk with a bare branch running five blocks out from it eight up, as an oak grows one. Walks allowed
+     * to place bridged out along it and pillared beside the trunk, then fell through the bridge digging it out. The
+     * felling places only up the trunk's column: the branch's far end may stay, but no block the bot set does, and the
+     * bot comes down unhurt.
+     */
+    @Test
+    void mineLeavesNoBlocksAndTakesNoFallFellingABranch(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        plot.fill(-5, FLOOR + 9, 0, -1, FLOOR + 9, 0, Blocks.OAK_LOG);
+        bot.give(Items.DIRT, 24);
+        String id = game.onServer(s ->
+                bot.mine(List.of("minecraft:oak_log"), TRUNK_HEIGHT - 7 + 5, 8).actionId());
+        game.await().within(FELL_TICKS).as("the mine ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        List<String> built = new ArrayList<>();
+        int[] logsLeft = {0};
+        game.onServer(s -> {
+            for (BlockPos cell : BlockPos.betweenClosed(plot.at(-7, FLOOR + 1, -7), plot.at(7, TOP, 7))) {
+                var state = bot.level().getBlockState(cell);
+                if (state.is(Blocks.OAK_LOG)) {
+                    logsLeft[0]++;
+                } else if (!state.isAir()) {
+                    built.add(cell.toShortString() + " " + state.getBlock());
+                }
+            }
+            return null;
+        });
+        float health = game.onServer(s -> bot.player().getHealth());
+        int feetY = game.onServer(s -> bot.player().blockPosition().getY());
+        reporter.publishEntry("branch.logsLeft", String.valueOf(logsLeft[0]));
+        reporter.publishEntry("branch.health", String.valueOf(health));
+        reporter.publishEntry("branch.ended", String.valueOf(ended));
+        assertTrue(built.isEmpty(), "blocks the bot built and left standing: " + built);
+        assertTrue(health >= bot.player().getMaxHealth(), "the bot was hurt, health " + health);
+        assertTrue(feetY <= plot.at(0, FLOOR + 2, 0).getY(), "the bot ended up off the ground, feet at y " + feetY);
     }
 
     private static SceneBot trunkAndBot(Game game, Plot plot) {

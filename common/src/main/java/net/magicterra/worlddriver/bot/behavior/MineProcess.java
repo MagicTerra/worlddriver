@@ -20,8 +20,10 @@ import java.util.function.Predicate;
 import net.magicterra.worlddriver.bot.control.Locomotor;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
+import net.magicterra.worlddriver.bot.rules.Constraint;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
+import net.magicterra.worlddriver.bot.rules.constraints.NoPlace;
 import net.magicterra.worlddriver.bot.world.LogWaiver;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.BehaviorConfig;
@@ -317,6 +319,15 @@ public final class MineProcess implements BotProcess, Navigating {
 
     private final Navigator collectNavigator; // drops are even nearer
 
+    /**
+     * The walk to a stand without placing ({@link #approachNavigator}): to a block left to dig out, allowed to place,
+     * it built new footing to reach the old and gave up there, leaving both.
+     */
+    private final Navigator noPlaceNavigator;
+
+    /** The walk to drops without placing ({@link #collectWalker}). */
+    private final Navigator collectNoPlaceNavigator;
+
     private BlockPos currentCollectGoal;
 
     /** The drop the collect goal was chosen for, or null when the goal is a remembered break cell. */
@@ -441,6 +452,14 @@ public final class MineProcess implements BotProcess, Navigating {
         this.collectNavigator = new Navigator(NavigatorSettings.named("mine.collect")
                 .withSearchBudget(8_000, 400)
                 .withProfile(walk));
+        List<Constraint> noPlace = new ArrayList<>(walk.constraints());
+        noPlace.add(new NoPlace());
+        SearchProfile walkNoPlace = new SearchProfile(walk.bias(), walk.capability(), noPlace);
+        this.noPlaceNavigator = new Navigator(
+                NavigatorSettings.named("mine").withSearchBudget(8_000, 400).withProfile(walkNoPlace));
+        this.collectNoPlaceNavigator = new Navigator(NavigatorSettings.named("mine.collect")
+                .withSearchBudget(8_000, 400)
+                .withProfile(walkNoPlace));
         this.targetIds = new HashSet<>(ids);
         this.targetMatchers = ids.stream().map(BlockMatch::of).toList();
         this.desiredQty = qty;
@@ -567,6 +586,9 @@ public final class MineProcess implements BotProcess, Navigating {
                     return false;
                 }
                 leavingPillar = false;
+                // A block dug out is done with by the time the next is chosen; left set, the next log's walk would be
+                // forbidden to place.
+                diggingOutPillar = false;
                 return tickSearch(st, p, lvl);
             }
             case GOING -> tickGoing(a, w, st, p, lvl, equipment);
@@ -576,7 +598,9 @@ public final class MineProcess implements BotProcess, Navigating {
                 // standing with the bot on top; the drops lie below it.
                 if (ownDropOrigin == null
                         && fellsLogs
-                        && (pillar.tickTakeDown(a, blocks, equipment, p, lvl) || digOutLeftPillar(st, p, lvl))) {
+                        && (digOutInReach(st, p, lvl)
+                                || pillar.tickTakeDown(a, blocks, equipment, p, lvl)
+                                || digOutLeftPillar(st, p, lvl))) {
                     return false;
                 }
                 return tickCollect(a, w, st, p, lvl);
@@ -622,6 +646,7 @@ public final class MineProcess implements BotProcess, Navigating {
         BlockPos walkTo = TrunkPillar.approach(lvl, t.block, t.stand);
         if (fellsLogs
                 && pillar.contains(foot.below())
+                && TrunkPillar.safeToDropThrough(lvl, foot.below())
                 && (walkTo.getX() != foot.getX() || walkTo.getZ() != foot.getZ())) {
             // Down the pillar first, then choose again from the floor: walked off its top, the navigator bridged
             // across to the next trunk at the pillar's height and left the bridge and the pillar standing.
@@ -630,6 +655,20 @@ public final class MineProcess implements BotProcess, Navigating {
         }
         adoptTarget(st, t, lvl);
         return false;
+    }
+
+    /**
+     * The navigator that walks to the current target's stand. A felling places only up the trunk's own column
+     * ({@link TrunkPillar}), which it takes down again: walks that placed bridged out along branches and pillared
+     * beside the trunk, more blocks than could be dug out again, some over a fall.
+     */
+    private Navigator approachNavigator() {
+        return diggingOutPillar || fellsLogs ? noPlaceNavigator : navigator;
+    }
+
+    /** The navigator that walks to drops, which may not place in a felling for the same reason. */
+    private Navigator collectWalker() {
+        return fellsLogs ? collectNoPlaceNavigator : collectNavigator;
     }
 
     /** Make {@code t} the current target and start walking to its stand. */
@@ -641,7 +680,7 @@ public final class MineProcess implements BotProcess, Navigating {
         st.mine.target = currentTarget;
         BlockPos walkTo = TrunkPillar.approach(lvl, t.block, t.stand);
         climbsToStand = !walkTo.equals(t.stand);
-        navigator.start(new Goal.Block(walkTo));
+        approachNavigator().start(new Goal.Block(walkTo));
         phase = Phase.GOING;
         goingBestDist = Double.MAX_VALUE; // arm the no-progress watchdog
         goingStallTicks = 0;
@@ -669,9 +708,10 @@ public final class MineProcess implements BotProcess, Navigating {
             riseToStand(a, p, lvl, equipment);
             return;
         }
-        Locomotor.Status s = navigator.tick(a, w);
-        st.mine.pathLen = navigator.pathLen();
-        st.mine.pathStep = navigator.pathStep();
+        Navigator walker = approachNavigator();
+        Locomotor.Status s = walker.tick(a, w);
+        st.mine.pathLen = walker.pathLen();
+        st.mine.pathStep = walker.pathStep();
         if (s == Locomotor.Status.FAILED) {
             onApproachFailed(st, p, lvl);
         } else if (s.ended()) {
@@ -698,6 +738,11 @@ public final class MineProcess implements BotProcess, Navigating {
             return false;
         }
         BlockPos stand = findStandableAdjacent(lvl, cell, p.blockPosition());
+        // Not from on top of the block unless the drop it leaves is short: a bridge block dug from above dropped the
+        // bot seven blocks to the ground.
+        if (stand != null && stand.below().equals(cell) && !TrunkPillar.safeToDropThrough(lvl, cell)) {
+            stand = null;
+        }
         if (stand == null) {
             LOG.info("[mine] pillar block {} left standing: no stand reaches it", CellText.of(cell));
             blacklist.add(cell);
@@ -707,6 +752,46 @@ public final class MineProcess implements BotProcess, Navigating {
         diggingOutPillar = true;
         adoptTarget(st, new Target(cell, stand, faceFromStandToBlock(stand, cell), true), lvl);
         return true;
+    }
+
+    /**
+     * Break the highest placed block in reach from where the bot stands, as a target that does not count; false when
+     * none is in reach. Runs before the takedown: a bridge out from a pillar is dug from the pillar's top, before the
+     * way down takes the bot out of reach of it.
+     */
+    private boolean digOutInReach(BotState st, Player p, Level lvl) {
+        BlockPos near = placedBlockInReach(lvl, p);
+        if (near == null) {
+            return false;
+        }
+        LOG.info("[mine] digging out placed block {} from where it stands", CellText.of(near));
+        diggingOutPillar = true;
+        BlockPos foot = p.blockPosition();
+        adoptTarget(st, new Target(near, foot, faceFromStandToBlock(foot, near), true), lvl);
+        return true;
+    }
+
+    /** The highest placed block within reach of the eye and in sight, other than the one the bot stands on. */
+    private BlockPos placedBlockInReach(Level lvl, Player p) {
+        if (!p.onGround()) {
+            return null;
+        }
+        BlockPos support = p.blockPosition().below();
+        Vec3 eye = p.getEyePosition();
+        BlockPos best = null;
+        for (BlockPos cell : pillar.standing(lvl)) {
+            Vec3 c = Vec3.atCenterOf(cell);
+            if (cell.equals(support)
+                    || blacklist.contains(cell)
+                    || eye.distanceToSqr(c) > MAX_REACH * MAX_REACH
+                    || !reachLineOfSight(lvl, eye.x, eye.y, eye.z, c.x, c.y, c.z, cell)) {
+                continue;
+            }
+            if (best == null || cell.getY() > best.getY()) {
+                best = cell;
+            }
+        }
+        return best;
     }
 
     /** GOING to a stand straight above the feet: build up to it ({@link TrunkPillar#tickRise}), then break. */
@@ -1095,9 +1180,9 @@ public final class MineProcess implements BotProcess, Navigating {
             // opinions. What would settle it is one reading, taken on the COMBAT sweep:
             // eye-to-item distance on the tick the navigator reports its terminal, against
             // the ~1.4 magnet radius. Until someone takes it, fix one, look at the other.
-            collectNavigator.start(new Goal.Block(goal));
+            collectWalker().start(new Goal.Block(goal));
         }
-        Locomotor.Status step = collectNavigator.tick(a, w);
+        Locomotor.Status step = collectWalker().tick(a, w);
         lastCollectStep = step;
         // Two ways this drop is not going to happen, and both used to be silently ignored:
         // the navigator says it cannot path there, or it says it has ARRIVED and the item is
@@ -1130,8 +1215,8 @@ public final class MineProcess implements BotProcess, Navigating {
             retireDrop(goal, cannotPath);
         }
         st.mine.target = goal;
-        st.mine.pathLen = collectNavigator.pathLen();
-        st.mine.pathStep = collectNavigator.pathStep();
+        st.mine.pathLen = collectWalker().pathLen();
+        st.mine.pathStep = collectWalker().pathStep();
         return false;
     }
 
@@ -1230,9 +1315,9 @@ public final class MineProcess implements BotProcess, Navigating {
         }
         if (!goal.equals(currentCollectGoal)) {
             currentCollectGoal = goal;
-            collectNavigator.start(new Goal.Block(goal));
+            collectWalker().start(new Goal.Block(goal));
         }
-        Locomotor.Status step = collectNavigator.tick(a, w);
+        Locomotor.Status step = collectWalker().tick(a, w);
         lastCollectStep = step;
         if (step == Locomotor.Status.FAILED || (step.ended() && ++collectStuckTicks > PICKUP_DELAY_WAIT_TICKS)) {
             retireDrop(goal, step == Locomotor.Status.FAILED);
@@ -1291,12 +1376,12 @@ public final class MineProcess implements BotProcess, Navigating {
             currentCollectGoal = goal;
             collectStuckTicks = 0;
             collectGoal = pickupGoal(lvl, item);
-            collectNavigator.start(collectGoal);
+            collectWalker().start(collectGoal);
         }
-        Locomotor.Status step = collectNavigator.tick(a, w);
+        Locomotor.Status step = collectWalker().tick(a, w);
         lastCollectStep = step;
-        st.mine.pathLen = collectNavigator.pathLen();
-        st.mine.pathStep = collectNavigator.pathStep();
+        st.mine.pathLen = collectWalker().pathLen();
+        st.mine.pathStep = collectWalker().pathStep();
         if (step == Locomotor.Status.FAILED) {
             retireDrop(goal, true);
         } else if (step.ended()) {

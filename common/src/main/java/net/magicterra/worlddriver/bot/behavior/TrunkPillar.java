@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The pillar a mine builds up the column of a trunk it has cut from below, and takes down again before it leaves.
@@ -36,6 +37,15 @@ final class TrunkPillar {
 
     /** Furthest a stand sits above its column's floor: a rise of four from feet up to two below the floor. */
     private static final int MAX_COLUMN_DEPTH = 7;
+
+    /** How far off the column's centre the feet may be for a jump: the box, 0.3 each side, then stays in the column. */
+    private static final double CENTRED = 0.1;
+
+    /** Input held while centring, sneaking: slow enough not to overshoot the centre. */
+    private static final float CENTRING_SPEED = 0.5f;
+
+    /** The most air under a block for the fall through it to cost no health: three blocks of fall in all. */
+    private static final int SAFE_AIR_BELOW = 2;
 
     /** Cells of the column the bot has built in, a block it placed in each. */
     private final Set<BlockPos> cells = new HashSet<>();
@@ -118,14 +128,19 @@ final class TrunkPillar {
      * no longer on the pillar; null when none is left. Cells found empty are dropped.
      */
     BlockPos highestStanding(Level lvl, Set<BlockPos> skip) {
-        cells.removeIf(cell -> lvl.getBlockState(cell).isAir());
         BlockPos highest = null;
-        for (BlockPos cell : cells) {
+        for (BlockPos cell : standing(lvl)) {
             if (!skip.contains(cell) && (highest == null || cell.getY() > highest.getY())) {
                 highest = cell;
             }
         }
         return highest;
+    }
+
+    /** The placed blocks still standing; cells found empty are dropped. */
+    Set<BlockPos> standing(Level lvl) {
+        cells.removeIf(cell -> lvl.getBlockState(cell).isAir());
+        return Set.copyOf(cells);
     }
 
     /** Whether {@code cell} is a block of the pillar, which the scan must not take for a target. */
@@ -195,6 +210,15 @@ final class TrunkPillar {
         if (p.onGround()) {
             a.commandSneak(true);
             rung = foot.immutable();
+            // Centred before the jump: 0.24 off, the box reached into the next column, the head struck a branch log
+            // over it at the top of every jump, and the feet never cleared the rung.
+            double offX = foot.getX() + 0.5 - p.getX();
+            double offZ = foot.getZ() + 0.5 - p.getZ();
+            if (Math.abs(offX) > CENTRED || Math.abs(offZ) > CENTRED) {
+                a.commandToward(foot.getX() + 0.5, foot.getZ() + 0.5, CENTRING_SPEED);
+                a.commandJump(false);
+                return Rise.CLIMBING;
+            }
             a.commandJump(a.turnTowardBlock(foot.below()));
             return Rise.CLIMBING;
         }
@@ -214,6 +238,18 @@ final class TrunkPillar {
         STUCK
     }
 
+    /** Whether a body standing on {@code cell} lands without harm once the block is gone. */
+    static boolean safeToDropThrough(Level lvl, BlockPos cell) {
+        BlockPos c = cell.below();
+        for (int air = 0; air <= SAFE_AIR_BELOW; air++, c = c.below()) {
+            BlockState bs = lvl.getBlockState(c);
+            if (!bs.getCollisionShape(lvl, c).isEmpty() || !bs.getFluidState().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * One tick of taking the pillar down: dig out the pillar block under the feet once standing on it, and let the bot
      * drop onto the next. True while there is pillar left to dig; false once the bot stands on anything else.
@@ -230,6 +266,12 @@ final class TrunkPillar {
         if (!p.onGround()) {
             blocks.breakHold(false);
             return true;
+        }
+        // A block with a long drop under it is dug from beside instead: dug from on top, a bridge block let the bot
+        // fall seven blocks.
+        if (!lvl.getBlockState(under).isAir() && !safeToDropThrough(lvl, under)) {
+            blocks.breakHold(false);
+            return false;
         }
         // The timeout is per block: counted on across a pillar, it ran out a few blocks down and the block then under
         // the feet was dropped as undiggable and left standing.
