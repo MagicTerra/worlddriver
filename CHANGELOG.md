@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A drowning bot keeps digging the lid of a pocket three tall.** Standing on the pocket's floor, the escape's
+  rise probe stopped short of the lid, so the dig switched off as the bot sank to dig standing and on again as it
+  floated back up, and every switch reset the break; a bot drowned under a granite lid it had been digging for
+  a whole breath. The escape now keeps the lid it found while that block stands solid over it within reach, and
+  sinks to dig standing whenever a floor lies close enough below that the lid stays within reach from it: a dirt
+  lid over a pocket three tall falls in about 135 ticks instead of about 390.
 - **Picking up a followed item no longer crashes a single-player game.** The item hooks kept their state in
   statics that the client's copy of each item, which carries the server's id, ran through on the render thread.
   A client-side touch ending mid-pickup on the server made the server's own discard of the emptied stack look

@@ -87,6 +87,9 @@ class DrownRiseTest {
      */
     private static final int LID_BUDGET = 600;
 
+    /** The most ticks a dirt lid may take when the bot stands to dig it: about 80 to dig plus room to sink. */
+    private static final int TALL_POCKET_STANDING_TICKS = 200;
+
     /**
      * Air held under the {@code drownEscapeAirThreshold} setting for the whole lid arm, so the latch stays engaged
      * without the bot ever drowning. The other arms can let air fall because they finish in tens of ticks; this one
@@ -146,7 +149,28 @@ class DrownRiseTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot,
             TestReporter reporter) {
-        breaksTheLid(game, client, player, plot, reporter, 0);
+        breaksTheLid(game, client, player, plot, reporter, 0, 2);
+    }
+
+    /**
+     * A pocket three tall over rock: grounded, the body's rise probe stops short of the lid, and floating it reaches
+     * it. The arm must keep digging the lid it found instead of dropping it each time the body sinks to dig standing;
+     * the live death this stages spent its whole breath under a granite lid at -23,49,-55 that way.
+     */
+    @Test
+    @Requires(Requires.Capability.CLIENT)
+    void drownEscapeClientKeepsDiggingTheLidOfATallPocket(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot,
+            TestReporter reporter) {
+        int ticks = breaksTheLid(game, client, player, plot, reporter, 0, 3);
+        // Standing, a dirt lid falls in about 80 ticks; afloat it takes about 390, a fifth of the rate.
+        if (ticks > TALL_POCKET_STANDING_TICKS) {
+            fail("the lid of a pocket three tall took " + ticks + " ticks, more than " + TALL_POCKET_STANDING_TICKS
+                    + ": the bot dug it afloat instead of standing on the pocket's floor");
+        }
     }
 
     /**
@@ -167,7 +191,7 @@ class DrownRiseTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot,
             TestReporter reporter) {
-        breaksTheLid(game, client, player, plot, reporter, 3);
+        breaksTheLid(game, client, player, plot, reporter, 3, 2);
     }
 
     /** A parked, empty-handed server bot in the column's cell; {@link #run} puts it in place and unparks it. */
@@ -195,9 +219,10 @@ class DrownRiseTest {
      * @param underFoot how many water cells sit BELOW the pocket's foot cell. Zero puts the bot on rock and lets the
      *     dig ground itself; three puts it over water, where the stand-up guard must decline and the arm must behave
      *     exactly as it did before the guard existed.
+     * @param tall how many water cells the pocket holds from its floor up to the lid.
      */
-    private static void breaksTheLid(
-            Game game, Client client, Player player, Plot plot, TestReporter reporter, int underFoot) {
+    private static int breaksTheLid(
+            Game game, Client client, Player player, Plot plot, TestReporter reporter, int underFoot, int tall) {
         BlockPos o = plot.at(0, 0, 0);
         final int ox = o.getX();
         final int oz = o.getZ();
@@ -207,7 +232,7 @@ class DrownRiseTest {
         // The lid: DIRT, as it was in the death. Dirt and not stone on purpose — stone cannot be
         // chewed inside any breath at all, so a stone lid would make every reading a timeout and
         // tell us nothing about which arm ran.
-        final BlockPos lid = new BlockPos(ox, y0 + 2, oz);
+        final BlockPos lid = new BlockPos(ox, y0 + tall, oz);
         final BlockPos gap = new BlockPos(ox, y0, oz - 1); // stays stone: the wall
         final BlockPos bait = new BlockPos(ox, y0, oz - 2); // air, and open all the way out
 
@@ -284,6 +309,7 @@ class DrownRiseTest {
                             + "'firstStep=' means it is swimming laterally again; "
                             + "'cannot be reached by swimming' means the route choice was right and the lid-break itself did nothing.");
         }
+        return t[0];
     }
 
     /** Wall a 1x1 water pocket under a dirt lid, with a breathable bait column two cells away behind rock. */
@@ -303,13 +329,15 @@ class DrownRiseTest {
         // same in both variants, so the one thing that differs between them is what the stand-up
         // guard reads under the feet.
         level.setBlockAndUpdate(foot, Blocks.WATER.defaultBlockState());
-        level.setBlockAndUpdate(head, Blocks.WATER.defaultBlockState());
+        for (int y = head.getY(); y < lid.getY(); y++) {
+            level.setBlockAndUpdate(new BlockPos(ox, y, oz), Blocks.WATER.defaultBlockState());
+        }
         for (int d = 1; d <= underFoot; d++) {
             level.setBlockAndUpdate(new BlockPos(ox, y0 - d, oz), Blocks.WATER.defaultBlockState());
         }
         level.setBlockAndUpdate(lid, Blocks.DIRT.defaultBlockState());
         // Air above the lid, so breaking it actually reaches somewhere breathable.
-        for (int y = y0 + 3; y <= y0 + 6; y++) {
+        for (int y = lid.getY() + 1; y <= y0 + 6; y++) {
             level.setBlockAndUpdate(new BlockPos(ox, y, oz), Blocks.AIR.defaultBlockState());
         }
         // The bait: a column two cells away that CAN surface, with solid rock in between. This is

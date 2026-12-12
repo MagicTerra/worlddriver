@@ -95,6 +95,12 @@ public final class DrownEscapeChain implements Chain {
      */
     private static final double RISE_PROBE = 0.5;
 
+    /**
+     * How far above the eye a held lid may be and still be dug: a pocket four tall, grounded, puts it 2.38 above, well
+     * inside a player's reach.
+     */
+    private static final double LID_HOLD_ABOVE_EYE = 2.5;
+
     private static final LateralEscape NO_LATERAL = new LateralEscape(null, null);
 
     /** Four-way steps. See {@link LateralEscape#step} for why no diagonals. */
@@ -114,6 +120,14 @@ public final class DrownEscapeChain implements Chain {
 
     /** Throttle counter for the capped-lateral-escape debug line. */
     private int dbg;
+
+    /**
+     * The lid the vertical arm is breaking, kept while it stands solid over the body. In a pocket three tall the
+     * grounded body's rise probe falls short of the lid, so asking the probe afresh each tick turned the dig off as the
+     * body sank to dig standing and on again as it floated, and every turn reset the break: a granite lid at -23,49,-55
+     * took a whole breath without breaking.
+     */
+    private BlockPos heldLid;
 
     /**
      * Throttle counter for {@link #verticalRow}. Deliberately NOT shared with {@link #dbg}: one counter across two
@@ -302,7 +316,13 @@ public final class DrownEscapeChain implements Chain {
         // wd.drownEscapeClientPinnedByNeighbourColumn: jumpReadBack=true hitCeiling=true lidBlocks=false
         // — the command landed, physics said blocked, the scan said clear — 200 ticks, 0.000 blocks.
         // The live death it reproduces spent 261 ticks the same way.
-        BlockPos lid = blockedAbove(p);
+        BlockPos probed = blockedAbove(p);
+        if (probed != null) {
+            heldLid = probed.immutable();
+        } else if (!stillOverhead(p, heldLid)) {
+            heldLid = null;
+        }
+        BlockPos lid = probed != null ? probed : heldLid;
         boolean lidBlocksRise = lid != null;
         boolean breaking = false;
         // RECENTRE, before reaching for a pick. When the rise is blocked but the bot's OWN column
@@ -357,18 +377,13 @@ public final class DrownEscapeChain implements Chain {
         // "off-ground ÷5 always undone (the bot can always ground)" — while this reflex never
         // grounded. That gap is what the fix closes.
         //
-        // GUARDED BY THE FLOOR, and the guard is geometry rather than caution. `RISE_PROBE` is 0.5
-        // and it lifts the player's OWN box: feet at y, box top y+1.8, probe reaching y+2.3 — so in a
-        // two-tall pocket a GROUNDED player still finds the lid, and the release costs nothing. In a
-        // deeper pocket the player would sink away from the lid, `blockedAbove` would return null,
-        // the jump would go straight back on, and the pair would oscillate with the break progress
-        // reset every cycle. Asking whether the cell under the feet can be stood on separates the
-        // pocket this helps from the pocket it would wreck.
-        if (breaking && w != null) {
-            BlockPos below = new BlockPos(Mth.floor(p.getX()), Mth.floor(p.getY()) - 1, Mth.floor(p.getZ()));
-            if (!cellOpen(w, below)) {
-                body.commandJump(false);
-            }
+        // GUARDED BY THE FLOOR, and the guard is geometry rather than caution. A body sinking in a
+        // pocket deeper than two drops out of `blockedAbove`'s reach, so the dig keeps going only
+        // because `heldLid` keeps the lid; the guard then asks whether a floor lies close enough
+        // below that the lid is still within reach standing on it. Over a deep column of water it
+        // is not, and the jump stays held.
+        if (breaking && w != null && lidReachableFromTheFloor(w, p, lid)) {
+            body.commandJump(false);
         }
         // UNCONDITIONAL, not gated on navigatorDebug: the test suites do not run with navigatorDebug on. On
         // the NeoForge integrated server both armed arms of the drown tests reported a net rise
@@ -382,6 +397,23 @@ public final class DrownEscapeChain implements Chain {
         if (dbgV++ % 10 == 0) {
             verticalRow(body, p, lid, lidBlocksRise, breaking);
         }
+    }
+
+    /**
+     * Whether {@code lid} is still the lid to break: solid, over the column the body's box stands in, and within
+     * {@link #LID_HOLD_ABOVE_EYE} of the eye, so a body that sank to dig standing keeps digging it.
+     */
+    private static boolean stillOverhead(LivingEntity p, BlockPos lid) {
+        if (lid == null || !p.level().getBlockState(lid).blocksMotion()) {
+            return false;
+        }
+        double half = p.getBbWidth() / 2;
+        boolean overBox = lid.getX() + 1 > p.getX() - half
+                && lid.getX() < p.getX() + half
+                && lid.getZ() + 1 > p.getZ() - half
+                && lid.getZ() < p.getZ() + half;
+        double above = lid.getY() - p.getEyeY();
+        return overBox && above > 0 && above <= LID_HOLD_ABOVE_EYE;
     }
 
     /**
@@ -512,6 +544,7 @@ public final class DrownEscapeChain implements Chain {
     public void resetEpisodeState() {
         latched = false;
         prevAir = -1;
+        heldLid = null;
     }
 
     /**
@@ -616,6 +649,23 @@ public final class DrownEscapeChain implements Chain {
      */
     private static boolean bodyFits(WorldView w, int x, int y, int z) {
         return cellOpen(w, new BlockPos(x, y, z)) && cellOpen(w, new BlockPos(x, y + 1, z));
+    }
+
+    /**
+     * Whether the body can sink to a floor below and still reach {@code lid} standing there: the first cell under the
+     * feet that is not open water or air is the floor, and the lid must lie within {@link #LID_HOLD_ABOVE_EYE} of the
+     * eye of a body standing on it. Asking only the cell right under the feet kept a body that floated to the top of a
+     * pocket three tall afloat, digging at a fifth of the standing rate.
+     */
+    private static boolean lidReachableFromTheFloor(WorldView w, LivingEntity p, BlockPos lid) {
+        BlockPos cell = new BlockPos(Mth.floor(p.getX()), Mth.floor(p.getY()) - 1, Mth.floor(p.getZ()));
+        for (int depth = 0; depth < LID_HOLD_ABOVE_EYE + 2; depth++, cell = cell.below()) {
+            if (!cellOpen(w, cell)) {
+                double eye = cell.getY() + 1 + p.getEyeHeight();
+                return lid.getY() - eye <= LID_HOLD_ABOVE_EYE;
+            }
+        }
+        return false;
     }
 
     private static boolean cellOpen(WorldView w, BlockPos c) {
