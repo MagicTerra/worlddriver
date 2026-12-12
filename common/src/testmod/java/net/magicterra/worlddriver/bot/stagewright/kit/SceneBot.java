@@ -25,6 +25,7 @@ import net.magicterra.worlddriver.api.methods.interact.InteractBlockingApi;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveBlockingApi;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
+import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessBlockingApi;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts;
@@ -491,10 +492,18 @@ public final class SceneBot implements Bot {
     /** As {@link #smelt(String, int, String, boolean)}, ending once the furnace is loaded when {@code leave}. */
     public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(
             String item, int count, String fuel, boolean reclaim, boolean leave) {
+        return smelt(item, count, fuel, null, reclaim, leave);
+    }
+
+    /** As {@link #smelt(String, int, String, boolean, boolean)} in the furnace at {@code furnace}, when not null. */
+    public Responses.ActionSnapshot<GatherContracts.Smelted> smelt(
+            String item, int count, String fuel, BlockPos furnace, boolean reclaim, boolean leave) {
+        Optional<CommonTypes.BlockPosition> pos =
+                Optional.ofNullable(furnace).map(f -> new CommonTypes.BlockPosition(f.getX(), f.getY(), f.getZ()));
         return started(
                 "smelt " + item,
                 () -> tasks().smelt(new GatherContracts.SmeltParams(
-                        ref(), item, count, Optional.ofNullable(fuel), reclaim, leave, false, 0)));
+                        ref(), item, count, Optional.ofNullable(fuel), pos, reclaim, leave, false, 0)));
     }
 
     /** What the action {@code id} ended with, or its running snapshot while it runs. */

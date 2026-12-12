@@ -256,8 +256,13 @@ public final class GatherContracts {
             @Range(min = 1, max = 256)
             int count,
 
-            @Doc("Omitted: picked from the inventory by burn time.")
+            @Doc("Omitted: picked from the inventory by burn time. Only as much goes in as the load burns.")
             Optional<@ResourceId String> fuel,
+
+            @Doc("The furnace to use, which must be within reach. Omitted: the nearest within reach, or with leave the"
+                    + " nearest whose fire is out, so several furnaces can each cook a share; with none, one is"
+                    + " placed.")
+            Optional<BlockPosition> pos,
 
             @Doc("Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace "
                     + "needs a pickaxe to drop, so with none it stays anyway.")

@@ -2,6 +2,8 @@ package net.magicterra.worlddriver.bot.stagewright.scenes;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.magicterra.stagewright.test.Game;
@@ -21,8 +23,10 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.parallel.Execution;
@@ -113,6 +117,58 @@ class SmeltDeliveryTest {
         game.await().within(300).as("the second smelt takes the ingots").until(() -> !bot.busy());
         int ingots = game.onServer(s -> Staging.countItem(bot.player(), Items.IRON_INGOT));
         game.check(ingots == 2, "two iron ingots in the bag after coming back, not " + ingots);
+    }
+
+    /**
+     * Two smelts with leave cook in two furnaces: the second skips the furnace the first left lit and places another,
+     * and coming back each furnace is named with pos to take its own output.
+     */
+    @Test
+    void serverSmeltSpreadsLeftLoadsOverFurnaces(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
+        bot.give(Items.FURNACE, 2).give(Items.RAW_IRON, 4).give(Items.COAL, 2);
+        for (int load = 0; load < 2; load++) {
+            game.onServer(s -> bot.smelt("minecraft:raw_iron", 2, null, false, true));
+            game.await().within(100).as("the smelt ends once the furnace cooks").until(() -> !bot.busy());
+        }
+        List<BlockPos> lit = game.onServer(s -> {
+            List<BlockPos> out = new ArrayList<>();
+            for (BlockPos c : BlockPos.betweenClosed(plot.at(-3, 1, -3), plot.at(3, 2, 3))) {
+                BlockState st = bot.level().getBlockState(c);
+                if (st.is(Blocks.FURNACE) && st.getValue(AbstractFurnaceBlock.LIT)) {
+                    out.add(c.immutable());
+                }
+            }
+            return out;
+        });
+        game.check(lit.size() == 2, "two furnaces cook a share each, but the lit ones are " + lit);
+
+        String refused = game.onServer(s -> bot.smelt("minecraft:iron_ingot", 2, null, plot.at(2, 0, 2), false, false)
+                .actionId());
+        game.await().within(40).as("a smelt naming a stone cell ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> refusal = game.onServer(s -> bot.ending(refused));
+        game.check(
+                refusal instanceof Responses.Failed<Object> f && f.message().contains("no furnace at"),
+                "naming a cell with no furnace says so: " + refusal);
+
+        game.await()
+                .within(600)
+                .as("both furnaces finish")
+                // The output slot, not the fire: a coal burns on for 1600 ticks after the two ingots are done.
+                .until(() -> game.onServer(s -> lit.stream()
+                        .allMatch(c -> bot.level().getBlockEntity(c) instanceof Container box
+                                && box.getItem(2).getCount() == 2)));
+        for (BlockPos furnace : lit) {
+            game.onServer(s -> bot.smelt("minecraft:iron_ingot", 2, null, furnace, false, false));
+            game.await()
+                    .within(300)
+                    .as("the output of " + furnace.toShortString())
+                    .until(() -> !bot.busy());
+        }
+        int ingots = game.onServer(s -> Staging.countItem(bot.player(), Items.IRON_INGOT));
+        game.check(ingots == 4, "four iron ingots after taking each furnace's output by its position, not " + ingots);
     }
 
     @Test

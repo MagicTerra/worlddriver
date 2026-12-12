@@ -98,6 +98,9 @@ public final class SmeltProcess implements BotProcess {
 
     private final boolean reclaim; // take back a furnace this smelt placed
 
+    /** The furnace the caller named, or null to pick one. */
+    private final BlockPos named;
+
     /** End once the furnace is cooking, and leave it to cook. */
     private final boolean leave;
 
@@ -173,12 +176,14 @@ public final class SmeltProcess implements BotProcess {
 
     /**
      * Creates a smelt of {@code count} items of {@code input}, fuelled by {@code fuelId} or any inventory fuel, taking
-     * back a furnace it places when {@code reclaim}, and ending once the furnace cooks when {@code leave}.
+     * back a furnace it places when {@code reclaim}, and ending once the furnace cooks when {@code leave}; in the
+     * furnace at {@code named} when it is not null.
      */
-    public SmeltProcess(String input, int count, String fuelId, boolean reclaim, boolean leave) {
+    public SmeltProcess(String input, int count, String fuelId, BlockPos named, boolean reclaim, boolean leave) {
         this.input = input;
         this.count = Math.max(1, count);
         this.fuelId = fuelId == null || fuelId.isBlank() ? null : fuelId.trim();
+        this.named = named == null ? null : named.immutable();
         this.reclaim = reclaim;
         this.leave = leave;
     }
@@ -323,7 +328,11 @@ public final class SmeltProcess implements BotProcess {
                 // interrupted load. Open it and let SMELT_WAIT/COLLECT finish the
                 // job; a cold empty furnace fails fast there instead.
             }
-            BlockPos fz = Stations.furnace(p, lvl);
+            if (named != null && Stations.furnaceRefusal(p, lvl, named) != null) {
+                fail(Stations.furnaceRefusal(p, lvl, named));
+                return;
+            }
+            BlockPos fz = named != null ? named : Stations.furnace(p, lvl);
             if (fz != null) {
                 furnacePos = fz;
                 adopt = true;
@@ -345,7 +354,13 @@ public final class SmeltProcess implements BotProcess {
         }
         targetOut = Math.min(count, have);
 
-        BlockPos fz = Stations.furnace(p, lvl);
+        String refusal = named == null ? null : Stations.furnaceRefusal(p, lvl, named);
+        if (refusal != null) {
+            fail(refusal);
+            return;
+        }
+        // A smelt that leaves its furnace cooking skips a lit one, so several furnaces can each take a share.
+        BlockPos fz = named != null ? named : leave ? Stations.idleFurnace(p, lvl) : Stations.furnace(p, lvl);
         if (fz == null) {
             fz = placeFurnace(a, p, lvl);
         }
@@ -359,7 +374,10 @@ public final class SmeltProcess implements BotProcess {
             fail(
                     p.getInventory().countItem(Items.FURNACE) > 0
                             ? "needs a furnace (one is in the inventory, but there is no free cell beside the feet to place it; clear one first)"
-                            : "needs a furnace (none in the inventory)");
+                            : leave && Stations.furnace(p, lvl) != null
+                                    ? "needs a furnace whose fire is out: every one within reach is lit, and none is"
+                                            + " in the inventory to place (name a lit one with pos to add to it)"
+                                    : "needs a furnace (none in the inventory)");
             return;
         }
         furnacePos = fz;
@@ -504,12 +522,23 @@ public final class SmeltProcess implements BotProcess {
         if (fuelSlot < 0) {
             return -1;
         }
-        fuelChosen = path(itemId(menu.slots.get(fuelSlot).getItem()));
-        menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
-        menus.containerClick(menu.containerId, AbstractFurnaceMenu.FUEL_SLOT, 0, ClickType.PICKUP);
-        // Return any remainder the fuel slot rejected; a no-op when the cursor
-        // is empty and the source slot was fully moved.
-        menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
+        ItemStack source = menu.slots.get(fuelSlot).getItem();
+        fuelChosen = path(itemId(source));
+        ItemStack present = menu.getSlot(AbstractFurnaceMenu.FUEL_SLOT).getItem();
+        // Only what this load burns: a whole stack in one furnace left none to light a second one with.
+        int want = Math.max(1, (int)
+                Math.ceil(COOK_TICKS_PER_ITEM * (double) Math.max(1, targetOut) / Math.max(1, burnOf(source))));
+        int more = present.isEmpty()
+                ? want
+                : ItemStack.isSameItemSameComponents(present, source) ? want - present.getCount() : 0;
+        if (more > 0) {
+            menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
+            for (int i = 0; i < more; i++) {
+                menus.containerClick(menu.containerId, AbstractFurnaceMenu.FUEL_SLOT, 1, ClickType.PICKUP);
+            }
+            // The rest goes back where it came from; a no-op when the cursor is empty.
+            menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
+        }
         ItemStack landed = menu.getSlot(AbstractFurnaceMenu.FUEL_SLOT).getItem();
         fuelBurnLoaded = landed.getCount() * burnOf(landed);
         return fuelBurnLoaded;

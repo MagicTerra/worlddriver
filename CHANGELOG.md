@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **Smelting can spread over several furnaces.** A smelt always took the nearest furnace in reach, so 49 raw
+  iron cooked in one furnace for 490 seconds beside the cobblestone for several more. `mc.bot.smelt` takes `pos`
+  to name the furnace (within reach; another block or one out of reach is refused with the reason), and with
+  `leave` and no `pos` it skips a furnace whose fire is lit and takes or places one that is out, so each call
+  leaves a share cooking and each furnace's output is taken back by naming it. A smelt now loads only the fuel
+  its load burns rather than the whole stack, which had left the next furnace nothing to light with.
 - **A drowning bot keeps digging the lid of a pocket three tall.** Standing on the pocket's floor, the escape's
   rise probe stopped short of the lid, so the dig switched off as the bot sank to dig standing and on again as it
   floated back up, and every switch reset the break; a bot drowned under a granite lid it had been digging for

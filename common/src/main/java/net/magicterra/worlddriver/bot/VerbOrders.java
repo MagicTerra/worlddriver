@@ -238,7 +238,13 @@ public final class VerbOrders {
         if (!hasHands(self)) {
             return handless("smelt");
         }
-        SmeltProcess s = new SmeltProcess(p.item(), p.count(), p.fuel().orElse(null), p.reclaim(), p.leave());
+        SmeltProcess s = new SmeltProcess(
+                p.item(),
+                p.count(),
+                p.fuel().orElse(null),
+                p.pos().map(Positions::blockPos).orElse(null),
+                p.reclaim(),
+                p.leave());
         return new Start<>(
                 s,
                 () -> new GatherContracts.Smelted(
