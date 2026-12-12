@@ -648,6 +648,13 @@ public final class MineProcess implements BotProcess, Navigating {
                 && pillar.contains(foot.below())
                 && TrunkPillar.safeToDropThrough(lvl, foot.below())
                 && (walkTo.getX() != foot.getX() || walkTo.getZ() != foot.getZ())) {
+            // The rest of this column first: taken down for a nearer log beside it, the pillar left the trunk's top
+            // ten above the floor, more than one climb from the ground reaches.
+            Target up = logUpThisColumn(lvl, foot);
+            if (up != null) {
+                adoptTarget(st, up, lvl);
+                return false;
+            }
             // Down the pillar first, then choose again from the floor: walked off its top, the navigator bridged
             // across to the next trunk at the pillar's height and left the bridge and the pillar standing.
             leavingPillar = true;
@@ -655,6 +662,25 @@ public final class MineProcess implements BotProcess, Navigating {
         }
         adoptTarget(st, t, lvl);
         return false;
+    }
+
+    /**
+     * The lowest wanted block up the open column over {@code foot}, with a stand a further climb reaches; null when the
+     * column closes first or no climb reaches the block.
+     */
+    private Target logUpThisColumn(Level lvl, BlockPos foot) {
+        int top = foot.getY() + MAX_PILLAR_RISE + TrunkPillar.STAND_BELOW + 1;
+        for (BlockPos cell = foot.above(2); cell.getY() <= top; cell = cell.above()) {
+            BlockState bs = lvl.getBlockState(cell);
+            if (isTarget(bs) && !blacklist.contains(cell)) {
+                BlockPos stand = TrunkPillar.standBelow(lvl, cell, foot, MAX_PILLAR_RISE, canBuildPillar);
+                return stand == null ? null : new Target(cell, stand, faceFromStandToBlock(stand, cell), false);
+            }
+            if (bs.blocksMotion()) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -798,7 +824,9 @@ public final class MineProcess implements BotProcess, Navigating {
     private void riseToStand(Body a, Player p, Level lvl, Equipment equipment) {
         switch (pillar.tickRise(a, blocks, equipment, p, currentStand)) {
             case ARRIVED -> beginBreaking(a, equipment, lvl);
-            case STUCK -> retireTarget("could not build up to its stand " + CellText.of(currentStand));
+            case STUCK ->
+                retireTarget(
+                        "could not build up to its stand " + CellText.of(currentStand) + ": " + pillar.stuckReading());
             default -> {
                 // Still building.
             }

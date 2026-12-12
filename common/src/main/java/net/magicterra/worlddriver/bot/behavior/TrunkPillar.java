@@ -14,6 +14,7 @@ import net.magicterra.worlddriver.game.observe.BuildBlocks;
 import net.magicterra.worlddriver.game.observe.CellText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +31,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class TrunkPillar {
 
     /** How far below its block a stand sits when the rise allows: the head then clears the block on the last jump. */
-    private static final int STAND_BELOW = 3;
+    static final int STAND_BELOW = 3;
 
     /** Furthest a stand may sit below its block: the eye is then under four blocks from the block's centre. */
     private static final int MAX_BELOW = 4;
@@ -55,6 +56,9 @@ final class TrunkPillar {
 
     /** The pillar block {@link #digTicks} counts for. */
     private BlockPos digCell;
+
+    /** See {@link #stuckReading()}. */
+    private String stuckReading = "";
 
     /** Ticks spent on the current block of the climb. */
     private int riseTicks;
@@ -195,16 +199,17 @@ final class TrunkPillar {
             riseY = foot.getY();
             riseTicks = 0;
         }
-        if (foot.getX() != stand.getX()
-                || foot.getZ() != stand.getZ()
-                || ++riseTicks > ControlConfig.breakTimeoutTicks) {
+        boolean offColumn = foot.getX() != stand.getX() || foot.getZ() != stand.getZ();
+        if (offColumn || ++riseTicks > ControlConfig.breakTimeoutTicks) {
             a.commandSneak(false);
             a.commandJump(false);
             riseTicks = 0;
+            stuckReading = reading(offColumn ? "left the column" : "timed out on one block", p);
             return Rise.STUCK;
         }
         if (!equipment.holdPillarBlock()) {
             a.commandSneak(false);
+            stuckReading = reading("nothing to build with", p);
             return Rise.STUCK;
         }
         if (p.onGround()) {
@@ -229,6 +234,30 @@ final class TrunkPillar {
             blocks.placeOn(rung.below(), Direction.UP);
         }
         return Rise.CLIMBING;
+    }
+
+    /**
+     * What the body read when the climb last gave up, for the retire line: a live climb gave up once with nothing
+     * placed and the feet a block up, and the log alone could not say why.
+     */
+    String stuckReading() {
+        return stuckReading;
+    }
+
+    private static String reading(String why, Player p) {
+        BlockPos foot = p.blockPosition();
+        return String.format(
+                java.util.Locale.ROOT,
+                "%s; feet %.2f %.2f %.2f, %.2f/%.2f off centre, %s, on %s",
+                why,
+                p.getX(),
+                p.getY(),
+                p.getZ(),
+                p.getX() - (foot.getX() + 0.5),
+                p.getZ() - (foot.getZ() + 0.5),
+                p.onGround() ? "grounded" : "airborne",
+                BuiltInRegistries.BLOCK.getKey(
+                        p.level().getBlockState(foot.below()).getBlock()));
     }
 
     /** How a tick of {@link #tickRise} left the climb. */
