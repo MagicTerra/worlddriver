@@ -112,15 +112,63 @@ class ClientMineTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 12, y = 20, z = 12) Plot plot,
             TestReporter reporter) {
+        fellFromAPillar(
+                game,
+                client,
+                player,
+                plot,
+                reporter,
+                1,
+                10,
+                new ItemStack(Items.STONE_AXE),
+                new ItemStack(Items.DIRT, 16));
+    }
+
+    /**
+     * What is left of a trunk whose lower logs were cut from a stand beside it: the lowest log hangs eight above the
+     * floor, so the pillar up its column is four blocks, built of the logs the player carries and nothing else.
+     */
+    @Test
+    void clientMineClimbsFourBlocksOfItsOwnLogsToAHangingTrunk(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 12, y = 20, z = 12) Plot plot,
+            TestReporter reporter) {
+        fellFromAPillar(
+                game,
+                client,
+                player,
+                plot,
+                reporter,
+                8,
+                12,
+                new ItemStack(Items.IRON_AXE),
+                new ItemStack(Items.OAK_LOG, 7));
+    }
+
+    /**
+     * Fell the logs from {@code lowest} to {@code highest} above the floor of one column, holding {@code held}, and
+     * check that nothing is left standing and the player is back on the floor.
+     */
+    private static void fellFromAPillar(
+            Game game,
+            Client client,
+            Player player,
+            Plot plot,
+            TestReporter reporter,
+            int lowest,
+            int highest,
+            ItemStack... held) {
         int floor = -9;
-        int height = 10;
+        int height = highest - lowest + 1;
         plot.fill(-5, floor, -5, 5, floor, 5, Blocks.STONE);
         plot.fill(-5, floor + 1, -5, 5, 9, 5, Blocks.AIR);
-        plot.fill(0, floor + 1, 0, 0, floor + height, 0, Blocks.OAK_LOG);
+        plot.fill(0, floor + lowest, 0, 0, floor + highest, 0, Blocks.OAK_LOG);
         ClientRig rig = ClientRig.adopt(
                 game, client, player, Level.OVERWORLD, plot.at(2, floor + 1, 0), 90f, Baseline.COMPILED);
         rig.settings().set("navigatorDebug", false);
-        rig.hold(new ItemStack(Items.STONE_AXE), new ItemStack(Items.DIRT, 16));
+        rig.hold(held);
         rig.sync(20);
 
         Calls.started(

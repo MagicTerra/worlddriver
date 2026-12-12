@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Set;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.WorldConfig;
+import net.magicterra.worlddriver.game.body.BlockEdits;
 import net.magicterra.worlddriver.game.body.BlockInteraction;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
@@ -39,11 +40,20 @@ final class TrunkPillar {
     /** Cells of the column the bot has built in, a block it placed in each. */
     private final Set<BlockPos> cells = new HashSet<>();
 
-    /** Ticks spent on the pillar block now being dug out. */
+    /** Ticks spent on the pillar block now being dug out, {@link #digCell}. */
     private int digTicks;
 
-    /** Ticks spent building up to the current stand. */
+    /** The pillar block {@link #digTicks} counts for. */
+    private BlockPos digCell;
+
+    /** Ticks spent on the current block of the climb. */
     private int riseTicks;
+
+    /** The feet's cell height when {@link #riseTicks} last started counting. */
+    private int riseY = Integer.MIN_VALUE;
+
+    /** Where the body's log of placed blocks stood when {@link #notePlaced} last read it; negative before the first. */
+    private long placedSeen = -1;
 
     /** The cell the feet left on the last jump, which the next block fills. */
     private BlockPos rung;
@@ -85,14 +95,37 @@ final class TrunkPillar {
     }
 
     /**
-     * Note the block under the feet as part of the pillar when it stands in a cell this mine broke: whatever is there
-     * now the bot put there.
+     * Take in the blocks {@code p} placed since the last call, every one of them, as blocks to dig out again: the
+     * climb's own and the navigator's footing on the way to a stand alike. Read from the body's own log of where its
+     * blocks landed, not inferred from what it stands on: a column that held no log was taken for trunk, its blocks cut
+     * toward the quantity, and a block the navigator set at the column's foot was never known and stayed.
      */
-    void noteUnderFeet(Player p, Level lvl, Set<BlockPos> mined) {
-        BlockPos under = p.blockPosition().below();
-        if (mined.contains(under) && !lvl.getBlockState(under).isAir() && cells.add(under.immutable())) {
-            LOG.info("[mine] pillar block at {}", CellText.of(under));
+    void notePlaced(Player p) {
+        if (placedSeen < 0) {
+            placedSeen = BlockEdits.PLACED.mark(p);
+            return;
         }
+        for (BlockEdits.Edit e : BlockEdits.PLACED.since(p, placedSeen, Integer.MAX_VALUE)) {
+            if (cells.add(e.pos())) {
+                LOG.info("[mine] placed block to take back at {}", CellText.of(e.pos()));
+            }
+        }
+        placedSeen = BlockEdits.PLACED.mark(p);
+    }
+
+    /**
+     * The highest pillar block still standing and not in {@code skip}, for digging out from the ground when the bot is
+     * no longer on the pillar; null when none is left. Cells found empty are dropped.
+     */
+    BlockPos highestStanding(Level lvl, Set<BlockPos> skip) {
+        cells.removeIf(cell -> lvl.getBlockState(cell).isAir());
+        BlockPos highest = null;
+        for (BlockPos cell : cells) {
+            if (!skip.contains(cell) && (highest == null || cell.getY() > highest.getY())) {
+                highest = cell;
+            }
+        }
+        return highest;
     }
 
     /** Whether {@code cell} is a block of the pillar, which the scan must not take for a target. */
@@ -142,6 +175,11 @@ final class TrunkPillar {
             riseTicks = 0;
             return Rise.ARRIVED;
         }
+        // The timeout is per block: a climb of four that took its time on each ran out on the last.
+        if (foot.getY() != riseY) {
+            riseY = foot.getY();
+            riseTicks = 0;
+        }
         if (foot.getX() != stand.getX()
                 || foot.getZ() != stand.getZ()
                 || ++riseTicks > ControlConfig.breakTimeoutTicks) {
@@ -181,7 +219,10 @@ final class TrunkPillar {
      * drop onto the next. True while there is pillar left to dig; false once the bot stands on anything else.
      */
     boolean tickTakeDown(Body a, BlockInteraction blocks, Equipment equipment, Player p, Level lvl) {
-        if (cells.isEmpty()) {
+        BlockPos under = p.blockPosition().below();
+        // Off the column what is left is dug from the ground instead (highestStanding), not forgotten: forgotten, a
+        // pillar the bot had walked away from stayed standing after the mine.
+        if (!cells.contains(under) && !(cells.contains(under.below()) && !p.onGround())) {
             return false;
         }
         a.commandMove(0f, 0f);
@@ -190,12 +231,11 @@ final class TrunkPillar {
             blocks.breakHold(false);
             return true;
         }
-        BlockPos under = p.blockPosition().below();
-        if (!cells.contains(under)) {
-            // Off the column: what is left of the pillar is not under the bot, and a dig from here would reach across.
-            cells.clear();
-            blocks.breakHold(false);
-            return false;
+        // The timeout is per block: counted on across a pillar, it ran out a few blocks down and the block then under
+        // the feet was dropped as undiggable and left standing.
+        if (!under.equals(digCell)) {
+            digCell = under.immutable();
+            digTicks = 0;
         }
         if (lvl.getBlockState(under).isAir() || ++digTicks > ControlConfig.breakTimeoutTicks) {
             cells.remove(under);

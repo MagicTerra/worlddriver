@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with (carried ones first, the logs just cut last), the bot now builds straight up the cleared column to three
   below the next log, cuts on from there, and digs the pillar out under its own feet when the logs are done; drops
   from up the trunk are fetched where they land. Off by `allowPlace`.
+- **A felling takes back every block it placed.** A climb live gave up three blocks up, left them standing, and the
+  walk to the next log built a bridge of logs at pillar height that stayed too. A mine that cut a log now keeps the
+  body's own record of where each of its blocks landed, the navigator's included, comes down its pillar before
+  walking to a log outside its column, and digs out what is left from the ground before it ends, whether the quota
+  was met or the climb was given up. The climb's timeout and the takedown's now count per block: counted across the
+  whole pillar, they gave up a few blocks in. A mine for anything but logs leaves its blocks, since a bridge to a vein
+  is its way back.
 - **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
   slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
   70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at

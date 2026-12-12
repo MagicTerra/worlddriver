@@ -68,6 +68,68 @@ class TallTrunkTest {
         fellAndCheck(game, plot, bot, reporter);
     }
 
+    /**
+     * What is left of a trunk whose lower logs were cut from a stand beside it: the lowest log hangs eight above the
+     * floor, so the pillar up its column is four blocks, built of the logs the bot carries and nothing else.
+     */
+    @Test
+    void mineClimbsFourBlocksOfItsOwnLogsToAHangingTrunk(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        bot.give(Items.OAK_LOG, 7);
+        fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT - 7);
+    }
+
+    /**
+     * The same hanging trunk with two logs to build of, half the four the climb needs, and a log on the ground away
+     * from it: the climb is given up, the bot walks off to the other log, and the two blocks it set are dug out again
+     * from the ground before the mine ends rather than left standing in the column.
+     */
+    @Test
+    void mineDigsOutTheBlocksOfAClimbItGaveUp(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        plot.place(4, FLOOR + 1, 4, Blocks.OAK_LOG);
+        bot.give(Items.OAK_LOG, 2);
+        game.onServer(
+                s -> bot.mine(List.of("minecraft:oak_log"), TRUNK_HEIGHT - 7, 8).actionId());
+        game.await().within(FELL_TICKS).as("the mine ends").until(() -> !bot.busy());
+        List<String> built = new ArrayList<>();
+        game.onServer(s -> {
+            for (int y = FLOOR + 1; y <= FLOOR + 7; y++) {
+                var state = bot.level().getBlockState(plot.at(0, y, 0));
+                if (!state.isAir()) {
+                    built.add(plot.at(0, y, 0).toShortString() + " " + state.getBlock());
+                }
+            }
+            return null;
+        });
+        int feetY = game.onServer(s -> bot.player().blockPosition().getY());
+        reporter.publishEntry(
+                "givenUp.feetY", String.valueOf(feetY - plot.at(0, FLOOR, 0).getY()));
+        assertTrue(built.isEmpty(), "blocks of the climb left standing in the column: " + built);
+        assertTrue(feetY <= plot.at(0, FLOOR + 2, 0).getY(), "the bot ended up the column, feet at y " + feetY);
+    }
+
+    /**
+     * Two hanging trunks six apart, out of reach of each other's pillar: the bot climbs the first, fells it, and walks
+     * off its pillar to climb the second, so the first pillar is behind it when the logs are done and is dug out from
+     * the ground.
+     */
+    @Test
+    void mineDigsOutThePillarItWalkedAwayFrom(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        // Two logs only: a third would be above the mine's vertical band, which a log not joined to one already cut
+        // does not stretch.
+        plot.fill(-6, FLOOR + 8, 0, -6, FLOOR + 9, 0, Blocks.OAK_LOG);
+        bot.give(Items.DIRT, 24);
+        fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT - 7 + 2);
+    }
+
     private static SceneBot trunkAndBot(Game game, Plot plot) {
         // The bot as it ships: the scene baseline turns off placing and the navigator's pillar-up goal, both of which a
         // pillar needs.
@@ -81,8 +143,12 @@ class TallTrunkTest {
     }
 
     private static void fellAndCheck(Game game, Plot plot, SceneBot bot, TestReporter reporter) {
+        fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT);
+    }
+
+    private static void fellAndCheck(Game game, Plot plot, SceneBot bot, TestReporter reporter, int logs) {
         String id = game.onServer(
-                s -> bot.mine(List.of("minecraft:oak_log"), TRUNK_HEIGHT, 8).actionId());
+                s -> bot.mine(List.of("minecraft:oak_log"), logs, 8).actionId());
         int[] ticks = {0};
         int[] highest = {Integer.MIN_VALUE};
         game.await().within(FELL_TICKS).as("the mine ends").until(() -> {
