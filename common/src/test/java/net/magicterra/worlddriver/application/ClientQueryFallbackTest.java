@@ -49,6 +49,7 @@ class ClientQueryFallbackTest {
                 Optional.of(hostile),
                 health == null ? Optional.empty() : Optional.of(20.0),
                 Optional.of(1.0 * id),
+                Optional.empty(),
                 Optional.empty());
     }
 

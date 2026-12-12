@@ -44,6 +44,6 @@ abstract class ClientPacketListenerMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;shouldShowDeathScreen()Z"))
     @SuppressWarnings({"PMD.UnusedPrivateMethod", "PMD.UnusedFormalParameter"}) // Mixin calls it; target fixes params
     private void worlddriver$noteDeath(ClientboundPlayerCombatKillPacket packet, CallbackInfo ci) {
-        DeathNotice.record(Minecraft.getInstance().player.blockPosition(), packet.message());
+        DeathNotice.record(Minecraft.getInstance().player.blockPosition(), packet.message(), packet.playerId());
     }
 }

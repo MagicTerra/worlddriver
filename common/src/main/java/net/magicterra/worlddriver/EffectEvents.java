@@ -265,7 +265,7 @@ public final class EffectEvents {
                 EventCatalog.ITEM_SPAWN,
                 item.blockPosition(),
                 new EventCatalog.ItemSpawn(
-                        item.getId(), itemId(item), item.getItem().getCount()));
+                        item.getId(), itemId(item), item.getItem().getCount(), Math.max(0, item.getAge())));
     }
 
     /** Whether {@code item} is followed; the wrappers below skip their work otherwise. */
@@ -325,7 +325,7 @@ public final class EffectEvents {
                 EventCatalog.ITEM_MERGE,
                 into.blockPosition(),
                 new EventCatalog.ItemMerge(
-                        from.getId(), into.getId(), into.getItem().getCount()));
+                        from.getId(), into.getId(), into.getItem().getCount(), Math.max(0, into.getAge())));
     }
 
     /** {@code item} is about to be hurt: if this removes it, it was destroyed. */

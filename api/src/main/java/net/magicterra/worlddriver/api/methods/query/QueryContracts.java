@@ -102,7 +102,8 @@ public final class QueryContracts {
         HOSTILE("hostile"),
         MAX_HEALTH("maxHealth"),
         DISTANCE("distance"),
-        ITEM("item");
+        ITEM("item"),
+        AGE("age");
 
         private final String wire;
 
@@ -246,7 +247,11 @@ public final class QueryContracts {
             Optional<@Range(min = 0, max = Double.MAX_VALUE) Double> distance,
 
             @Doc("Dropped items only: the stack lying there.")
-            Optional<ClientContracts.Stack> item) {}
+            Optional<ClientContracts.Stack> item,
+
+            @Doc("Dropped items only, server only: ticks it has lain, which vanilla ends at 6000 by removing it. The"
+                    + " count stops while its chunk is unloaded, and a merge keeps the younger of the two.")
+            Optional<@Range(min = 0, max = Integer.MAX_VALUE) Integer> age) {}
 
     /** The reply of {@code mc.query}, tagged with the same {@code q} as the query it answers. */
     @Tag("q")

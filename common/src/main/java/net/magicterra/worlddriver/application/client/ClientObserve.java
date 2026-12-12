@@ -251,7 +251,9 @@ public final class ClientObserve {
                         Optional.of(hostile),
                         le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
                         Optional.of(Math.sqrt(e.distanceToSqr(dx, dy, dz))),
-                        ItemSnap.droppedStack(e)));
+                        ItemSnap.droppedStack(e),
+                        // A client counts an item's age from when it saw the item, not from the drop.
+                        Optional.empty()));
             }
             return entities;
         });

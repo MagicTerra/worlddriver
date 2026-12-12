@@ -1098,7 +1098,7 @@ interface EntityQueryFilter {
     /** true drops items, XP orbs and the like; false keeps only those. */
     is_living?: boolean;
 }
-type EntityField = 'pos' | 'blockPos' | 'type' | 'uuid' | 'id' | 'health' | 'effects' | 'hostile' | 'maxHealth' | 'distance' | 'item';
+type EntityField = 'pos' | 'blockPos' | 'type' | 'uuid' | 'id' | 'health' | 'effects' | 'hostile' | 'maxHealth' | 'distance' | 'item' | 'age';
 type QueryParams =
     | { q: 'blocks';
         /** Omitted: mc.system.testOrigin; on a client with no server, its player. */
@@ -1164,6 +1164,8 @@ interface EntityRow {
     distance?: number;
     /** Dropped items only: the stack lying there. */
     item?: ItemStack;
+    /** Dropped items only, server only: ticks it has lain, which vanilla ends at 6000 by removing it. The count stops while its chunk is unloaded, and a merge keeps the younger of the two. */
+    age?: number;
 }
 type QueryReply =
     | { q: 'blocks';
@@ -4851,13 +4853,21 @@ interface EntityHurtEvent {
     /** The target's health after. */
     health: number;
 }
-interface ItemSpawnEvent { id: number; item: string; count: number; }
+interface ItemSpawnEvent {
+    id: number;
+    item: string;
+    count: number;
+    /** Ticks it has lain: 0 for a fresh drop. Vanilla removes it at 6000, and the count stops while its chunk is unloaded. */
+    age: number;
+}
 interface ItemMergeEvent {
     id: number;
     /** The item entity it joined, which now holds its items. */
     into: number;
     /** What that entity holds now. */
     count: number;
+    /** That entity's age now: a merge keeps the younger of the two, so the joined items last as long as the newer drop. */
+    age: number;
 }
 interface ItemTakenEvent {
     id: number;
@@ -4902,6 +4912,8 @@ interface PlayerDeathEvent {
     health: number;
     /** The death message; absent with showDeathMessages off. */
     cause?: string;
+    /** The item entities the death dropped, the ids item.* name; empty on a client joined to a remote server, or when keepInventory dropped nothing. */
+    drops: number[];
 }
 interface PlayerHurtEvent {
     health: number;

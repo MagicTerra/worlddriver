@@ -122,8 +122,11 @@ class ExternalEventsTest {
                 .map(ExternalEventsTest::data)
                 .filter(d -> d instanceof Map<?, ?> s && drop.equals(s.get("id")))
                 .toList();
-        if (spawned.size() != 1 || !"minecraft:cobblestone".equals(((Map<?, ?>) spawned.get(0)).get("item"))) {
-            fail("item.spawn for the dropped " + drop + " was reported as " + spawned + ", expected one cobblestone");
+        if (spawned.size() != 1
+                || !"minecraft:cobblestone".equals(((Map<?, ?>) spawned.get(0)).get("item"))
+                || number(((Map<?, ?>) spawned.get(0)).get("age")) != 0) {
+            fail("item.spawn for the dropped " + drop + " was reported as " + spawned
+                    + ", expected one cobblestone of age 0");
         }
         bot.goTo(Targets.block(cell));
         game.await()

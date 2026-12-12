@@ -324,7 +324,12 @@ public final class EventCatalog {
             double health,
 
             @Doc("The death message; absent with showDeathMessages off.")
-            Optional<String> cause) {}
+            Optional<String> cause,
+
+            @Doc("The item entities the death dropped, the ids item.* name; empty on a client joined to a remote"
+                    + " server, or when keepInventory dropped nothing.")
+            @Length(max = 256)
+            List<@EntityId Integer> drops) {}
 
     /**
      * The {@code player.hurt} payload: health now, before ({@code prev}) and the difference ({@code lost}), with the
@@ -464,7 +469,12 @@ public final class EventCatalog {
     public record ItemSpawn(
             @EntityId int id,
             @ResourceId String item,
-            @Range(min = 1, max = 99) int count) {}
+            @Range(min = 1, max = 99) int count,
+
+            @Doc("Ticks it has lain: 0 for a fresh drop. Vanilla removes it at 6000, and the count stops while its"
+                    + " chunk is unloaded.")
+            @Range(min = 0)
+            int age) {}
 
     /** The {@code item.merge} payload: an item entity joined another and is gone into it. */
     @Named("ItemMergeEvent")
@@ -475,7 +485,12 @@ public final class EventCatalog {
             int into,
 
             @Doc("What that entity holds now.") @Range(min = 1, max = 99)
-            int count) {}
+            int count,
+
+            @Doc("That entity's age now: a merge keeps the younger of the two, so the joined items last as long as"
+                    + " the newer drop.")
+            @Range(min = 0)
+            int age) {}
 
     /** The {@code item.taken} payload: some or all of an item entity was picked up. */
     @Named("ItemTakenEvent")

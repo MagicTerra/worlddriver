@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
 import net.magicterra.worlddriver.bot.BotBrain;
+import net.magicterra.worlddriver.game.observe.EffectLedger;
 import net.magicterra.worlddriver.game.observe.TimeSnap;
 import net.magicterra.worlddriver.game.ui.ClientChatLog;
 import net.minecraft.advancements.AdvancementHolder;
@@ -98,6 +99,9 @@ final class ClientEventDetector {
     /** The most action bar lines one poll turns into events. */
     private static final long ACTION_BAR_BURST = 8;
 
+    /** The most drop ids player.death lists: a full inventory and armour come to some forty. */
+    private static final int MAX_DEATH_DROPS = 256;
+
     // Only the TITLE is edge-tracked. The subtitle rides along in the payload when the title
     // changes and is never compared, so a subtitle that changes under a steady title emits
     // nothing — there was a field here suggesting otherwise that nothing ever read or wrote.
@@ -126,6 +130,9 @@ final class ClientEventDetector {
             } else if (mc.player != null) {
                 at = mc.player.blockPosition();
             }
+            // The integrated server recorded the drops in the tick that killed the player, before this tick read the
+            // notice; a remote server's deaths are not recorded here, and leave the list empty.
+            EffectLedger.Died died = notice != null ? EffectLedger.death(notice.entity(), Long.MIN_VALUE) : null;
             // Not the player's health: by now it may be a new, respawned player.
             brain.emit(
                     EventCatalog.PLAYER_DEATH,
@@ -134,7 +141,15 @@ final class ClientEventDetector {
                             0.0,
                             cause != null && !cause.isEmpty()
                                     ? java.util.Optional.of(cause)
-                                    : java.util.Optional.empty()));
+                                    : java.util.Optional.empty(),
+                            died != null
+                                    ? died.drops()
+                                            .subList(
+                                                    0,
+                                                    Math.min(
+                                                            MAX_DEATH_DROPS,
+                                                            died.drops().size()))
+                                    : java.util.List.of()));
             onDeathCancel.run();
         }
         evtDeathScreenSeen = screen != null;

@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
 
@@ -118,7 +119,8 @@ final class QueryService implements QueryApi {
                     Optional.of(e instanceof Enemy),
                     le == null ? Optional.empty() : Optional.of((double) le.getMaxHealth()),
                     Optional.of(Math.sqrt(e.distanceToSqr(center.getCenter()))),
-                    ItemSnap.droppedStack(e)));
+                    ItemSnap.droppedStack(e),
+                    e instanceof ItemEntity drop ? Optional.of(Math.max(0, drop.getAge())) : Optional.empty()));
         }
         return out;
     }
@@ -140,7 +142,8 @@ final class QueryService implements QueryApi {
                 keep(s, EntityField.HOSTILE, r.hostile()),
                 keep(s, EntityField.MAX_HEALTH, r.maxHealth()),
                 keep(s, EntityField.DISTANCE, r.distance()),
-                keep(s, EntityField.ITEM, r.item()));
+                keep(s, EntityField.ITEM, r.item()),
+                keep(s, EntityField.AGE, r.age()));
     }
 
     private static <T> Optional<T> keep(List<EntityField> select, EntityField f, Optional<T> v) {

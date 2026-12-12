@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-12
 
+- **A dropped item says how long it has lain, and a death says what it dropped.** An agent tracking what it
+  lost could not tell how soon the items would vanish. `mc.query` entity rows for dropped items now carry `age`,
+  the ticks the item has lain (vanilla removes it at 6000; the count stops while its chunk is unloaded; server
+  only, since a client counts from when it saw the item). `item.spawn` and `item.merge` carry the same `age`, the
+  latter the merged entity's, which vanilla sets to the younger of the two. `player.death` lists the item
+  entities the death dropped (`drops`), on an integrated server.
 - **A craft plans with what its own steps leave over.** The recipe plan crafted each intermediate for the one
   step that needed it and forgot the rest, so a wooden sword from two logs crafted planks three times (four for
   the sword's two, four more for its stick's two, four for the table) and failed with `missing 1 x oak_log`. What
