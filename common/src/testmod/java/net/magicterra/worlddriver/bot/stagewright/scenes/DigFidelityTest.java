@@ -1,5 +1,7 @@
 package net.magicterra.worlddriver.bot.stagewright.scenes;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.HashMap;
@@ -133,6 +135,49 @@ class DigFidelityTest {
             fail("the iron pickaxe after one stone is " + d.toolAfter() + " damage="
                     + d.toolAfter().getDamageValue() + " (a player's takes 1): " + d.where());
         }
+    }
+
+    /**
+     * A tool worn down to toolKeepDurability is put away: the worn stone pickaxe in hand would be the cheaper pick, but
+     * the dig takes the iron one from the bag and leaves the stone one as it was.
+     */
+    @Test
+    void serverAKeptToolIsLeftAlone(Game game, @Plot.Centered Plot plot) {
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        plot.place(1, 1, 0, Blocks.STONE);
+        BlockPos cell = plot.at(1, 1, 0);
+        Settings.pinUntimed(game)
+                .set("allowBreak", true)
+                .set("allowPlace", false)
+                .set("navigatorDebug", false)
+                .set("toolKeepDurability", 5);
+        SceneBot bot = SceneBot.spawn(game, plot.at(-1, 1, 0));
+        game.runOnServer(s -> {
+            ServerPlayer fp = bot.player();
+            fp.setGameMode(GameType.SURVIVAL);
+            fp.getInventory().clearContent();
+            ItemStack worn = new ItemStack(Items.STONE_PICKAXE);
+            worn.setDamageValue(worn.getMaxDamage() - 3);
+            fp.getInventory().setItem(0, worn);
+            fp.getInventory().setItem(20, new ItemStack(Items.IRON_PICKAXE));
+            fp.getInventory().selected = 0;
+            bot.mineCell(cell);
+            bot.tickUntilIdle(200);
+            String where = "cell=" + fp.serverLevel().getBlockState(cell) + " end="
+                    + bot.status().lastProcessEnd();
+            assertTrue(fp.serverLevel().getBlockState(cell).isAir(), STONE_NOT_BROKEN + where);
+            int wornDamage = -1;
+            int ironDamage = -1;
+            for (ItemStack stack : fp.getInventory().items) {
+                if (stack.is(Items.STONE_PICKAXE)) {
+                    wornDamage = stack.getDamageValue();
+                } else if (stack.is(Items.IRON_PICKAXE)) {
+                    ironDamage = stack.getDamageValue();
+                }
+            }
+            assertEquals(worn.getMaxDamage() - 3, wornDamage, "the kept stone pickaxe was used: " + where);
+            assertEquals(1, ironDamage, "the iron pickaxe did not dig the stone: " + where);
+        });
     }
 
     /** The control arm: the right tool still gets the plain harvest, so a green above is not "nothing drops". */
