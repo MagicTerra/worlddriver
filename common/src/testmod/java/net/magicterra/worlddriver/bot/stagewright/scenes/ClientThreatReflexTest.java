@@ -5,13 +5,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.magicterra.stagewright.test.Client;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Player;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
+import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,10 +39,11 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The client player's threat reflexes against live mobs on normal difficulty, on flat stone: a creeper walking up from
- * twelve blocks east ({@code autoDodge}'s panic run) and a skeleton shooting from there ({@code autoShield}). Every
- * reading is taken on the server's copy of the player, where the damage is dealt, so it includes the trip to the client
- * and back. Each reflex has an arm with it off, which says the staging threatens a player who does nothing. The
- * player's maximum health is raised so a blast at point blank is survived and its whole damage read.
+ * twelve blocks east ({@code autoDodge}'s panic run), the same reflex beside an order to kill a creeper with a sword,
+ * and a skeleton shooting from twelve blocks ({@code autoShield}). Every reading is taken on the server's copy of the
+ * player, where the damage is dealt, so it includes the trip to the client and back. Each reflex has an arm with it
+ * off, which says the staging threatens a player who does nothing. The player's maximum health is raised so a blast at
+ * point blank is survived and its whole damage read.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -60,6 +66,9 @@ class ClientThreatReflexTest {
     /** The blast reaches six blocks; a run that ends past that took none of it. */
     private static final double BLAST_REACH = 6.0;
 
+    /** A walk of eight blocks, the creeper's fuse and the swings, with room for one escape from the fuse. */
+    private static final int FIGHT_TICKS = 400;
+
     @Test
     void clientCreeperHurtsAPlayerWhoStandsStill(
             Game game,
@@ -81,6 +90,69 @@ class ClientThreatReflexTest {
             TestReporter reporter) {
         double damage = creeper(game, client, player, plot, reporter, true);
         game.check(damage < 1, "with autoDodge on the creeper's blast still did " + fmt(damage) + " damage");
+    }
+
+    /**
+     * An order to kill a creeper with a sword in hand, {@code autoDodge} on: the fight's own creeper tactics let the
+     * creeper come and run from its fuse, so the run from every creeper within 3.5 blocks stands aside instead of
+     * taking the body back each time the fight closes in.
+     */
+    @Test
+    void clientArmedFightKillsACreeperWithAutoDodgeOn(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
+            TestReporter reporter) {
+        plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        normal(game);
+        tough(game, player);
+        rig.settings().set("autoDodge", true);
+        rig.hold(new ItemStack(Items.IRON_SWORD));
+        rig.sync(20);
+        ServerPlayer sp = player.onServer(p -> p);
+        Creeper creeper = game.onServer(s -> {
+            ServerLevel level = s.overworld();
+            Creeper c = EntityType.CREEPER.create(level);
+            c.setPersistenceRequired();
+            BlockPos at = plot.at(8, 1, 0);
+            c.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90f, 0f);
+            level.addFreshEntity(c);
+            c.setTarget(sp);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        float before = sp.getHealth();
+        Calls.started(
+                "kill the creeper",
+                rig.tasks()
+                        .combat(new CombatContracts.Params(
+                                ClientRig.SELF,
+                                CombatContracts.Mode.KILL,
+                                Optional.of(new CombatContracts.FoeEntity(creeper.getId())),
+                                false,
+                                Optional.of(new CombatContracts.Leash(
+                                        new RouteContracts.PointAnchor(Targets.pos(plot.at(0, 1, 0))), 16)),
+                                0)));
+
+        // The fight is the combat chain's, not a task, so the player reads idle throughout: wait on the creeper.
+        int[] tick = {0};
+        game.await()
+                .within(FIGHT_TICKS + 20)
+                .as("the creeper dies or blows up")
+                .until(() -> ++tick[0] >= FIGHT_TICKS || creeper.isRemoved() || creeper.isDeadOrDying());
+        boolean killed = game.onServer(s -> creeper.isDeadOrDying());
+        boolean blew = game.onServer(s -> creeper.isRemoved() && !creeper.isDeadOrDying());
+        double damage = before - sp.getHealth();
+        reporter.publishEntry("fight.ticks", String.valueOf(tick[0]));
+        reporter.publishEntry("fight.killed", String.valueOf(killed));
+        reporter.publishEntry("fight.blewUp", String.valueOf(blew));
+        reporter.publishEntry("fight.damage", fmt(damage));
+        game.check(
+                killed,
+                "the sword did not kill the creeper within " + FIGHT_TICKS + " ticks (blew up: " + blew + ", damage "
+                        + fmt(damage) + ")");
     }
 
     @Test
