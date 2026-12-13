@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mine` no longer says "nothing to mine in range" with blocks in view.** Blocks given up on as unreachable were
   left out of the count that tells an empty box from an unreachable one; they count now, so the reason is "no
   reachable target". The box's text also says its across-distance is from where the bot stands.
+- **A walk that may not place climbs out of water without a foothold.** The foothold set on a bank's water surface
+  read only its own switch, so a `place:'never'` walk or a felling stalled in a pond still placed one. It now digs the
+  bank instead, as when no block is carried.
 
 ## 2026-12-13
 

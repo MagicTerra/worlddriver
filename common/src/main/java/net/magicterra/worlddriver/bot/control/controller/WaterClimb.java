@@ -549,6 +549,7 @@ public final class WaterClimb implements Controller {
                 && !pillarGaveUp
                 && (!deepDig || swimAshorePillarFallback || ControlConfig.navigatorFootholdBeforeBankDig)
                 && ControlConfig.allowSwimEscapePlace
+                && nav.mayPlace() // a per-walk NoPlace too, as at the other recovery pillars
                 && nav.equipment.holdPlaceable()
                 && besideTheBank(nav, world, foot)) {
             // THIS CONDITION IS SATISFIED ON EVERY TICK OF A PILLAR THAT IS ALREADY RUNNING,
@@ -647,7 +648,9 @@ public final class WaterClimb implements Controller {
             // deepDig no longer jumps the queue past a block in hand — see the foothold-first
             // note at the pillar takeover; the pillar's own `placeFutile` bail sets pillarGaveUp.
         }
-        if (!(!nav.equipment.holdPlaceable()
+        // A walk that may not place never takes the foothold, so it digs instead of waiting for one.
+        if (!(!nav.mayPlace()
+                || !nav.equipment.holdPlaceable()
                 || nav.waterClimb.pillarGaveUp
                 || (deepDig && !ControlConfig.navigatorFootholdBeforeBankDig))) {
             return "a foothold goes first";
@@ -1111,7 +1114,7 @@ public final class WaterClimb implements Controller {
             BlockPos cwp,
             boolean wantClimbNow,
             boolean wantClimb) {
-        boolean haveBlock = ControlConfig.allowSwimEscapePlace && nav.equipment.holdPlaceable();
+        boolean haveBlock = ControlConfig.allowSwimEscapePlace && nav.mayPlace() && nav.equipment.holdPlaceable();
         // Done when we've topped out onto DRY solid ground (grounded, clear of
         // water). The old `foot.y >= targetY` test fired the instant targetY was
         // a path node BELOW us (A* dives to the pool floor), declaring success at
