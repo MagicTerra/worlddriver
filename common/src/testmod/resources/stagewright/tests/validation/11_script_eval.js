@@ -4,9 +4,6 @@ test("11_script_eval", { scene: ["wd.validation", "wd.validationIntegrated"], is
         script: "11_script_eval",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.script.eval validation. Each call gets a fresh scope and a wall-clock
             // budget; we prove return value, console.log capture, error propagation,
             // timeout enforcement, scope isolation, and round-trip parity across all three
@@ -146,8 +143,8 @@ test("11_script_eval", { scene: ["wd.validation", "wd.validationIntegrated"], is
             ScriptTest.run("11_script_eval: reachable via WebSocket and MCP transports", function (t) {
                 var args = { source: "Driver.invoke('mc.debug.version', {}).modid", timeoutMs: 2000 };
                 var direct = Driver.invoke("mc.script.eval", args);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.script.eval", args);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.script.eval", args);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.script.eval", args);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.script.eval", args);
                 t.assertEqual(direct.result, "worlddriver");
                 t.assertEqual(viaTcp.result, "worlddriver", "WS path must reach the evaluator");
                 t.assertEqual(viaMcp.result, "worlddriver", "MCP path must reach the evaluator");

@@ -11,9 +11,9 @@ import net.magicterra.worlddriver.rpc.RpcCallException;
 import net.magicterra.worlddriver.rpc.RpcClient;
 
 /**
- * The body of {@code Driver.system.rpcRoundtrip(method, params)}: the same call made over a fresh WebSocket connection,
- * for the transport-parity checks. Its answer is the envelope {@link ScriptCalls#invokeJson} gives, so the script
- * throws the same {@code DriverApiError} with the same code and issues whichever way the call went.
+ * The body of {@code Driver.invokeRpc(method, params)}: the same call made over a fresh WebSocket connection, for the
+ * transport-parity checks. Its answer is the envelope {@link ScriptCalls#invokeJson} gives, so the script throws the
+ * same {@code DriverApiError} with the same code and issues whichever way the call went.
  */
 public final class RpcBridge {
     private final String host;

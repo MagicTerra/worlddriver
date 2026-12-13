@@ -4,9 +4,6 @@ test("26_schematic_loader", { scene: ["wd.validation", "wd.validationIntegrated"
         script: "26_schematic_loader",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.build: a schematic is a palette with rows ({kind:'blocks'}) or Sponge .schem bytes
             // ({kind:'sponge', base64}). Both are read before any body is, so a bad one is invalid_params on
             // every topology; placing the blocks needs this client's own player.
@@ -94,10 +91,10 @@ test("26_schematic_loader", { scene: ["wd.validation", "wd.validationIntegrated"
                     Driver.invoke("mc.bot.build", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.build", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.build", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.build", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.build", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

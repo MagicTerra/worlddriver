@@ -158,7 +158,7 @@ public final class QueryContracts {
     /** A query for the non-air blocks in a cube; answered with {@link BlockRows}. */
     @Variant("blocks")
     public record Blocks(
-            @Doc("Omitted: mc.system.testOrigin; on a client with no server, its player.")
+            @Doc("Omitted: the block 0,200,0; on a client with no server, its player.")
             Optional<BlockPosition> center,
 
             @Default("{\"in_radius\":0}") BlockFilter filter,
@@ -200,7 +200,7 @@ public final class QueryContracts {
     /** A query for the entities in a cube; answered with {@link EntityRows}. */
     @Variant("entities")
     public record Entities(
-            @Doc("Omitted: mc.system.testOrigin; on a client with no server, its player.")
+            @Doc("Omitted: the block 0,200,0; on a client with no server, its player.")
             Optional<BlockPosition> center,
 
             @Default("{\"in_radius\":16}") EntityFilter filter,

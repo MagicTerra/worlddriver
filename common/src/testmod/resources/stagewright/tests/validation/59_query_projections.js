@@ -13,7 +13,7 @@ test("59_query_projections", { scene: ["wd.validation", "wd.validationIntegrated
             // Uses a corner of the seeded arena away from the mock cow/sheep pair.
 
             ScriptTest.run("59_proj: entity effects/uuid/id round-trip", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 20,
                     y = origin.y + 1,
                     z = origin.z + 20;
@@ -52,7 +52,7 @@ test("59_query_projections", { scene: ["wd.validation", "wd.validationIntegrated
             });
 
             ScriptTest.run("59_proj: is_living filter drops item entities", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 20,
                     y = origin.y + 1,
                     z = origin.z + 20;
@@ -116,7 +116,7 @@ test("59_query_projections", { scene: ["wd.validation", "wd.validationIntegrated
             });
 
             ScriptTest.run("59_proj: blocks rows carry blockstate properties", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 22,
                     y = origin.y + 3,
                     z = origin.z + 22;

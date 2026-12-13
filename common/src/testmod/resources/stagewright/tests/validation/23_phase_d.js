@@ -4,9 +4,6 @@ test("23_phase_d", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
         script: "23_phase_d",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.farm: the box and crop checks answer with paths before any body is read, so they run
             // on every topology; starting the harvest needs this client's own player.
 
@@ -80,10 +77,10 @@ test("23_phase_d", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
                     Driver.invoke("mc.bot.farm", OVERSIZE);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.farm", OVERSIZE);
+                    ScriptTest.rpcRoundtrip("mc.bot.farm", OVERSIZE);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.farm", OVERSIZE);
+                    ScriptTest.mcpRoundtrip("mc.bot.farm", OVERSIZE);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

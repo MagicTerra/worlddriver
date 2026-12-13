@@ -44,14 +44,16 @@ import net.minecraft.server.level.ServerLevel;
  * The core methods' handlers, bound to their contracts and published as the {@code worlddriver/core} batch. Operates on
  * the live ServerLevel, dispatching writes to the server thread.
  *
- * <p>The {@code mc.system/observe/action/wait} verb groups are implemented in the sibling {@link SystemService} /
- * {@link ObserveService} / {@link ActionService} / {@link WaitService} handlers (each holding a back-reference to this
- * instance for the shared server handle, event ring buffer, and server-thread hop); pure parse/encode helpers live in
- * {@link ApiSupport}. Every transport dispatches through the {@link ApiRegistry} this holds, so a core method is wired
- * here and in {@link net.magicterra.worlddriver.api.methods.CoreMethods}, nowhere else.
+ * <p>{@code mc.debug.version} and the {@code mc.observe/action/wait} verb groups are implemented in the sibling
+ * {@link ProbeService} / {@link ObserveService} / {@link ActionService} / {@link WaitService} handlers (each holding a
+ * back-reference to this instance for the shared server handle, event ring buffer, and server-thread hop); pure
+ * parse/encode helpers live in {@link ApiSupport}. Every transport dispatches through the {@link ApiRegistry} this
+ * holds, so a core method is wired here and in {@link net.magicterra.worlddriver.api.methods.CoreMethods}, nowhere
+ * else.
  */
 public final class DriverApplication implements DriverHost {
 
+    /** Where mc.query and mc.observe.scene search when given no center and no player; their contracts name it. */
     static final BlockPos ORIGIN = new BlockPos(0, 200, 0);
 
     static final int EVENT_BUFFER_CAP = 4096;
@@ -65,7 +67,7 @@ public final class DriverApplication implements DriverHost {
 
     private final ApiRegistry registry = new ApiRegistry();
 
-    public final SystemService system = new SystemService(this);
+    public final ProbeService probe = new ProbeService(this);
 
     public final ObserveService observe = new ObserveService(this);
 
@@ -135,7 +137,7 @@ public final class DriverApplication implements DriverHost {
         all.addAll(new ScriptService(() -> scriptHost).methods());
         all.addAll(eventService.methods());
         all.addAll(wait.methods());
-        all.addAll(system.methods());
+        all.addAll(probe.methods());
         all.addAll(observe.methods());
         all.addAll(new QueryService(this).methods());
         all.addAll(world.methods());

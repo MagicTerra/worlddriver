@@ -1,10 +1,8 @@
-package net.magicterra.worlddriver.api.methods.system;
+package net.magicterra.worlddriver.api.methods.probe;
 
 import static net.magicterra.worlddriver.api.methods.shared.CommonTypes.NO_PARAMS;
 
 import java.util.Optional;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
 import net.magicterra.worlddriver.api.schema.ApiType;
 import net.magicterra.worlddriver.api.schema.ApiTypes;
@@ -13,13 +11,15 @@ import net.magicterra.worlddriver.api.schema.annotation.Doc;
 import net.magicterra.worlddriver.api.schema.annotation.Named;
 import net.magicterra.worlddriver.api.schema.annotation.Range;
 
-/** {@code mc.debug.version} and {@code mc.system.testOrigin}: what answers without a world. */
-public final class SystemContracts {
+/**
+ * {@code mc.debug.version}, the probe every client calls first: which build is running, answered without a world. Named
+ * under {@code mc.debug} but declared outside the debug package, which a release may strip.
+ */
+public final class ProbeContracts {
 
     public static final ApiType<Version> VERSION_REPLY = ApiTypes.record(Version.class);
 
-    // Pollable: a constant plus a clock read, no world access. Named under mc.debug but declared here, not in
-    // DebugContracts: the debug package may be stripped from a release, and every client probes with this first.
+    // Pollable: a constant plus a clock read, no world access.
     public static final MethodSpec<NoParams, Version> VERSION = MethodSpec.of(
                     "mc.debug.version",
                     NO_PARAMS,
@@ -29,19 +29,7 @@ public final class SystemContracts {
                             + "apart.")
             .asPollable();
 
-    // ------------------------------------------------------------------ testOrigin
-
-    // Pollable: a constant.
-    public static final MethodSpec<NoParams, BlockPosition> TEST_ORIGIN = MethodSpec.of(
-                    "mc.system.testOrigin",
-                    NO_PARAMS,
-                    CommonTypes.BLOCK_POSITION,
-                    "The origin cell of the area the validation scripts are written against. mc.query and mc.observe.scene search around it when given no center.")
-            .asPollable();
-
-    private SystemContracts() {}
-
-    // ------------------------------------------------------------------ version
+    private ProbeContracts() {}
 
     /**
      * {@code version} is the mod's version and is the same for two builds of one version; {@code loadedFrom} and the

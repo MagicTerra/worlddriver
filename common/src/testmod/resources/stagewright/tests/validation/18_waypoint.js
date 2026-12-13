@@ -4,9 +4,6 @@ test("18_waypoint", { scene: ["wd.validation", "wd.validationIntegrated"], isola
         script: "18_waypoint",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.waypoint: named positions this client keeps. The request checks read nothing and run on every
             // topology; storing needs the bot impl, which a dedicated server does not bind.
 
@@ -51,10 +48,10 @@ test("18_waypoint", { scene: ["wd.validation", "wd.validationIntegrated"], isola
                     Driver.invoke("mc.bot.waypoint", args);
                 });
                 var viaTcp = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.waypoint", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.waypoint", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.waypoint", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.waypoint", args);
                 });
                 t.assertEqual(JSON.stringify(viaTcp.issues), JSON.stringify(direct.issues), "RPC issues");
                 t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

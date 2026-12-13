@@ -4,9 +4,6 @@ test("56_debug_pathchart", { scene: ["wd.validation", "wd.validationIntegrated"]
         script: "56_debug_pathchart",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.debug.pathChart is client-only (registered at client init) and depends on the
             // pathfinding recorder. On the dedicated GameTest server the route is absent, so the script runs
             // no checks. When a client is present, smoke the tool end to end.

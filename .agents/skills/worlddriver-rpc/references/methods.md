@@ -18,7 +18,6 @@ Every method, `mc.bot.setting` key and event type the driver itself publishes, f
 - [`mc.plan`](#mcplan) — acquire
 - [`mc.recipe`](#mcrecipe) — lookup, resolve
 - [`mc.script`](#mcscript) — eval
-- [`mc.system`](#mcsystem) — testOrigin
 - [`mc.wait`](#mcwait) — condition, event, result, ticks
 - [`mc.world`](#mcworld) — block, restore, snapshot
 - [Settings](#settings) · [Events](#events) · [Types](#types)
@@ -558,15 +557,6 @@ Prefer this when a task would otherwise need three or more calls (observe, decid
 - Params: `EvalParams`; reply: `ScriptOutcome`
 - Effects: script_run; may wait
 
-## mc.system
-
-### `mc.system.testOrigin`
-
-The origin cell of the area the validation scripts are written against. mc.query and mc.observe.scene search around it when given no center.
-
-- Params: `NoParams` (may be omitted); reply: `BlockPosition`
-- Effects: snapshot_read
-
 ## mc.wait
 
 ### `mc.wait.condition`
@@ -1098,7 +1088,7 @@ interface EntityQueryFilter {
 type EntityField = 'pos' | 'blockPos' | 'type' | 'uuid' | 'id' | 'health' | 'effects' | 'hostile' | 'maxHealth' | 'distance' | 'item' | 'age';
 type QueryParams =
     | { q: 'blocks';
-        /** Omitted: mc.system.testOrigin; on a client with no server, its player. */
+        /** Omitted: the block 0,200,0; on a client with no server, its player. */
         center?: BlockPosition;
         filter?: BlockQueryFilter;
         /** Keep only these row fields. */
@@ -1107,7 +1097,7 @@ type QueryParams =
         limit?: number;
     }
     | { q: 'entities';
-        /** Omitted: mc.system.testOrigin; on a client with no server, its player. */
+        /** Omitted: the block 0,200,0; on a client with no server, its player. */
         center?: BlockPosition;
         filter?: EntityQueryFilter;
         /** Keep only these row fields. */
@@ -4532,7 +4522,7 @@ interface PlayerReading {
 type SceneRender = 'summary' | 'map';
 type SceneOverlay = 'height' | 'sight' | 'mobDensity';
 interface SceneParams {
-    /** Omitted: the first player, or mc.system.testOrigin with nobody on. */
+    /** Omitted: the first player, or the block 0,200,0 with nobody on. */
     center?: BlockPosition;
     /** Chebyshev radius; over the sceneQueryMaxRadius setting it is cut to that. */
     radius?: number;

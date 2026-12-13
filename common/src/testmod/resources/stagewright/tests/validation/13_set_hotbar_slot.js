@@ -4,9 +4,6 @@ test("13_set_hotbar_slot", { scene: ["wd.validation", "wd.validationIntegrated"]
         script: "13_set_hotbar_slot",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.client.input.setHotbarSlot writes Inventory.selected and syncs to the server. The request checks
             // read nothing and run on every topology; the switch itself needs a client.
 
@@ -57,10 +54,10 @@ test("13_set_hotbar_slot", { scene: ["wd.validation", "wd.validationIntegrated"]
                     Driver.invoke("mc.client.input.setHotbarSlot", args);
                 });
                 var viaTcp = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.client.input.setHotbarSlot", args);
+                    ScriptTest.rpcRoundtrip("mc.client.input.setHotbarSlot", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.client.input.setHotbarSlot", args);
+                    ScriptTest.mcpRoundtrip("mc.client.input.setHotbarSlot", args);
                 });
                 t.assertEqual(JSON.stringify(viaTcp.issues), JSON.stringify(direct.issues), "RPC issues");
                 t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

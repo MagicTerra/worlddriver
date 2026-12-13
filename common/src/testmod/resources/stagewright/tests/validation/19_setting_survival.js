@@ -4,9 +4,6 @@ test("19_setting_survival", { scene: ["wd.validation", "wd.validationIntegrated"
         script: "19_setting_survival",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.setting round-trips: a patch commits its keys together and answers what they now hold; an
             // out-of-range value is invalid_params at its own path and writes nothing. The settings are this
             // game's, held by the client when there is one and by the server otherwise, so this runs everywhere.
@@ -82,10 +79,10 @@ test("19_setting_survival", { scene: ["wd.validation", "wd.validationIntegrated"
                         Driver.invoke("mc.bot.setting", args);
                     }),
                     errorOf(function () {
-                        Driver.system.rpcRoundtrip("mc.bot.setting", args);
+                        ScriptTest.rpcRoundtrip("mc.bot.setting", args);
                     }),
                     errorOf(function () {
-                        Driver.system.mcpRoundtrip("mc.bot.setting", args);
+                        ScriptTest.mcpRoundtrip("mc.bot.setting", args);
                     }),
                 ];
                 for (var i = 0; i < errs.length; i++) {

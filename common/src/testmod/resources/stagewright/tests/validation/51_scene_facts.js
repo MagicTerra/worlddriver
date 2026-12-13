@@ -4,9 +4,6 @@ test("51_scene_facts", { scene: ["wd.validation", "wd.validationIntegrated"], is
         script: "51_scene_facts",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.observe.scene — cornered flag, byte-stable render, and 3-transport parity.
             // Uses the same loaded test region as 50_scene_hazard.js: center (0,200,0).
             // Each arena is at a distinct z-offset to avoid overlap with 50_scene_hazard.js.
@@ -111,8 +108,8 @@ test("51_scene_facts", { scene: ["wd.validation", "wd.validationIntegrated"], is
 
                 var args = { center: { x: ox, y: oy, z: oz }, radius: 1, render: "map" };
                 var direct = Driver.invoke("mc.observe.scene", args);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.observe.scene", args);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.observe.scene", args);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.observe.scene", args);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.observe.scene", args);
 
                 var rowsDirect = JSON.stringify(direct.map.rows);
                 var rowsTcp = JSON.stringify(viaTcp.map.rows);

@@ -34,7 +34,7 @@ lists equal).
 
 | Class | Verb group |
 |---|---|
-| `SystemService` | `mc.system.*` |
+| `ProbeService` | `mc.debug.version` |
 | `ObserveService` | `mc.observe.*` |
 | `ActionService` | `mc.action.*` |
 | `WaitService` | `mc.wait.*` |
@@ -78,8 +78,8 @@ servers.
 Two scripts under `common/src/testmod/resources/stagewright/tests/validation/`
 compare transports:
 
-- `06_rpc_parity.js` compares `Driver.invoke` against `Driver.system.rpcRoundtrip`.
-- `07_mcp_parity.js` compares `Driver.invoke` against `Driver.system.mcpRoundtrip`, and
+- `06_rpc_parity.js` compares `Driver.invoke` against `ScriptTest.rpcRoundtrip`.
+- `07_mcp_parity.js` compares `Driver.invoke` against `ScriptTest.mcpRoundtrip`, and
   the WebSocket path against the MCP path.
 
 Both define a local `jsonStable()` that re-encodes a result with object keys sorted
@@ -152,7 +152,7 @@ runs out, and a task found abandoned is skipped. The waiter that wins throws
 thread read the level directly; anything touching live level state goes through
 `onServerThread`. Measured by call site, the classes that hop are `DriverApplication` itself,
 `ActionService`, `ObserveService`, `WorldService`, `RecipeService`, `BodyRoutes`, and `game/BotUtil`.
-The classes with no calls are the ones that genuinely never reach the level: `SystemService`,
+The classes with no calls are the ones that genuinely never reach the level: `ProbeService`,
 `WaitService`, `EventService` and `ApiSupport` — polling, the
 event ring buffer, and pure parse/encode work.
 

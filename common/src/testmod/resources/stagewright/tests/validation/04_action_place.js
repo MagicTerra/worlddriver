@@ -5,7 +5,7 @@ test("04_action_place", { scene: ["wd.validation", "wd.validationIntegrated"], i
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
             ScriptTest.run("04_action_place: placeMany then observe shows new block", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var target = { x: origin.x, y: origin.y + 3, z: origin.z };
                 var r = Driver.invoke("mc.action.placeMany", {
                     blocks: [{ pos: target, type: "minecraft:cobblestone" }],

@@ -8,7 +8,7 @@ test("02_observe_area", { scene: ["wd.validation", "wd.validationIntegrated"], i
             // shape ({q, blocks}), through Driver.invoke and the generated Driver.query.
 
             ScriptTest.run("02_observe_area: query q='blocks' returns stones, respects filter.type", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var reply = Driver.invoke("mc.query", {
                     q: "blocks",
                     center: origin,
@@ -29,7 +29,7 @@ test("02_observe_area", { scene: ["wd.validation", "wd.validationIntegrated"], i
             });
 
             ScriptTest.run("02_observe_area: oak_log found without a type filter", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var result = Driver.query({ q: "blocks", center: origin, filter: { in_radius: 2 } });
                 t.assertTrue(Array.isArray(result.blocks), "rows come in {blocks}");
                 var hasLog = false;

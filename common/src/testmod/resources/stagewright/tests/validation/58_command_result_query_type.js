@@ -23,7 +23,7 @@ test("58_command_result_query_type", { scene: ["wd.validation", "wd.validationIn
             });
 
             ScriptTest.run("58_cmd_result: execute-if count lands in value", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 6,
                     y = origin.y + 1,
                     z = origin.z + 6;
@@ -75,7 +75,7 @@ test("58_command_result_query_type", { scene: ["wd.validation", "wd.validationIn
             });
 
             ScriptTest.run("58_query_type: entities filter.type restricts rows", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var rows = Driver.query({
                     q: "entities",
                     center: { x: origin.x + 6, y: origin.y + 1, z: origin.z + 6 },

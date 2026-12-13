@@ -4,9 +4,6 @@ test("14_type_text_and_key", { scene: ["wd.validation", "wd.validationIntegrated
         script: "14_type_text_and_key",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.client.input.typeText and mc.client.input.key. The request check runs on every topology; the
             // rest needs a client's screen API.
 
@@ -71,10 +68,10 @@ test("14_type_text_and_key", { scene: ["wd.validation", "wd.validationIntegrated
                         Driver.invoke("mc.client.input.key", args);
                     });
                     var viaTcp = errorOf(function () {
-                        Driver.system.rpcRoundtrip("mc.client.input.key", args);
+                        ScriptTest.rpcRoundtrip("mc.client.input.key", args);
                     });
                     var viaMcp = errorOf(function () {
-                        Driver.system.mcpRoundtrip("mc.client.input.key", args);
+                        ScriptTest.mcpRoundtrip("mc.client.input.key", args);
                     });
                     t.assertEqual(JSON.stringify(viaTcp.issues), JSON.stringify(direct.issues), "RPC issues");
                     t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

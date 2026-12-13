@@ -4,9 +4,6 @@ test("16_attack_entity", { scene: ["wd.validation", "wd.validationIntegrated"], 
         script: "16_attack_entity",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.attackEntity: one left click on an entity. The request checks read no body and run on every
             // topology; a click needs this client's own player, so a dedicated server only sees self refused.
 
@@ -40,8 +37,8 @@ test("16_attack_entity", { scene: ["wd.validation", "wd.validationIntegrated"], 
             ScriptTest.run("16_attack_entity: the same answer over in-JVM, RPC and MCP", function (t) {
                 var args = { entityId: 1073741824 };
                 var direct = Driver.invoke("mc.bot.attackEntity", args);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.bot.attackEntity", args);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.bot.attackEntity", args);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.bot.attackEntity", args);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.bot.attackEntity", args);
                 t.assertEqual(JSON.stringify(viaTcp), JSON.stringify(direct), "RPC");
                 t.assertEqual(JSON.stringify(viaMcp), JSON.stringify(direct), "MCP");
             });

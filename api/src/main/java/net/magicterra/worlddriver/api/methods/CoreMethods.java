@@ -13,12 +13,12 @@ import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.event.EventContracts;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
+import net.magicterra.worlddriver.api.methods.probe.ProbeContracts;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts;
 import net.magicterra.worlddriver.api.methods.recipe.RecipeContracts;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts;
 import net.magicterra.worlddriver.api.methods.script.ScriptContracts;
 import net.magicterra.worlddriver.api.methods.setting.SettingsContracts;
-import net.magicterra.worlddriver.api.methods.system.SystemContracts;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.magicterra.worlddriver.api.methods.world.WorldContracts;
 import net.magicterra.worlddriver.api.schema.MethodSpec;
@@ -71,8 +71,7 @@ public final class CoreMethods {
                 WaitContracts.EVENT,
                 WaitContracts.CONDITION,
                 WaitContracts.TICKS,
-                SystemContracts.VERSION,
-                SystemContracts.TEST_ORIGIN,
+                ProbeContracts.VERSION,
                 ObserveContracts.PLAYER,
                 ObserveContracts.THREATS,
                 ObserveContracts.BOSS_SPEC,

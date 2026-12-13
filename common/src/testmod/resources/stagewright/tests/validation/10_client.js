@@ -4,9 +4,6 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
         script: "10_client",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // Client-side validation. On a dedicated server no client is bound, so every mc.client.* call is
             // capability_unavailable; that is the one check run there.
 
@@ -127,7 +124,7 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
 
                 ScriptTest.run("10_client: screen.info also reachable via WebSocket RPC", function (t) {
                     var direct = Driver.client.screen.info();
-                    var viaTcp = Driver.system.rpcRoundtrip("mc.client.screen.info", {});
+                    var viaTcp = ScriptTest.rpcRoundtrip("mc.client.screen.info", {});
                     t.assertEqual(direct.hasScreen, viaTcp.hasScreen, "hasScreen mismatch across paths");
                     t.assertEqual(direct.worldOpen, viaTcp.worldOpen, "worldOpen mismatch across paths");
                     t.assertEqual(
@@ -146,7 +143,7 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                         // with the in-JVM call. We can't byte-compare base64 (frames drift), but
                         // we can prove the merge happens.
                         var direct = Driver.client.screenshot();
-                        var viaMcp = Driver.system.mcpRoundtrip("mc.client.screenshot", {});
+                        var viaMcp = ScriptTest.mcpRoundtrip("mc.client.screenshot", {});
 
                         t.assertEqual(viaMcp.format, direct.format, "format mismatch across paths");
                         t.assertEqual(viaMcp.width, direct.width, "width mismatch across paths");

@@ -161,8 +161,9 @@ integrated server it takes its real branch.
 
 `kit.js` beside them runs each script's checks; its header says how. A check that throws fails alone and is reported
 by name when the test ends, and the checks after it still run. Before a script's checks the area at the test origin
-is cleared afresh (`testcontent/TestArena`) and the player, if any, stood on it, so no script depends on another's
-leftovers or on the order they run in. The Java half is `testcontent/ValidationSteps` (that area, which kind of
+(`ScriptTest.origin()`, the block 0,200,0 that `mc.query` and `mc.observe.scene` default to) is cleared afresh
+(`testcontent/TestArena`) and the player, if any, stood on it, so no script depends on another's leftovers or on the
+order they run in. The Java half is `testcontent/ValidationSteps` (that area, which kind of
 server the script runs on, the RPC and MCP calls) and `testcontent/TransportCalls` (a client of both servers from outside).
 
 The scripts ship with the testmod, not with the published jar: they summon mobs and run commands at operator level,

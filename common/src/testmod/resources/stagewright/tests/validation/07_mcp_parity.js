@@ -4,9 +4,6 @@ test("07_mcp_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
         script: "07_mcp_parity",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // Prove the MCP/HTTP path returns the same payload as in-JVM and NDJSON-TCP paths.
             // Same ApiRegistry.route() underneath; the only difference is JSON-RPC wrapping +
             // HTTP transport. If parity holds, an external MCP client (Claude, Inspector,
@@ -28,10 +25,10 @@ test("07_mcp_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
             }
 
             ScriptTest.run("07_mcp_parity: query q='blocks' identical via in-JVM and MCP/HTTP", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var params = { q: "blocks", center: origin, filter: { in_radius: 4, type: "minecraft:stone" } };
                 var direct = Driver.invoke("mc.query", params);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.query", params);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.query", params);
                 t.assertEqual(
                     jsonStable(direct),
                     jsonStable(viaMcp),
@@ -41,17 +38,17 @@ test("07_mcp_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
 
             ScriptTest.run("07_mcp_parity: debug.version identical via in-JVM and MCP", function (t) {
                 var direct = Driver.invoke("mc.debug.version", {});
-                var viaMcp = Driver.system.mcpRoundtrip("mc.debug.version", {});
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.debug.version", {});
                 delete direct.uptimeMs;
                 delete viaMcp.uptimeMs;
                 t.assertEqual(jsonStable(direct), jsonStable(viaMcp));
             });
 
             ScriptTest.run("07_mcp_parity: TCP and MCP paths agree on query q='blocks'", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var params = { q: "blocks", center: origin, filter: { in_radius: 4 } };
-                var viaTcp = Driver.system.rpcRoundtrip("mc.query", params);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.query", params);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.query", params);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.query", params);
                 t.assertEqual(
                     jsonStable(viaTcp),
                     jsonStable(viaMcp),
@@ -63,7 +60,7 @@ test("07_mcp_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
                 var threw = false;
                 var msg = "";
                 try {
-                    Driver.system.mcpRoundtrip("mc.bogus.does_not_exist", {});
+                    ScriptTest.mcpRoundtrip("mc.bogus.does_not_exist", {});
                 } catch (e) {
                     threw = true;
                     msg = String(e);

@@ -4,9 +4,6 @@ test("21_blocks_to_avoid", { scene: ["wd.validation", "wd.validationIntegrated"]
         script: "21_blocks_to_avoid",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // blocksToAvoid through mc.bot.setting: a whole-list replacement of registered block ids. An id no
             // block is registered under refuses the patch at that element and writes nothing. Runs everywhere:
             // the settings are this game's, not only a client's.
@@ -55,10 +52,10 @@ test("21_blocks_to_avoid", { scene: ["wd.validation", "wd.validationIntegrated"]
                     Driver.invoke("mc.bot.setting", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.setting", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.setting", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.setting", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.setting", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

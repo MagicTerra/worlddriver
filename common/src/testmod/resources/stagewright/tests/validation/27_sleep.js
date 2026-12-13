@@ -4,9 +4,6 @@ test("27_sleep", { scene: ["wd.validation", "wd.validationIntegrated"], isolated
         script: "27_sleep",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.sleep: the radius is a checked range rather than a clamp, the bed search is the body's,
             // and the same answer comes back over every transport. Sleeping itself needs a bed, night and this
             // client's own player, which a scene does not stage here.
@@ -59,10 +56,10 @@ test("27_sleep", { scene: ["wd.validation", "wd.validationIntegrated"], isolated
                     Driver.invoke("mc.bot.sleep", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.sleep", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.sleep", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.sleep", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.sleep", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

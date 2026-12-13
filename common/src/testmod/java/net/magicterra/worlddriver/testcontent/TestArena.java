@@ -2,12 +2,7 @@ package net.magicterra.worlddriver.testcontent;
 
 import java.util.Comparator;
 import java.util.concurrent.locks.LockSupport;
-import net.magicterra.worlddriver.api.game.Positions;
 import net.magicterra.worlddriver.api.game.WorldDriver;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
-import net.magicterra.worlddriver.api.methods.system.SystemApi;
-import net.magicterra.worlddriver.api.registry.ApiRegistry;
 import net.magicterra.worlddriver.api.thread.ServerThreadHop;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -24,11 +19,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The arena at the driver's test origin ({@code mc.system.testOrigin}) that the validation suite's scripts are written
- * against. Testmod only: seeding clears blocks and discards every non-player entity around the origin, which the
- * shipped jar has no reason to offer.
+ * The arena at {@link #ORIGIN} that the validation suite's scripts are written against. Testmod only: seeding clears
+ * blocks and discards every non-player entity around the origin, which the shipped jar has no reason to offer.
  */
 public final class TestArena {
+    /**
+     * The block {@code mc.query} and {@code mc.observe.scene} search around when given no center and no player, as
+     * their contracts document; the scripts that leave the center out are checking that default.
+     */
+    public static final BlockPos ORIGIN = new BlockPos(0, 200, 0);
+
     private static final long SERVER_THREAD_TIMEOUT_MS = Long.getLong("worlddriver.serverThreadTimeoutMs", 8_000L);
 
     /**
@@ -82,10 +82,9 @@ public final class TestArena {
      * it just placed are actually visible. "Deterministic" is the whole point of this verb, and an arena whose entities
      * exist only while somebody stands next to it is not.
      */
-    public static void seed(ApiRegistry api, MinecraftServer server) {
+    public static void seed(MinecraftServer server) {
         ServerLevel level = server.overworld();
-        BlockPosition o = ApiRegistry.await(SystemApi.of(api).testOrigin(new NoParams()), 5_000);
-        BlockPos origin = Positions.blockPos(o);
+        BlockPos origin = ORIGIN;
         new ServerThreadHop(server, server::isSameThread, SERVER_THREAD_TIMEOUT_MS).call(() -> {
             // Pin first, write second. The ticket's level has to reach ENTITY_TICKING (31) out to
             // TEST_ARENA_CHUNK_RADIUS, and a region ticket at distance d puts its own chunk at

@@ -11,7 +11,7 @@ test("61_world_block", { scene: ["wd.validation", "wd.validationIntegrated"], is
             // confirm `lit` persisted; vanilla copper_bulb reproduces that shape 1:1.
 
             ScriptTest.run("61_world_block: blockstate + light round-trip (lit copper bulb)", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 24,
                     y = origin.y + 4,
                     z = origin.z + 24;
@@ -42,7 +42,7 @@ test("61_world_block", { scene: ["wd.validation", "wd.validationIntegrated"], is
             });
 
             ScriptTest.run("61_world_block: block-entity NBT via nbt:true", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var x = origin.x + 24,
                     y = origin.y + 6,
                     z = origin.z + 24;
@@ -108,7 +108,7 @@ test("61_world_block", { scene: ["wd.validation", "wd.validationIntegrated"], is
             ScriptTest.run(
                 "61_world_block: dimension reads the Nether, identically over every transport",
                 function (t) {
-                    var origin = Driver.system.testOrigin();
+                    var origin = ScriptTest.origin();
                     var x = Math.floor(origin.x / 8) + 3,
                         y = 100,
                         z = Math.floor(origin.z / 8) + 3;

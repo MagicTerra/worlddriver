@@ -22,7 +22,7 @@ test("68_bot_menu", { scene: ["wd.validation", "wd.validationIntegrated"], isola
             }
 
             ScriptTest.run("68_bot_menu: a bot's open chest menu reads and clicks on the server", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 // A stone pad in the air above the arena, so the bot stands beside the chest instead of falling.
                 var y = o.y + 5;
                 var chest = { x: o.x, y: y, z: o.z };

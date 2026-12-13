@@ -4,9 +4,6 @@ test("32_break_place", { scene: ["wd.validation", "wd.validationIntegrated"], is
         script: "32_break_place",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // The Baritone allowBreak / allowPlace toggle, read back through mc.bot.setting on every transport. The
             // functional tunnel/bridge round-trip lives in the client scenes; the settings are this game's, so this
             // runs everywhere.
@@ -22,8 +19,8 @@ test("32_break_place", { scene: ["wd.validation", "wd.validationIntegrated"], is
                 var was = read(["allowBreak"]);
                 var args = { op: "patch", values: { allowBreak: true } };
                 var direct = Driver.invoke("mc.bot.setting", args);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.bot.setting", args);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.bot.setting", args);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.bot.setting", args);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.bot.setting", args);
                 t.assertEqual(JSON.stringify(viaTcp.values), JSON.stringify(direct.values), "RPC values");
                 t.assertEqual(JSON.stringify(viaMcp.values), JSON.stringify(direct.values), "MCP values");
                 patch(was);

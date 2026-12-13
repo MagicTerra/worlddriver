@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a bot order is refused for is now one field a caller can read without waiting. `mc.system.waitTicks` is
   `mc.wait.ticks` (`Driver.wait.ticks` in scripts), beside the other waits; its params and reply are unchanged.
   `mc.system.version` is `mc.debug.version`.
+- **Breaking: `mc.system.testOrigin` is removed, and with it the `mc.system` namespace.** It answered a constant, the
+  block 0,200,0, and only the validation scripts called it. `mc.query` and `mc.observe.scene` still search around that
+  block when given no center, and their parameter docs now name it. The scripts read it from `ScriptTest.origin()`,
+  and call the transport round trips as `ScriptTest.rpcRoundtrip` / `mcpRoundtrip`; `Driver.system` no longer exists.
+  In Java, `SystemApi` is `probe.ProbeApi`, holding only `mc.debug.version`.
 - **A creative bot with no block climbs by digging, not by a pillar it cannot build.** Creative counted as carrying
   unbounded blocks, so with an empty bag the plan still pillared up a two-block ledge; the pillar found nothing to put
   in hand and dropped the plan, the next tick searched the same plan again, and the bot stood there, about twenty

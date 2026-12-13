@@ -4,9 +4,6 @@ test("43_recipe", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
         script: "43_recipe",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // ROADMAP Phase D — read-only crafting knowledge over the game's RecipeManager.
             // Recipes are server-authoritative, so these run for real on the dedicated-server
             // GameTest harness (no client needed), unlike the bot tests.

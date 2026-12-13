@@ -7,7 +7,7 @@ test("03_events_since", { scene: ["wd.validation", "wd.validationIntegrated"], i
             ScriptTest.run("03_events_since: cursor + setblock destroy produces block.break event", function (t) {
                 var cursorBefore = Driver.observe.cursor().cursor;
                 t.assertEqual(typeof cursorBefore, "string", "the cursor is a decimal string");
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 // Destroy one of the seeded stones
                 var cmd = "setblock " + origin.x + " " + origin.y + " " + origin.z + " air destroy";
                 var r = Driver.action.runCommand({ cmd: cmd });

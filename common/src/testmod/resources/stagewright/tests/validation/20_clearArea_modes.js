@@ -4,9 +4,6 @@ test("20_clearArea_modes", { scene: ["wd.validation", "wd.validationIntegrated"]
         script: "20_clearArea_modes",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.clearArea: the typed request (box/tunnel target, clear/fill/replace edit), its errors with
             // their paths, the action it answers with, and the same error over every transport. Errors need no
             // player; starting the action needs this client's own player, so that part is client-only.
@@ -95,10 +92,10 @@ test("20_clearArea_modes", { scene: ["wd.validation", "wd.validationIntegrated"]
                     Driver.invoke("mc.bot.clearArea", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.clearArea", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.clearArea", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.clearArea", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.clearArea", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

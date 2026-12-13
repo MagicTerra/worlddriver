@@ -4,9 +4,6 @@ test("67_mouse_scroll", { scene: ["wd.validation", "wd.validationIntegrated"], i
         script: "67_mouse_scroll",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.client.input.mouseMove takes a point, a scroll, or both. The request checks read nothing and run
             // on every topology; the wheel itself is wd.clientScrollStepsTheHotbar, on the joined client.
 
@@ -42,10 +39,10 @@ test("67_mouse_scroll", { scene: ["wd.validation", "wd.validationIntegrated"], i
                     Driver.invoke("mc.client.input.mouseMove", args);
                 });
                 var viaTcp = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.client.input.mouseMove", args);
+                    ScriptTest.rpcRoundtrip("mc.client.input.mouseMove", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.client.input.mouseMove", args);
+                    ScriptTest.mcpRoundtrip("mc.client.input.mouseMove", args);
                 });
                 t.assertEqual(JSON.stringify(viaTcp.issues), JSON.stringify(direct.issues), "RPC issues");
                 t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

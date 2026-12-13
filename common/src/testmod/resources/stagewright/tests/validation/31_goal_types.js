@@ -4,9 +4,6 @@ test("31_goal_types", { scene: ["wd.validation", "wd.validationIntegrated"], iso
         script: "31_goal_types",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // The Baritone-parity goals: axis, goalMode, heading (strict direction) and invert. The shape checks
             // need no player; starting a walk needs this client's bot, so that part is client-only.
 
@@ -51,10 +48,10 @@ test("31_goal_types", { scene: ["wd.validation", "wd.validationIntegrated"], iso
                     Driver.invoke("mc.bot.goto", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.goto", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.goto", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.goto", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.goto", args);
                 });
                 t.assertEqual(JSON.stringify(viaRpc.issues), JSON.stringify(direct.issues), "RPC issues");
                 t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

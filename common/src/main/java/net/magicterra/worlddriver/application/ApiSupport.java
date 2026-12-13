@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Pure, stateless helpers shared by {@link DriverApplication} and the {@code *Service} sub-handlers
- * ({@link SystemService}, {@link ObserveService}, {@link ActionService}, {@link WaitService}). Extracted from
+ * ({@link ProbeService}, {@link ObserveService}, {@link ActionService}, {@link WaitService}). Extracted from
  * {@code DriverApplication} so the handler bodies can live in their own files without a back-reference just for
  * parsing/encoding.
  */

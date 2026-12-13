@@ -4,9 +4,6 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
         script: "33_world_snapshot",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.world.snapshot / mc.world.restore — deterministic setup/teardown primitive
             // (Phase 2 GameTest YAML prerequisite). Runs server-side: snapshot a region,
             // mutate it, restore it verbatim, and confirm block states + block-entity
@@ -17,7 +14,7 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             }
 
             ScriptTest.run("33_world_snapshot: block states restore after mutation", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 // Build a known 3x3x1 region in the air above the arena, independent of the
                 // (mutated-by-earlier-scripts) seeded plane: 9 stone with an oak-planks center.
                 var y = o.y + 5;
@@ -54,7 +51,7 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             });
 
             ScriptTest.run("33_world_snapshot: block-entity contents survive restore", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 var pos = { x: o.x, y: o.y + 3, z: o.z }; // empty air above the seeded log
                 var c = pos.x + " " + pos.y + " " + pos.z;
 
@@ -104,11 +101,11 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             });
 
             ScriptTest.run("33_world_snapshot: metadata identical across in-JVM, RPC, MCP", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 var args = { id: "parity", from: { x: o.x, y: o.y, z: o.z }, to: { x: o.x + 1, y: o.y, z: o.z + 1 } };
                 var direct = Driver.invoke("mc.world.snapshot", args);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.world.snapshot", args);
-                var viaMcp = Driver.system.mcpRoundtrip("mc.world.snapshot", args);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.world.snapshot", args);
+                var viaMcp = ScriptTest.mcpRoundtrip("mc.world.snapshot", args);
                 function key(r) {
                     return [r.id, r.blocks, r.nonAir, r.blockEntities].join(",");
                 }
@@ -117,7 +114,7 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             });
 
             ScriptTest.run("33_world_snapshot: entities come back and newcomers go", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 var y = o.y + 8; // empty air above the arena
                 var at = o.x + " " + y + " " + o.z;
                 var from = { x: o.x - 2, y: y - 2, z: o.z - 2 };
@@ -185,7 +182,7 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             });
 
             ScriptTest.run("33_world_snapshot: a snapshot in the nether restores there", function (t) {
-                var o = Driver.system.testOrigin();
+                var o = ScriptTest.origin();
                 var x = o.x,
                     y = 100,
                     z = o.z;

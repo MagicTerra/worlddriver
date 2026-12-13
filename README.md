@@ -41,7 +41,7 @@ generated from the contracts in `api/src/main/java/net/magicterra/worlddriver/ap
 
 | Group | What it is for |
 |---|---|
-| `mc.system.*`    | Probe the running build, fetch the test origin most spatial tools centre on, and wait a fixed number of ticks. |
+| `mc.debug.version` | Probe the running build: the mod's version and the file its code was loaded from. Call it first. |
 | `mc.script.eval` | Run a JavaScript snippet in-process. Preferred whenever a task would otherwise cost three or more round trips. |
 | `mc.skill`       | A persistent skill library: save, list, run and delete reusable scripts. |
 | `mc.events`      | The driver-to-agent event channel, including rising-edge watchers that poll a route and emit when a predicate flips. |
@@ -51,7 +51,7 @@ generated from the contracts in `api/src/main/java/net/magicterra/worlddriver/ap
 | `mc.world.*`     | Single-cell inspection, plus snapshot and restore of a region including block-entity NBT — the undo a risky build or a destructive test wants. |
 | `mc.recipe.*`    | Read the game's own recipe table, vanilla plus any loaded mod, and expand a request into an ordered craft plan. |
 | `mc.plan.acquire`| Goal-directed acquisition: route every missing ingredient to mining, farming, smelting or crafting and emit the steps in executable order. |
-| `mc.wait.*`      | Long-poll primitives: the next event, world load, an arbitrary truthy condition, and the result of a wait started in the background. |
+| `mc.wait.*`      | Long-poll primitives: the next event, an arbitrary truthy condition (a loaded world is one), a fixed number of ticks, and the result of a wait started in the background. |
 | `mc.client.*`    | Client-authoritative observation and synthetic GUI input: screen probes, the widget tree, mouse, slot, key and text input, chat, and screenshots. |
 | `mc.bot.*`       | The autonomous layer. See below. |
 

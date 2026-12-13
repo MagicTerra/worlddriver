@@ -4,9 +4,6 @@ test("24_phase_d2", { scene: ["wd.validation", "wd.validationIntegrated"], isola
         script: "24_phase_d2",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // Phase D2 settings (allowParkour4 PathFinder gate, autoTool hotbar swap), through mc.bot.setting.
             // Their behaviour needs a world; the round-trips run everywhere, since the settings are this game's.
 
@@ -40,8 +37,8 @@ test("24_phase_d2", { scene: ["wd.validation", "wd.validationIntegrated"], isola
             ScriptTest.run("24_phase_d2: byte-identical setting reads across in-JVM/RPC/MCP", function (t) {
                 var args = { op: "read", keys: ["autoTool", "allowParkour4"] };
                 var direct = JSON.stringify(Driver.invoke("mc.bot.setting", args));
-                t.assertEqual(JSON.stringify(Driver.system.rpcRoundtrip("mc.bot.setting", args)), direct, "RPC");
-                t.assertEqual(JSON.stringify(Driver.system.mcpRoundtrip("mc.bot.setting", args)), direct, "MCP");
+                t.assertEqual(JSON.stringify(ScriptTest.rpcRoundtrip("mc.bot.setting", args)), direct, "RPC");
+                t.assertEqual(JSON.stringify(ScriptTest.mcpRoundtrip("mc.bot.setting", args)), direct, "MCP");
             });
         },
     })

@@ -39,7 +39,6 @@ The smallest group, and the one to call first.
 | Method | What it does | Notable parameters |
 |---|---|---|
 | `mc.debug.version` | Probes the driver. Returns the mod id, version, uptime, and `loadedFrom` / `builtAt`, which name the file the running code came from and when it was written — the way to tell two builds apart. | none |
-| `mc.system.testOrigin` | The canonical test origin. Most observation verbs default their search centre to it. | none |
 
 ## Seeing the world
 

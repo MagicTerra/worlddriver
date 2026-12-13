@@ -4,9 +4,6 @@ test("28_construct", { scene: ["wd.validation", "wd.validationIntegrated"], isol
         script: "28_construct",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.construct{structure:{kind:'tower'|'bridge', …}}: every request check answers with a path
             // before any body is read, so these run on every topology. Pillaring or bridging itself needs this
             // client's own player, a block in the hotbar and open air, which a scene does not stage here.
@@ -88,10 +85,10 @@ test("28_construct", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     Driver.invoke("mc.bot.construct", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.construct", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.construct", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.construct", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.construct", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

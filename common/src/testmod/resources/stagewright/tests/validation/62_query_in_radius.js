@@ -18,7 +18,7 @@ test("62_query_in_radius", { scene: ["wd.validation", "wd.validationIntegrated"]
             // so a failed assertion can't leak pinned stands into later suites.
 
             ScriptTest.run("62_radius: r=3 ring — every in-range stand returned, none outside", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var cx = origin.x + 24,
                     cy = origin.y + 6,
                     cz = origin.z + 24;
@@ -95,7 +95,7 @@ test("62_query_in_radius", { scene: ["wd.validation", "wd.validationIntegrated"]
             });
 
             ScriptTest.run("62_radius: r=0 returns only the center cell", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var cx = origin.x + 24,
                     cy = origin.y + 6,
                     cz = origin.z + 24;

@@ -4,9 +4,6 @@ test("06_rpc_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
         script: "06_rpc_parity",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // Crucial: prove in-JVM path and TCP path are structurally identical.
 
             function jsonStable(v) {
@@ -25,10 +22,10 @@ test("06_rpc_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
             }
 
             ScriptTest.run("06_rpc_parity: query q='blocks' identical via in-JVM and TCP", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var params = { q: "blocks", center: origin, filter: { in_radius: 4, type: "minecraft:stone" } };
                 var direct = Driver.invoke("mc.query", params);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.query", params);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.query", params);
                 t.assertEqual(
                     jsonStable(direct),
                     jsonStable(viaTcp),
@@ -38,7 +35,7 @@ test("06_rpc_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
 
             ScriptTest.run("06_rpc_parity: debug.version identical via in-JVM and TCP", function (t) {
                 var direct = Driver.invoke("mc.debug.version", {});
-                var viaTcp = Driver.system.rpcRoundtrip("mc.debug.version", {});
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.debug.version", {});
                 // uptimeMs is time-sensitive — strip before compare
                 delete direct.uptimeMs;
                 delete viaTcp.uptimeMs;
@@ -52,7 +49,7 @@ test("06_rpc_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
                     select: ["pos", "type", "health"],
                 };
                 var direct = Driver.invoke("mc.query", params);
-                var viaTcp = Driver.system.rpcRoundtrip("mc.query", params);
+                var viaTcp = ScriptTest.rpcRoundtrip("mc.query", params);
                 t.assertEqual(jsonStable(direct), jsonStable(viaTcp));
             });
         },

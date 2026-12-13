@@ -103,7 +103,6 @@ file cannot see). Read both before composing an unfamiliar call.
 
 | namespace | what's there |
 |---|---|
-| `mc.system.*` | `testOrigin` |
 | `mc.debug.version` | the first probe: which build is running and where it was loaded from |
 | `mc.observe.*` | `cursor`, `eventsSince`, `player`, `threats`, `boss`, `scene`, `map`, `container` (state snapshots) |
 | `mc.action.*` | `runCommand`, `fill`, `placeMany` (world mutations, `returnEvents?`) |
@@ -192,8 +191,8 @@ Two related building blocks for conditions the raw event types don't cover:
   → that PID → `xdotool search --pid <pid>`. (Usually `_NET_CLIENT_LIST` holds one
   window anyway, so enumerating is cheap.)
 - **`mc.client.*` / `mc.bot.*` need a client.** On a dedicated server `mc.client.*`
-  fails `capability_unavailable`. `mc.system/action/observe/query/wait`
-  work server-side.
+  fails `capability_unavailable`. `mc.debug.version` and
+  `mc.action/observe/query/wait` work server-side.
 - **Hold screen writes to the screen you read.** `screen.info`, `screen.tree` and
   `observe.container` (no `pos`) return a `contextId`; pass it to the `mc.client.input.*`
   write and a screen that changed in between is refused `context_changed`, nothing done.

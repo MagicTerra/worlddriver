@@ -4,9 +4,6 @@ test("29_chat_history", { scene: ["wd.validation", "wd.validationIntegrated"], i
         script: "29_chat_history",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.client.chat.history + chat.send awaitReplyMs + mc.client.overlays. The request check runs on
             // every topology; the happy paths need a live client.
 

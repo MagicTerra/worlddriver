@@ -4,9 +4,6 @@ test("15_input_slot_click", { scene: ["wd.validation", "wd.validationIntegrated"
         script: "15_input_slot_click",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.client.input.slotClick needs an AbstractContainerScreen open (player inventory, crafting table,
             // chest the server pushed). The request checks run on every topology; the clicks need a client.
 
@@ -47,10 +44,10 @@ test("15_input_slot_click", { scene: ["wd.validation", "wd.validationIntegrated"
                     Driver.invoke("mc.client.input.slotClick", args);
                 });
                 var viaTcp = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.client.input.slotClick", args);
+                    ScriptTest.rpcRoundtrip("mc.client.input.slotClick", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.client.input.slotClick", args);
+                    ScriptTest.mcpRoundtrip("mc.client.input.slotClick", args);
                 });
                 t.assertEqual(JSON.stringify(viaTcp.issues), JSON.stringify(direct.issues), "RPC issues");
                 t.assertEqual(JSON.stringify(viaMcp.issues), JSON.stringify(direct.issues), "MCP issues");

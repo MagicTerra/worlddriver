@@ -11,7 +11,7 @@ test("60_stairs_query_guard", { scene: ["wd.validation", "wd.validationIntegrate
             // closes the case and keeps it closed.
 
             ScriptTest.run("60_stairs: every placed stair variant is returned by query", function (t) {
-                var origin = Driver.system.testOrigin();
+                var origin = ScriptTest.origin();
                 var y = origin.y + 3,
                     z = origin.z + 26;
                 var stairs = [

@@ -42,7 +42,7 @@ already up.
 | `world.WorldApi` / `action.ActionApi` | `mc.world.*` / `mc.action.*` |
 | `screen.ScreenApi` / `client.ClientApi` | `mc.client.screen.*` and `mc.client.input.*` / the rest of `mc.client.*` |
 | `recipe.RecipeApi`, `script.ScriptApi`, `debug.DebugApi` | their namespaces |
-| `system.SystemApi` | `testOrigin`, and `mc.debug.version`, kept out of `DebugApi` because a release may strip the debug package |
+| `probe.ProbeApi` | `mc.debug.version`, kept out of `DebugApi` because a release may strip the debug package |
 
 The packages are under `api.methods` unless noted, one per family, each holding the family's
 interface and its `*Contracts`; what several families share is in `api.methods.shared`. Parameter

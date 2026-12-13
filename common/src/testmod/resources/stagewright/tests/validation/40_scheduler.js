@@ -4,9 +4,6 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
         script: "40_scheduler",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // Client-only: the preempt/resume loop needs the client's own bot, a LocalPlayer and a level; on a
             // dedicated server the script runs no checks. The chain that takes the movement channel from a goto here
             // is the fight: an ordered mc.bot.combat runs in its own chain, which bids above the user task. Its foe is
@@ -121,8 +118,8 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                         Driver.wait.ticks({ ticks: 3 });
                         var args = {};
                         var direct = Driver.invoke("mc.bot.status", args);
-                        var viaTcp = Driver.system.rpcRoundtrip("mc.bot.status", args);
-                        var viaMcp = Driver.system.mcpRoundtrip("mc.bot.status", args);
+                        var viaTcp = ScriptTest.rpcRoundtrip("mc.bot.status", args);
+                        var viaMcp = ScriptTest.mcpRoundtrip("mc.bot.status", args);
                         function part(s) {
                             return JSON.stringify([s.status.reflexes.activeChain, s.status.reflexes.userTaskSuspended]);
                         }

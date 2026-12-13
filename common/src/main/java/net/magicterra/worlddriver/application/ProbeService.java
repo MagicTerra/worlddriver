@@ -6,24 +6,23 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import net.magicterra.worlddriver.api.call.CallContext;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.probe.ProbeApi;
+import net.magicterra.worlddriver.api.methods.probe.ProbeApiBinding;
+import net.magicterra.worlddriver.api.methods.probe.ProbeContracts.Version;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
-import net.magicterra.worlddriver.api.methods.system.SystemApi;
-import net.magicterra.worlddriver.api.methods.system.SystemApiBinding;
-import net.magicterra.worlddriver.api.methods.system.SystemContracts.Version;
 import net.magicterra.worlddriver.api.registry.ApiMethod;
 import net.magicterra.worlddriver.config.BuildStamp;
 
-/** {@code mc.debug.version} and {@code mc.system.testOrigin}: what answers without a world. */
-public final class SystemService implements SystemApi {
+/** {@code mc.debug.version}: which build is running, answered without a world. */
+public final class ProbeService implements ProbeApi {
     private final DriverApplication api;
 
-    SystemService(DriverApplication api) {
+    ProbeService(DriverApplication api) {
         this.api = api;
     }
 
     List<ApiMethod<?, ?>> methods() {
-        return SystemApiBinding.methods(this);
+        return ProbeApiBinding.methods(this);
     }
 
     @Override
@@ -44,16 +43,5 @@ public final class SystemService implements SystemApi {
                 Optional.ofNullable((Long) s.get("builtMs")),
                 Optional.ofNullable((Long) s.get("sizeBytes")),
                 Optional.ofNullable((String) s.get("stampError")));
-    }
-
-    @Override
-    public CompletionStage<BlockPosition> testOrigin(NoParams p, CallContext ctx) {
-        return CompletableFuture.completedFuture(testOrigin());
-    }
-
-    /** The fixed block (0, 200, 0) that queries and scene reads centre on when given no centre and no player. */
-    public static BlockPosition testOrigin() {
-        return new BlockPosition(
-                DriverApplication.ORIGIN.getX(), DriverApplication.ORIGIN.getY(), DriverApplication.ORIGIN.getZ());
     }
 }

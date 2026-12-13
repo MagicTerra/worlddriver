@@ -522,7 +522,7 @@ public final class ObserveContracts {
     /** Parameters of {@code mc.observe.scene}: the center, radius, render mode and overlays to compute. */
     @Named("SceneParams")
     public record SceneParams(
-            @Doc("Omitted: the first player, or mc.system.testOrigin with nobody on.")
+            @Doc("Omitted: the first player, or the block 0,200,0 with nobody on.")
             Optional<BlockPosition> center,
 
             @Doc("Chebyshev radius; over the sceneQueryMaxRadius setting it is cut to that.")

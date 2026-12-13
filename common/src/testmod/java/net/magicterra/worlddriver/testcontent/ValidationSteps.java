@@ -7,12 +7,9 @@ import java.util.Map;
 import java.util.Set;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Step;
-import net.magicterra.worlddriver.api.game.Positions;
 import net.magicterra.worlddriver.api.game.WorldDriver;
 import net.magicterra.worlddriver.api.methods.control.ControlApi;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts.CancelParams;
-import net.magicterra.worlddriver.api.methods.shared.CommonTypes.NoParams;
-import net.magicterra.worlddriver.api.methods.system.SystemApi;
 import net.magicterra.worlddriver.api.registry.ApiErrors;
 import net.magicterra.worlddriver.api.registry.ApiRegistry;
 import net.magicterra.worlddriver.api.schema.ApiError;
@@ -34,7 +31,8 @@ public final class ValidationSteps {
     private ValidationSteps() {}
 
     /**
-     * {@code wd.validation.arena}: seeds {@link TestArena} and, where the game has a player, stands them on its pad.
+     * {@code wd.validation.arena}: seeds {@link TestArena}, where the game has a player stands them on its pad, and
+     * answers the arena's origin as JSON {@code {x, y, z}} for the scripts' {@code ScriptTest.origin()}.
      *
      * <p>The scripts' client-side checks ({@code mc.bot.craft} and friends) act at the player, so on a topology with
      * one they ran wherever the client had wandered: one run placed its crafting table, the next failed with
@@ -44,10 +42,9 @@ public final class ValidationSteps {
      * move the player on purpose.
      */
     @Step("wd.validation.arena")
-    public static void arena(Game game) {
-        ApiRegistry api = game.registry();
-        TestArena.seed(api, game.onServer(s -> s));
-        BlockPos pad = Positions.blockPos(ApiRegistry.await(SystemApi.of(api).testOrigin(new NoParams()), 5_000));
+    public static String arena(Game game) {
+        TestArena.seed(game.onServer(s -> s));
+        BlockPos pad = TestArena.ORIGIN;
         double tx = pad.getX() + 1.5;
         double ty = pad.getY() + 1;
         double tz = pad.getZ() + 1.5;
@@ -68,6 +65,11 @@ public final class ValidationSteps {
             throw new AssertionError("could not stand the player on the seeded test pad: " + drift + "; the scripts'"
                     + " client-side checks would run on whatever is under that spot instead");
         }
+        JsonObject origin = new JsonObject();
+        origin.addProperty("x", pad.getX());
+        origin.addProperty("y", pad.getY());
+        origin.addProperty("z", pad.getZ());
+        return origin.toString();
     }
 
     /**

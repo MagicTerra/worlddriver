@@ -83,8 +83,7 @@ public final class ScriptManager {
 
         // Harness-only extras the runtime prelude has no reason to carry: the
         // RPC/MCP transport round-trip bridges the transport-parity checks call
-        // (Driver.invokeRpc/invokeMcp + Driver.system.rpcRoundtrip/mcpRoundtrip)
-        // and a console that prints to the
+        // (Driver.invokeRpc/invokeMcp) and a console that prints to the
         // server log instead of prelude.js's in-scope __log buffer.
         String harnessExtras = "var console = {" + "  log:   function(m){ System.out.println('[js] ' + m); },"
                 + "  error: function(m){ System.err.println('[js] ' + m); }"
@@ -104,9 +103,7 @@ public final class ScriptManager {
                 + "Driver.invokeMcp = function(method, params) {"
                 + "  if (typeof __mcp === 'undefined') throw new Error('MCP bridge not installed');"
                 + "  return __viaBridge(__mcp, method, params);"
-                + "};"
-                + "Driver.system.rpcRoundtrip = function(m, p) { return Driver.invokeRpc(m, p); };"
-                + "Driver.system.mcpRoundtrip = function(m, p) { return Driver.invokeMcp(m, p); };";
+                + "};";
         cx.evaluateString(scope, harnessExtras, "<harness-extras>", 1, null);
 
         List<Path> files = new ArrayList<>();

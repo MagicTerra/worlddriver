@@ -104,7 +104,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     // Stand where backing off has room: two east of the oak log at the origin, half a block north of it, facing
                     // south. The script's earlier steps can leave the bot anywhere, and a start at z = origin + 1.3
                     // backs straight into the log's south face, so the bot holds at 3.2 blocks and the check reads as no kiting.
-                    var origin = Driver.system.testOrigin();
+                    var origin = ScriptTest.origin();
                     asSelf("tp @s " + (origin.x + 2.5) + " " + (origin.y + 1) + " " + (origin.z - 0.5) + " 0 0");
                     Driver.wait.ticks({ ticks: 3 });
                     var me = Driver.invoke("mc.observe.player", {}).player;

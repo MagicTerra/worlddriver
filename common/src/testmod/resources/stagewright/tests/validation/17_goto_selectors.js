@@ -4,9 +4,6 @@ test("17_goto_selectors", { scene: ["wd.validation", "wd.validationIntegrated"],
         script: "17_goto_selectors",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // mc.bot.goto's targets: a malformed one is invalid_params at its path on every topology, the same
             // over every transport; a well-formed one the world cannot satisfy (no such waypoint, no such
             // entity) is refused before anything starts. The refusals read the client's own player, so that
@@ -70,10 +67,10 @@ test("17_goto_selectors", { scene: ["wd.validation", "wd.validationIntegrated"],
                     Driver.invoke("mc.bot.goto", args);
                 });
                 var viaRpc = errorOf(function () {
-                    Driver.system.rpcRoundtrip("mc.bot.goto", args);
+                    ScriptTest.rpcRoundtrip("mc.bot.goto", args);
                 });
                 var viaMcp = errorOf(function () {
-                    Driver.system.mcpRoundtrip("mc.bot.goto", args);
+                    ScriptTest.mcpRoundtrip("mc.bot.goto", args);
                 });
                 [viaRpc, viaMcp].forEach(function (e, i) {
                     var via = i === 0 ? "RPC" : "MCP";

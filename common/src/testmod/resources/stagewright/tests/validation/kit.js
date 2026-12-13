@@ -7,8 +7,10 @@
 //   * ScriptTest.rpcRoundtrip / mcpRoundtrip make the same call over the WebSocket RPC and MCP servers and answer as
 //     Driver.invoke does, throwing the caller's own DriverApiError: the transport-parity checks compare those
 //     answers with Driver.invoke's (in-JVM) byte for byte.
-//   * Before the checks the arena at mc.system.testOrigin is seeded afresh and the player, if any, stood on it, so no
-//     script depends on what another left behind or on the order they run in; after them the bot is stood down.
+//   * ScriptTest.origin() is the arena's origin cell, the block mc.query and mc.observe.scene search around when given
+//     no center and no player. Before the checks the arena there is seeded afresh and the player, if any, stood on
+//     it, so no script depends on what another left behind or on the order they run in; after them the bot is stood
+//     down.
 //   * A client-face script takes its real branch only where the server's registry answers mc.client.*, and runs no
 //     checks elsewhere.
 //
@@ -56,7 +58,7 @@ function asserts(name) {
 }
 
 step("wd.validation", (t, given) => {
-    t.step("wd.validation.arena");
+    const origin = Object.freeze(JSON.parse(String(t.step("wd.validation.arena"))));
     const dedicated = t.step("wd.validation.dedicated");
     const checks = [];
     function bridge(stepName, method, params) {
@@ -86,6 +88,7 @@ step("wd.validation", (t, given) => {
         rpcRoundtrip: (method, params) => bridge("wd.validation.rpc", method, params),
         mcpRoundtrip: (method, params) => bridge("wd.validation.mcp", method, params),
         record: (key, value) => t.record(key, value),
+        origin: () => origin,
     };
     try {
         given.body(ScriptTest);

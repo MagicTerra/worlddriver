@@ -4,9 +4,6 @@ test("66_body_routes", { scene: ["wd.validation", "wd.validationIntegrated"], is
         script: "66_body_routes",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            Driver.system.rpcRoundtrip = ScriptTest.rpcRoundtrip;
-            Driver.system.mcpRoundtrip = ScriptTest.mcpRoundtrip;
-
             // The mc.bot.* verbs that take `bot` use it to address a bot. An id nothing is registered under must
             // refuse with the same bytes on every transport, and status must list the registered bots the same
             // way on each. Needs no bot of its own, so it runs on every topology; driving a registered bot is the
@@ -32,8 +29,8 @@ test("66_body_routes", { scene: ["wd.validation", "wd.validationIntegrated"], is
             function viaEveryTransport(method, params) {
                 return [
                     Driver.invoke(method, params),
-                    Driver.system.rpcRoundtrip(method, params),
-                    Driver.system.mcpRoundtrip(method, params),
+                    ScriptTest.rpcRoundtrip(method, params),
+                    ScriptTest.mcpRoundtrip(method, params),
                 ];
             }
 
