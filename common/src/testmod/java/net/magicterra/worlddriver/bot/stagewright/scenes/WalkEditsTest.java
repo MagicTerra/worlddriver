@@ -282,7 +282,9 @@ class WalkEditsTest {
         assertTrue(
                 ended instanceof Responses.Failed<Object> f
                         && f.message().contains("nothing to mine in range")
-                        && f.message().contains("16 blocks across and 8 up or down"),
+                        && f.message()
+                                .contains("16 blocks across of where the bot stands and 8 up or down of where"
+                                        + " the mine began"),
                 "the mine did not say the log was out of its range: " + ended);
     }
 
