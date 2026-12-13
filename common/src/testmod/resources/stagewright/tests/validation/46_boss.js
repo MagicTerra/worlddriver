@@ -57,7 +57,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                 // old 4-tick wait plus the dragon check's own 6 never once cleared it — the bug was
                 // present every run and only the symptom was intermittent, depending on which of the
                 // two bosses the scan happened to reach first.
-                for (var i = 0; i < 30 && boss(64).boss; i++) Driver.system.waitTicks({ ticks: 2 });
+                for (var i = 0; i < 30 && boss(64).boss; i++) Driver.wait.ticks({ ticks: 2 });
             }
 
             // Poll the runner until the background playbook goes idle; return final status.
@@ -66,7 +66,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                 for (var i = 0; i < (timeoutTicks || 60); i++) {
                     s = Driver.invoke("mc.bot.playbook", { op: "status" });
                     if (s && !s.active) break;
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                 }
                 return s;
             }
@@ -83,7 +83,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                     var p = selfPos();
                     cmd("summon minecraft:end_crystal " + (p.x + 3) + " " + p.y + " " + p.z);
                     cmd("summon minecraft:end_crystal " + p.x + " " + p.y + " " + (p.z + 3));
-                    Driver.system.waitTicks({ ticks: 6 });
+                    Driver.wait.ticks({ ticks: 6 });
                     var b = boss(32);
                     t.assertTrue(b.crystals.length >= 2, "two crystals sensed (" + b.crystals.length + ")");
                     cleanupBosses();
@@ -93,7 +93,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                     cleanupBosses();
                     var p = selfPos();
                     cmd("summon minecraft:wither " + (p.x + 6) + " " + p.y + " " + p.z);
-                    Driver.system.waitTicks({ ticks: 6 });
+                    Driver.wait.ticks({ ticks: 6 });
                     var b = boss(48).boss || {};
                     t.assertEqual(b.type, "wither", "wither present, type = wither");
                     t.assertTrue(b.maxHealth >= 100, "wither maxHealth ~300 (" + b.maxHealth + ")");
@@ -104,7 +104,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                     cleanupBosses();
                     var p = selfPos();
                     cmd("summon minecraft:ender_dragon " + p.x + " " + (p.y + 5) + " " + p.z);
-                    Driver.system.waitTicks({ ticks: 6 });
+                    Driver.wait.ticks({ ticks: 6 });
                     var b = boss(64).boss || {};
                     t.assertEqual(b.type, "ender_dragon", "dragon present, type = ender_dragon");
                     t.assertTrue(b.maxHealth >= 100, "dragon maxHealth = 200 (" + b.maxHealth + ")");
@@ -139,7 +139,7 @@ test("46_boss", { scene: ["wd.validation", "wd.validationIntegrated"], isolated:
                 ScriptTest.run("46_boss: wither playbook aborts on failed gear gate", function (t) {
                     cleanupBosses();
                     asSelf("clear @s");
-                    Driver.system.waitTicks({ ticks: 4 });
+                    Driver.wait.ticks({ ticks: 4 });
                     Driver.invoke("mc.bot.playbook", { op: "start", name: "wither", args: { summon: false } });
                     var s = waitPlaybookIdle(80);
                     t.assertTrue(s && !s.active, "playbook finished");

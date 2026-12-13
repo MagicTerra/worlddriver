@@ -2,7 +2,7 @@ package net.magicterra.worlddriver.application;
 
 import java.util.Arrays;
 import java.util.Optional;
-import net.magicterra.worlddriver.api.methods.system.SystemContracts.TickTimes;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts.TickTimes;
 import net.minecraft.server.MinecraftServer;
 
 /**

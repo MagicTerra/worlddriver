@@ -50,7 +50,7 @@ npx @modelcontextprotocol/inspector
 In the Inspector, choose the **Streamable HTTP** transport, set the URL to
 `http://127.0.0.1:39800/mcp`, add the header `Authorization` with the value
 `Bearer <token>` and connect. Open the tools list and
-call `mc.system.version`.
+call `mc.debug.version`.
 
 ## Claude Code
 
@@ -207,7 +207,7 @@ curl -s http://127.0.0.1:39800/mcp \
 curl -s http://127.0.0.1:39800/mcp \
   -H 'Content-Type: application/json' -H "$AUTH" \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call",
-       "params":{"name":"mc.system.version","arguments":{}}}' | jq
+       "params":{"name":"mc.debug.version","arguments":{}}}' | jq
 ```
 
 ## The event stream

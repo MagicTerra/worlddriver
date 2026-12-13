@@ -47,8 +47,8 @@ import net.minecraft.world.level.Level;
  * that does not return at once, they refuse a game-thread caller. A write given a {@code contextId} checks it on the
  * client thread immediately before acting.
  *
- * <p>The few methods still answering a Map serve methods outside the client group ({@code mc.observe.player},
- * {@code mc.query} and {@code mc.wait.worldReady} on a client with no server attached).
+ * <p>The few methods still answering a Map serve methods outside the client group ({@code mc.observe.player} and
+ * {@code mc.query} on a client with no server attached).
  */
 public interface ClientDriverApi {
     /** The hop onto this client's thread. */

@@ -125,7 +125,7 @@ curl -s http://127.0.0.1:39800/mcp \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $(cat fabric/run/worlddriver.token)" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"mc.system.version","arguments":{}}}'
+       "params":{"name":"mc.debug.version","arguments":{}}}'
 ```
 
 A healthy reply is a JSON-RPC result whose `content` carries a text block with
@@ -139,7 +139,7 @@ curl -s http://127.0.0.1:$(cat fabric/run/worlddriver-mcp.port)/mcp \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $(cat fabric/run/worlddriver.token)" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"mc.system.version","arguments":{}}}'
+       "params":{"name":"mc.debug.version","arguments":{}}}'
 ```
 
 To see the whole verb surface instead, call `tools/list`.

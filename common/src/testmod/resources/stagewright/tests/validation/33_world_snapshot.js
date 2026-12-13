@@ -13,7 +13,7 @@ test("33_world_snapshot", { scene: ["wd.validation", "wd.validationIntegrated"],
             // contents come back. Also asserts metadata parity across the three transports.
 
             function tick(n) {
-                Driver.invoke("mc.system.waitTicks", { ticks: n || 1 });
+                Driver.invoke("mc.wait.ticks", { ticks: n || 1 });
             }
 
             ScriptTest.run("33_world_snapshot: block states restore after mutation", function (t) {

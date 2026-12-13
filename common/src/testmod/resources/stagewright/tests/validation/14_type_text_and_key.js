@@ -59,7 +59,7 @@ test("14_type_text_and_key", { scene: ["wd.validation", "wd.validationIntegrated
                     }
                     var before = sneaks();
                     Driver.invoke("mc.client.input.keybind", { name: "key.sneak" });
-                    Driver.system.waitTicks({ ticks: 4 });
+                    Driver.wait.ticks({ ticks: 4 });
                     var keys = Driver.invoke("mc.client.player", {}).keys;
                     t.assertEqual(keys.presses.sneak, before + 1, "presses.sneak");
                     t.assertEqual(keys.held.indexOf("sneak"), -1, "sneak still held");

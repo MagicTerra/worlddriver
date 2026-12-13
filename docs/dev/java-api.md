@@ -35,13 +35,14 @@ already up.
 | `interact.InteractApi` | `lookAt`, `holdItem`, `useItem`, `attackEntity`, `equip` |
 | `control.ControlApi` | `cancel`, `status`, `waypoint`, `roster` |
 | `SettingsApi` (in `bot`, outside `api`) | `setting` |
-| `wait.WaitApi` | `event`, `worldReady`, `condition`, `result` |
+| `wait.WaitApi` | `event`, `condition`, `ticks`, `result` |
 | `observe.ObserveApi` | `player`, `threats`, `boss`, `scene`, `map` |
 | `event.EventApi` | `cursor`, `eventsSince`, `events` |
 | `query.QueryApi` | `query` |
 | `world.WorldApi` / `action.ActionApi` | `mc.world.*` / `mc.action.*` |
 | `screen.ScreenApi` / `client.ClientApi` | `mc.client.screen.*` and `mc.client.input.*` / the rest of `mc.client.*` |
-| `recipe.RecipeApi`, `script.ScriptApi`, `system.SystemApi`, `debug.DebugApi` | their namespaces |
+| `recipe.RecipeApi`, `script.ScriptApi`, `debug.DebugApi` | their namespaces |
+| `system.SystemApi` | `testOrigin`, and `mc.debug.version`, kept out of `DebugApi` because a release may strip the debug package |
 
 The packages are under `api.methods` unless noted, one per family, each holding the family's
 interface and its `*Contracts`; what several families share is in `api.methods.shared`. Parameter

@@ -8,7 +8,7 @@ test("68_bot_menu", { scene: ["wd.validation", "wd.validationIntegrated"], isola
             // and clicked on the server, so neither needs a client and both run on every topology.
 
             function tick(n) {
-                Driver.invoke("mc.system.waitTicks", { ticks: n || 1 });
+                Driver.invoke("mc.wait.ticks", { ticks: n || 1 });
             }
 
             /** The DriverApiError a call throws, or null when it returned. */

@@ -21,7 +21,7 @@ test("41_defense", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
                 return Driver.bot.setting({ op: "patch", values: values }).values;
             }
 
-            // Poll a tick at a time instead of waiting a fixed number and reading once. waitTicks counts SERVER
+            // Poll a tick at a time instead of waiting a fixed number and reading once. wait.ticks counts SERVER
             // ticks, but ThreatScanner is CLIENT-side — so a fixed server-tick wait does not guarantee the
             // client scanner has run even once, and on a loaded machine it sometimes had not. Polling also takes
             // the FIRST moment the condition holds, which matters for a check whose subject is in flight and
@@ -30,7 +30,7 @@ test("41_defense", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
                 var budget = maxTicks || 40;
                 for (var i = 0; i < budget; i++) {
                     if (pred()) return true;
-                    Driver.system.waitTicks({ ticks: 1 });
+                    Driver.wait.ticks({ ticks: 1 });
                 }
                 return pred();
             }
@@ -51,7 +51,7 @@ test("41_defense", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
                         y = Math.round(me.pos.y),
                         z = Math.round(me.pos.z);
                     Driver.invoke("mc.action.runCommand", { cmd: "summon zombie " + x + " " + y + " " + (z + 4) });
-                    Driver.system.waitTicks({ ticks: 4 });
+                    Driver.wait.ticks({ ticks: 4 });
                     var r = Driver.invoke("mc.observe.threats", { radius: 16 });
                     var zombie = null;
                     for (var i = 0; i < r.threats.length; i++) {
@@ -72,14 +72,14 @@ test("41_defense", { scene: ["wd.validation", "wd.validationIntegrated"], isolat
                         y = Math.round(me.pos.y),
                         z = Math.round(me.pos.z);
                     Driver.invoke("mc.action.runCommand", { cmd: "summon creeper " + (x + 2) + " " + y + " " + z });
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var s = Driver.bot.status({}).status.reflexes;
                     // Assert engagement (not survival) — deterministic and safe; we kill the
                     // creeper immediately after so it never detonates.
                     t.assertEqual(s.activeChain, "panic", "panic chain holds the channel");
                     t.assertTrue(s.chains.panic.priority >= 1000, "panic priority in the panic band");
                     cleanup();
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var after = Driver.bot.status({}).status.reflexes;
                     t.assertTrue(after.activeChain !== "panic", "panic releases once the creeper is gone");
                 });

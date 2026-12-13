@@ -36,9 +36,9 @@ test("06_rpc_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
                 );
             });
 
-            ScriptTest.run("06_rpc_parity: system.version identical via in-JVM and TCP", function (t) {
-                var direct = Driver.invoke("mc.system.version", {});
-                var viaTcp = Driver.system.rpcRoundtrip("mc.system.version", {});
+            ScriptTest.run("06_rpc_parity: debug.version identical via in-JVM and TCP", function (t) {
+                var direct = Driver.invoke("mc.debug.version", {});
+                var viaTcp = Driver.system.rpcRoundtrip("mc.debug.version", {});
                 // uptimeMs is time-sensitive — strip before compare
                 delete direct.uptimeMs;
                 delete viaTcp.uptimeMs;

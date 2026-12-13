@@ -20,7 +20,7 @@ the pitfalls learned the hard way, and the test-only methods the generator never
   otherwise. Every client sends `Authorization: Bearer <token>`, the content of `worlddriver.token`
   beside the port files (`rpc.py` reads it; `$WORLDDRIVER_TOKEN` overrides); without it the
   WebSocket upgrade and every MCP request get 401. Anything with the token can run commands and scripts.
-- Probe with `mc.system.version` first. To tell whether the game is running the build you just made,
+- Probe with `mc.debug.version` first. To tell whether the game is running the build you just made,
   compare `loadedFrom` / `builtAt`, never `version`.
 
 ## Envelope
@@ -139,7 +139,7 @@ the checks run in this order, so fix them in this order:
 | unready | what to do |
 |---|---|
 | `no_player` | no world is open (the message names the screen): open or join one |
-| `loading` | `mc.wait.worldReady`, then retry |
+| `loading` | `mc.wait.condition {invoke:"mc.client.screen.info", field:"ready"}`, then retry |
 | `dead` | respawn: click Respawn (`mc.client.screen.tree` then `mc.client.input.click`), or patch `autoRespawn` on |
 | `paused` | `mc.client.screen.close`. An unfocused singleplayer window pauses again; run the client with `-Dworlddriver.pauseOnLostFocus=false` if nobody is at the keyboard |
 | `sleeping` | leave the bed: `mc.client.input.key {key:"ESCAPE"}` on the sleep screen |
@@ -201,8 +201,8 @@ attack is sent anyway and the server silently ignores it**, so check `distance` 
   read unless `consume: false`, and only the newest 64 unread ones are kept.
 - Background waits are capped server-wide; one too many is `server_busy`, not queued.
 - A wait asked for on a game thread (inside a `ScriptEvents` callback) is refused before it starts.
-- `mc.system.waitTicks` counts wall time; it does not make up server lag. To wait for something to
-  happen, use `mc.wait.*`.
+- `mc.wait.ticks` counts wall time; it does not make up server lag. To wait for something to
+  happen, use `mc.wait.condition` or `mc.wait.event`.
 
 ## Screens and input
 

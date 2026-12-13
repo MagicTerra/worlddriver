@@ -72,7 +72,7 @@ test("49_events", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     for (var i = 0; i < 40 && got === null; i++) {
                         var r = Driver.wait.result({ kind: "wait", waitId: ack.waitId, consume: false });
                         if (!r.pending) got = r;
-                        else Driver.invoke("mc.system.waitTicks", { ticks: 1 });
+                        else Driver.invoke("mc.wait.ticks", { ticks: 1 });
                     }
                     t.assertTrue(got !== null, "the background wait finished");
                     t.assertEqual(got.result.outcome, "done", "its result is the wait's done reply");

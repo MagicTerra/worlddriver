@@ -97,7 +97,8 @@ public final class Readiness {
         if (f.loading()) {
             return new Refusal(
                     Reason.LOADING,
-                    "the world is still loading (" + f.screen() + ") — wait for it (mc.wait.worldReady) and retry");
+                    "the world is still loading (" + f.screen() + ") — wait for it (mc.wait.condition{invoke:"
+                            + "'mc.client.screen.info', field:'ready'}) and retry");
         }
         if (f.dead()) {
             String on = "DeathScreen".equals(f.screen()) ? " (on the death screen)" : "";
@@ -121,7 +122,8 @@ public final class Readiness {
         if (!f.chunkLoaded()) {
             return new Refusal(
                     Reason.CHUNK_UNLOADED,
-                    "the chunk under the player has not arrived on the client — wait (mc.wait.worldReady) and retry");
+                    "the chunk under the player has not arrived on the client — wait (mc.wait.condition{invoke:"
+                            + "'mc.client.screen.info', field:'ready'}) and retry");
         }
         return null;
     }

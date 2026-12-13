@@ -7,7 +7,8 @@ import net.magicterra.worlddriver.api.registry.Spec;
 
 /**
  * The {@code mc.wait.*} methods. The three waits may hold their caller, so on a game thread they are refused unless
- * they run in the background; {@link #result} reads how a background wait or a body task ended.
+ * they run in the background, which {@link #ticks} cannot; {@link #result} reads how a background wait or a body task
+ * ended.
  */
 public interface WaitApi {
 
@@ -20,13 +21,13 @@ public interface WaitApi {
     @Spec(value = WaitContracts.class, spec = "EVENT")
     CompletionStage<WaitContracts.Outcome> event(WaitContracts.EventParams p, CallContext ctx);
 
-    /** {@code mc.wait.worldReady}: waits until this client is in a world with its player. Needs a client. */
-    @Spec(value = WaitContracts.class, spec = "WORLD_READY")
-    CompletionStage<WaitContracts.Outcome> worldReady(WaitContracts.WorldReadyParams p, CallContext ctx);
-
     /** {@code mc.wait.condition}: polls a read-only method until a field of its result holds. */
     @Spec(value = WaitContracts.class, spec = "CONDITION")
     CompletionStage<WaitContracts.Outcome> condition(WaitContracts.ConditionParams p, CallContext ctx);
+
+    /** {@code mc.wait.ticks}: answers after the given ticks of wall time; refused on a game thread. */
+    @Spec(value = WaitContracts.class, spec = "TICKS")
+    CompletionStage<WaitContracts.Waited> ticks(WaitContracts.TicksParams p, CallContext ctx);
 
     /** {@code mc.wait.result}: reads an action or a background wait now, without waiting. */
     @Spec(value = WaitContracts.class, spec = "RESULT")

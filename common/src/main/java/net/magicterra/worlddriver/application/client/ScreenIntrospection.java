@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.ScreenTree;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.SlotItem;
 import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.WidgetNode;
 import net.magicterra.worlddriver.game.ClientHop;
+import net.magicterra.worlddriver.game.ui.ClientScreen;
 import net.magicterra.worlddriver.game.ui.DeathCause;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSelectionList;
@@ -263,11 +264,18 @@ public final class ScreenIntrospection {
             // "it never arrived", and no amount of retrying fixes the first.
             // causeOfDeath: on a DeathScreen the title is just "You Died!"; the actual cause is a
             // separate private Component, surfaced so a cheap probe reveals WHY the bot died.
+            // Not loading as well: a dimension change gives the client its new level and player while
+            // ReceivingLevelScreen is still up, and every bot order is refused until it goes.
+            boolean ready = mc.level != null
+                    && mc.player != null
+                    && !ClientScreen.now().loading()
+                    && mc.level.hasChunkAt(mc.player.blockPosition());
             return new ScreenInfo(
                     ScreenContext.current(),
                     s != null,
                     mc.level != null,
                     mc.player != null,
+                    ready,
                     ov != null,
                     Optional.ofNullable(ov).map(o -> o.getClass().getSimpleName()),
                     mc.isWindowActive(),

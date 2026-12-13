@@ -41,14 +41,14 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                 Driver.invoke("mc.bot.cancel", { process: "all" });
                 Driver.invoke("mc.action.runCommand", { cmd: "kill @e[type=!minecraft:player]" });
                 asSelf("clear @s");
-                Driver.system.waitTicks({ ticks: 3 });
+                Driver.wait.ticks({ ticks: 3 });
             }
 
             // Put a weapon in hotbar slot 0 and select it; wait for the client inventory to sync.
             function equip(item) {
                 asSelf("item replace entity @s hotbar.0 with " + item);
                 Driver.invoke("mc.client.input.setHotbarSlot", { slot: 0 });
-                Driver.system.waitTicks({ ticks: 6 });
+                Driver.wait.ticks({ ticks: 6 });
             }
 
             /** The DriverApiError a call throws, or null when it returned. */
@@ -106,7 +106,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     // backs straight into the log's south face, so the bot holds at 3.2 blocks and the check reads as no kiting.
                     var origin = Driver.system.testOrigin();
                     asSelf("tp @s " + (origin.x + 2.5) + " " + (origin.y + 1) + " " + (origin.z - 0.5) + " 0 0");
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var me = Driver.invoke("mc.observe.player", {}).player;
                     var x = Math.round(me.pos.x),
                         y = Math.round(me.pos.y),
@@ -125,7 +125,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                             " {NoAI:1b,PersistenceRequired:1b,Health:1024f," +
                             'attributes:[{id:"minecraft:generic.max_health",base:1024d}]}',
                     });
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var sk = findType(Driver.invoke("mc.observe.threats", { radius: 16 }).threats, "skeleton");
                     t.assertTrue(sk !== null, "skeleton present");
                     var d0 = sk.distance;
@@ -139,7 +139,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                         maxD = d0,
                         minLate = Infinity;
                     for (var tick = 5; tick <= 60; tick += 5) {
-                        Driver.system.waitTicks({ ticks: 5 });
+                        Driver.wait.ticks({ ticks: 5 });
                         a = action(id);
                         var th = Driver.invoke("mc.observe.threats", { radius: 24 }).threats,
                             live = null;
@@ -182,11 +182,11 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                         Driver.invoke("mc.action.runCommand", {
                             cmd: "summon zombie " + (x + 3) + " " + y + " " + z + " {NoAI:1b,PersistenceRequired:1b}",
                         });
-                        Driver.system.waitTicks({ ticks: 3 });
+                        Driver.wait.ticks({ ticks: 3 });
                         var started = Driver.bot.combat({ mode: "engage" }); // non-blocking
                         t.assertEqual(started.outcome, "accepted", "outcome");
                         var id = started.action.actionId;
-                        Driver.system.waitTicks({ ticks: 4 });
+                        Driver.wait.ticks({ ticks: 4 });
                         var s = Driver.bot.status({}).status;
                         t.assertEqual(s.slots.combat.active, true, "combat slot active while engaged");
                         t.assertEqual(s.reflexes.activeChain, "combat", "combat chain holds the movement channel");
@@ -199,7 +199,7 @@ test("42_combat", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                             '["combat"]',
                             "names what it stopped: " + JSON.stringify(stopped)
                         );
-                        Driver.system.waitTicks({ ticks: 3 });
+                        Driver.wait.ticks({ ticks: 3 });
                         var after = Driver.bot.status({}).status;
                         t.assertEqual(after.slots.combat.active, false, "cancel deactivated the combat slot");
                         t.assertTrue(after.reflexes.activeChain !== "combat", "combat chain released the channel");

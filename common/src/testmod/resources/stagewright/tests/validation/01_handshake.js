@@ -4,8 +4,8 @@ test("01_handshake", { scene: ["wd.validation", "wd.validationIntegrated"], isol
         script: "01_handshake",
         DriverApiError: DriverApiError,
         body: (ScriptTest) => {
-            ScriptTest.run("01_handshake: system.version returns expected fields", function (t) {
-                var info = Driver.system.version();
+            ScriptTest.run("01_handshake: debug.version returns expected fields", function (t) {
+                var info = Driver.debug.version();
                 t.assertEqual(info.modid, "worlddriver", "modid mismatch");
                 // The loader's own reading of the mod's metadata, which the build fills in: a local build is
                 // <base>-snapshot+<minecraft>, a numbered one <base>-alpha.<n>+<minecraft>.
@@ -15,8 +15,8 @@ test("01_handshake", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                 );
             });
 
-            ScriptTest.run("01_handshake: system.version stamps the build it is running", function (t) {
-                var info = Driver.system.version();
+            ScriptTest.run("01_handshake: debug.version stamps the build it is running", function (t) {
+                var info = Driver.debug.version();
                 t.assertTrue(typeof info.loadedFrom === "string" && info.loadedFrom.length > 0, "loadedFrom missing");
                 // builtAt is dropped only when the class source cannot be resolved to a readable file, and
                 // that is the failure worth guarding: NeoForge's modlauncher hands out `union:` URLs rather

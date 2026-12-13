@@ -13,7 +13,7 @@ import net.magicterra.worlddriver.api.methods.action.ActionContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
 import net.magicterra.worlddriver.api.methods.query.QueryContracts;
 import net.magicterra.worlddriver.api.methods.recipe.RecipeContracts;
-import net.magicterra.worlddriver.api.methods.system.SystemContracts;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.ApiType;
@@ -42,21 +42,20 @@ class WorldReadWriteContractsTest {
     @Test
     void waitCapsItsTicks() {
         assertEquals(
-                "/ticks",
-                issue(SystemContracts.WAIT_TICKS_PARAMS, "{\"ticks\":201}").path());
+                "/ticks", issue(WaitContracts.TICKS_PARAMS, "{\"ticks\":201}").path());
     }
 
     @Test
     void waitEncodesWithAndWithoutTheServerTickTimes() {
         assertEquals(
                 "{\"waited\":4}",
-                String.valueOf(SystemContracts.WAITED.encode(
-                        new SystemContracts.Waited(4, Optional.empty(), Optional.empty()))));
+                String.valueOf(
+                        WaitContracts.WAITED.encode(new WaitContracts.Waited(4, Optional.empty(), Optional.empty()))));
         assertEquals(
                 "{\"waited\":4,\"interrupted\":true,\"server\":{\"ticks\":3,\"meanMs\":1.5,\"medianMs\":1.0,"
                         + "\"maxMs\":2.5}}",
-                String.valueOf(SystemContracts.WAITED.encode(new SystemContracts.Waited(
-                        4, Optional.of(true), Optional.of(new SystemContracts.TickTimes(3, 1.5, 1.0, 2.5))))));
+                String.valueOf(WaitContracts.WAITED.encode(new WaitContracts.Waited(
+                        4, Optional.of(true), Optional.of(new WaitContracts.TickTimes(3, 1.5, 1.0, 2.5))))));
     }
 
     @Test

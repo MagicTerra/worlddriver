@@ -150,7 +150,7 @@ curl -s http://127.0.0.1:$PORT/mcp \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $(cat fabric/run/worlddriver.token)" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"mc.system.version","arguments":{}}}' | jq
+       "params":{"name":"mc.debug.version","arguments":{}}}' | jq
 ```
 
 ---

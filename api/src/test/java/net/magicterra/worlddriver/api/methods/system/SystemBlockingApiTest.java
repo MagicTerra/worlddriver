@@ -27,11 +27,6 @@ class SystemBlockingApiTest {
         public CompletionStage<BlockPosition> testOrigin(NoParams p, CallContext ctx) {
             return CompletableFuture.completedFuture(new BlockPosition(1, 2, 3));
         }
-
-        @Override
-        public CompletionStage<SystemContracts.Waited> waitTicks(SystemContracts.WaitTicksParams p, CallContext ctx) {
-            return CompletableFuture.failedFuture(ApiException.of(ApiError.Code.INTERNAL_ERROR, "no waiting"));
-        }
     }
 
     private static SystemBlockingApi blocking() {

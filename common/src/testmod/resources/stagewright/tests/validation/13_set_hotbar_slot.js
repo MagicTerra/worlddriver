@@ -37,7 +37,7 @@ test("13_set_hotbar_slot", { scene: ["wd.validation", "wd.validationIntegrated"]
                 var budget = maxTicks || 40;
                 for (var i = 0; i < budget; i++) {
                     if (pred()) return true;
-                    Driver.system.waitTicks({ ticks: 1 });
+                    Driver.wait.ticks({ ticks: 1 });
                 }
                 return pred();
             }

@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.api.methods.debug.DebugBlockingApi;
 import net.magicterra.worlddriver.api.methods.observe.ObserveBlockingApi;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
+import net.magicterra.worlddriver.api.methods.screen.ScreenContracts;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessBlockingApi;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts;
@@ -189,9 +190,16 @@ public final class ClientRig {
      * has had the packet that opens it; before that the wait answers for the world it is leaving.
      */
     public void awaitWorldReady() {
-        WaitContracts.Outcome ready =
-                client.api(WaitBlockingApi::of).worldReady(new WaitContracts.WorldReadyParams(30_000, 50, false));
-        if (!(ready instanceof WaitContracts.WorldReady r) || !r.ready()) {
+        WaitContracts.Outcome ready = client.api(WaitBlockingApi::of)
+                .condition(new WaitContracts.ConditionParams(
+                        ScreenContracts.INFO.name(),
+                        Optional.empty(),
+                        Optional.of("ready"),
+                        Optional.empty(),
+                        30_000,
+                        50,
+                        false));
+        if (!(ready instanceof WaitContracts.ConditionResult r) || !r.satisfied()) {
             fail("the client did not finish loading its world: " + ready);
         }
     }

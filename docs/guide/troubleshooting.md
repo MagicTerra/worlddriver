@@ -90,8 +90,9 @@ perfectly healthy and answering.
 
 **The check.** Call `mc.client.screen.info`. It reports `worldOpen` and `hasPlayer`; if
 `worldOpen` is false you are at a menu, and the fix is to load a world, not to reconnect.
-`mc.wait.worldReady` blocks until the client has finished loading into one, and it does not
-require an attached server, so it is safe to call from exactly this state.
+`mc.wait.condition {invoke: "mc.client.screen.info", field: "ready"}` blocks until the client
+has finished loading into one, and it does not require an attached server, so it is safe to
+call from exactly this state.
 
 A second, narrower version of the same symptom: the world is open but the verb needs a
 player and there is none. The message says which.
@@ -113,7 +114,7 @@ connected to.
 
 **The check.** `mc.client.screen.info` is the cheap probe: it is client-only itself, so on a
 dedicated server it fails immediately and tells you which side you are on without side
-effects. `mc.system.version` works on both sides, so a `version` that answers and a
+effects. `mc.debug.version` works on both sides, so a `version` that answers and a
 `screen.info` that errors is a dedicated server.
 
 **What still works.** `mc.bot.status` answers on a dedicated server, listing the bot players

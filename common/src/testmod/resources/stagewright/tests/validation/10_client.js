@@ -40,6 +40,18 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     }
                 );
             } else {
+                ScriptTest.run("10_client: a client in a world is ready, and a condition on it holds", function (t) {
+                    var info = Driver.client.screen.info();
+                    if (!info.hasPlayer) return;
+                    t.assertEqual(info.ready, true, "ready");
+                    var waited = Driver.wait.condition({
+                        invoke: "mc.client.screen.info",
+                        field: "ready",
+                        timeoutMs: 5000,
+                    });
+                    t.assertEqual(waited.satisfied, true, "satisfied");
+                });
+
                 ScriptTest.run("10_client: input.key 'E' opens inventory + close round-trip", function (t) {
                     var info = Driver.client.screen.info();
                     if (!info.hasPlayer) {
@@ -49,7 +61,7 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     }
                     Driver.client.input.key({ key: "E" });
                     // Keybind processing runs on the next client tick; give it a beat.
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                     var tree = Driver.client.screen.tree({});
                     t.assertTrue(tree.hasScreen, "screen should be open after pressing E");
                     t.assertTrue(tree.type && tree.type.length > 0, "screen type should be reported");
@@ -70,7 +82,7 @@ test("10_client", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                     var info = Driver.client.screen.info();
                     if (!info.hasPlayer) return;
                     Driver.client.input.key({ key: "E" });
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                     var e = errorOf(function () {
                         Driver.client.screen.close({ contextId: info.contextId });
                     });

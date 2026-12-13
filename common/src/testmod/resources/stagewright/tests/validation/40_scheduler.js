@@ -42,7 +42,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                         (z + 3) +
                         " {NoAI:1b,PersistenceRequired:1b,Invulnerable:1b}",
                 });
-                Driver.system.waitTicks({ ticks: 4 });
+                Driver.wait.ticks({ ticks: 4 });
                 return true;
             }
 
@@ -58,7 +58,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
             if (clientAvailable()) {
                 ScriptTest.run("40_scheduler: status exposes scheduler fields with idle defaults", function (t) {
                     resetScheduler();
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                     var r = status().reflexes;
                     t.assertTrue(typeof r.chains === "object" && r.chains !== null, "chains is an object");
                     t.assertEqual(r.userTaskSuspended, false, "no user task → not suspended");
@@ -79,7 +79,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                                 pos: { x: Math.round(me.pos.x) + 24, y: Math.round(me.pos.y), z: Math.round(me.pos.z) },
                             },
                         });
-                        Driver.system.waitTicks({ ticks: 2 });
+                        Driver.wait.ticks({ ticks: 2 });
                     }
                     var running = status();
                     if (running.activeProcess !== "goto") {
@@ -89,7 +89,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     }
                     summonFoe();
                     startFight();
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var preempted = status();
                     t.assertEqual(preempted.reflexes.activeChain, "combat", "the fight preempts the goto");
                     t.assertTrue(
@@ -100,7 +100,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                     t.assertEqual(preempted.activeProcess, "goto", "suspended goto is still held");
 
                     Driver.invoke("mc.bot.cancel", { process: "combat" });
-                    Driver.system.waitTicks({ ticks: 3 });
+                    Driver.wait.ticks({ ticks: 3 });
                     var resumed = status();
                     if (resumed.activeProcess === "goto") {
                         t.assertEqual(resumed.reflexes.activeChain, "user", "user task resumes the channel");
@@ -118,7 +118,7 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
                         resetScheduler();
                         summonFoe();
                         startFight();
-                        Driver.system.waitTicks({ ticks: 3 });
+                        Driver.wait.ticks({ ticks: 3 });
                         var args = {};
                         var direct = Driver.invoke("mc.bot.status", args);
                         var viaTcp = Driver.system.rpcRoundtrip("mc.bot.status", args);

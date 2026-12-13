@@ -225,6 +225,11 @@ public final class ScreenContracts {
             boolean worldOpen,
             boolean hasPlayer,
 
+            @Doc("A world is open, its player is in it on an arrived chunk, and no loading screen is up. Wait for it "
+                    + "with mc.wait.condition{invoke:'mc.client.screen.info', field:'ready'}, e.g. after Play Selected "
+                    + "World, a respawn or a dimension change.")
+            boolean ready,
+
             @Doc("A loading overlay is drawn over the screen; wait for it to go.")
             boolean overlayActive,
 

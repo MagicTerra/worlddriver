@@ -65,7 +65,7 @@
                 });
             } catch (e) {}
             Driver.invoke("mc.bot.combat", { mode: "kill", target: { kind: "entity", entityId: c.id } });
-            Driver.system.waitTicks({ ticks: 12 });
+            Driver.wait.ticks({ ticks: 12 });
             continue;
         }
 
@@ -89,6 +89,6 @@
             mode: "kill",
             target: { kind: "entityType", type: "minecraft:ender_dragon" },
         });
-        Driver.system.waitTicks({ ticks: 12 });
+        Driver.wait.ticks({ ticks: 12 });
     }
 })();

@@ -3,7 +3,7 @@ package net.magicterra.worlddriver.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.magicterra.worlddriver.api.methods.system.SystemContracts.TickTimes;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts.TickTimes;
 import org.junit.jupiter.api.Test;
 
 class TickClockTest {

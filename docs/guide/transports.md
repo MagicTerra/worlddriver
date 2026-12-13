@@ -308,7 +308,7 @@ trees.length ? Driver.bot.goto({target: {kind: 'position', pos: trees[0].pos}}) 
   them; returning leaves them running. A `mc.script.eval` made from inside a script joins the
   outer run and its deadline.
 - The scope has `Driver.invoke(method, params)` plus one helper per method, named after it
-  and taking its params object: `mc.system.waitTicks` is `Driver.system.waitTicks({ticks: 5})`,
+  and taking its params object: `mc.wait.ticks` is `Driver.wait.ticks({ticks: 5})`,
   `mc.query` is `Driver.query({...})`. There are no other helpers: a script sends the same
   params as any other caller. `Driver.invoke` reaches any method by name.
 - `javaClassName(v)` names the Java class of a wrapped Java object, such as
@@ -350,7 +350,7 @@ This scope is the `mc.script.eval` prelude plus extras that only make sense on d
 
 Loading, `attach` and `tick` all run on the server thread, so nothing here may wait on it.
 `Driver.invokeRpc`, `Driver.invokeMcp`, `awaitMs`, a `mc.wait.*` without `background: true`
-and `mc.system.waitTicks` throw at once when called from there, naming the call, rather than
+and `mc.wait.ticks` throw at once when called from there, naming the call, rather than
 stalling the game until a hop timeout. Start the work and poll it from a later tick instead.
 
 ## Transport limits

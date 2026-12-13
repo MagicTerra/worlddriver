@@ -32,7 +32,7 @@ test("61_world_block", { scene: ["wd.validation", "wd.validationIntegrated"], is
                 for (var attempt = 0; attempt < 20; attempt++) {
                     beside = Driver.world.block({ pos: { x: x + 1, y: y, z: z } });
                     if (beside.light.block >= 13) break;
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                 }
                 t.assertTrue(
                     beside.light.block >= 13,

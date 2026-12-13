@@ -38,11 +38,8 @@ The smallest group, and the one to call first.
 
 | Method | What it does | Notable parameters |
 |---|---|---|
-| `mc.system.version` | Probes the driver. Returns the mod id, version, uptime, and `loadedFrom` / `builtAt`, which name the file the running code came from and when it was written — the way to tell two builds apart. | none |
+| `mc.debug.version` | Probes the driver. Returns the mod id, version, uptime, and `loadedFrom` / `builtAt`, which name the file the running code came from and when it was written — the way to tell two builds apart. | none |
 | `mc.system.testOrigin` | The canonical test origin. Most observation verbs default their search centre to it. | none |
-| `mc.system.waitTicks` | Blocks for N server ticks, roughly 50 ms each and not lag-compensated. Refuses to run on the server thread. | `ticks` (0–200) |
-
-For anything conditional, prefer the `mc.wait.*` family below over counting ticks.
 
 ## Seeing the world
 
@@ -105,8 +102,8 @@ only to plan a hypothesis; an explicit `{}` means "suppose I had nothing".
 | Method | What it does | Notable parameters |
 |---|---|---|
 | `mc.wait.event` | Waits for events newer than a cursor, optionally filtered by type. Returns as soon as one arrives, with the cursor to pass next. | `cursor` (a decimal string), `types`, `limit`, `timeoutMs` (default 5000, max 120000), `background` |
-| `mc.wait.worldReady` | Waits until the client has finished loading into a world, player and world both ready. Does not need an attached server. | `timeoutMs` (default 30000), `background` |
-| `mc.wait.condition` | Polls a read until a dotted field in its result is truthy, or equals a value you give. Only a pollable read may be polled (`mc.bot.status`, `mc.observe.*`); a write such as `mc.bot.goto`, a script or another wait is refused before the wait starts. | `invoke`, `params`, `field`, `value`, `timeoutMs` (default 30000, max 120000), `pollMs`, `background` |
+| `mc.wait.condition` | Polls a read until a dotted field in its result is truthy, or equals a value you give. Only a pollable read may be polled (`mc.bot.status`, `mc.observe.*`, `mc.client.screen.info`); a write such as `mc.bot.goto`, a script or another wait is refused before the wait starts. To wait until a client has finished loading into a world, poll `mc.client.screen.info` for `ready`; that needs no attached server. | `invoke`, `params`, `field`, `value`, `timeoutMs` (default 30000, max 120000), `pollMs`, `background` |
+| `mc.wait.ticks` | Lets N ticks of wall time pass, roughly 50 ms each and not lag-compensated, and reports the server ticks that ran meanwhile. Refuses to run on the server thread and has no background mode. Prefer the waits above for anything conditional. | `ticks` (0–200) |
 | `mc.wait.result` | With `kind: 'wait'`, fetches the result of a wait started with `background: true`: `pending: true` until it finishes, then its reply, or the error that ended it. An id that is not running and not stored — never issued, already consumed, or evicted because only the 64 newest unread results are kept — is an error. | `kind`, `waitId`, `consume` |
 
 Every wait answers `{outcome: 'done', …}` when it ends, whether it was satisfied or ran out

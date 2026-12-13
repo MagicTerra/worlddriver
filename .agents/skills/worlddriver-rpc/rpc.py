@@ -39,7 +39,7 @@ Usage
     # No-param read (omit the JSON arg)
     python3 rpc.py mc.observe.player
     python3 rpc.py mc.bot.status
-    python3 rpc.py mc.system.version
+    python3 rpc.py mc.debug.version
 
     # Batch: many calls in sequence, one per line "<method> [json]", from a file
     # or stdin (lines starting with # are comments; blank lines skipped). Stops
@@ -214,7 +214,7 @@ async def run(args):
                                       additional_headers=auth_headers(resolve_token(args.token)))
     except Exception as e:  # noqa: BLE001 — surface a clear, actionable message
         sys.exit(f"could not connect to {uri}: {e}\n"
-                 f"  • is the client/server up? probe with: python3 rpc.py mc.system.version\n"
+                 f"  • is the client/server up? probe with: python3 rpc.py mc.debug.version\n"
                  f"  • wrong port? pass --port or set AGENT_RPC_PORT; the mod writes its port to worlddriver-rpc.port\n"
                  f"  • HTTP 401? the token is in worlddriver.token beside the port file; pass --token or set "
                  f"WORLDDRIVER_TOKEN when this is run from elsewhere\n"

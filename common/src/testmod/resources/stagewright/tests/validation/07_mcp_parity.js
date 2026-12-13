@@ -39,9 +39,9 @@ test("07_mcp_parity", { scene: ["wd.validation", "wd.validationIntegrated"], iso
                 );
             });
 
-            ScriptTest.run("07_mcp_parity: system.version identical via in-JVM and MCP", function (t) {
-                var direct = Driver.invoke("mc.system.version", {});
-                var viaMcp = Driver.system.mcpRoundtrip("mc.system.version", {});
+            ScriptTest.run("07_mcp_parity: debug.version identical via in-JVM and MCP", function (t) {
+                var direct = Driver.invoke("mc.debug.version", {});
+                var viaMcp = Driver.system.mcpRoundtrip("mc.debug.version", {});
                 delete direct.uptimeMs;
                 delete viaMcp.uptimeMs;
                 t.assertEqual(jsonStable(direct), jsonStable(viaMcp));

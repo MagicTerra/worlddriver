@@ -77,13 +77,13 @@ test("15_input_slot_click", { scene: ["wd.validation", "wd.validationIntegrated"
                     var info = Driver.client.screen.info();
                     if (!info.hasPlayer) return;
                     Driver.client.input.key({ key: "E" });
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                     var menu = Driver.observe.container({});
                     t.assertEqual(menu.source, "menu", "no pos reads the open menu");
                     t.assertEqual(menu.present, true, "the inventory is a container menu");
                     Driver.client.screen.close({});
                     Driver.client.input.key({ key: "E" });
-                    Driver.system.waitTicks({ ticks: 2 });
+                    Driver.wait.ticks({ ticks: 2 });
                     var e = errorOf(function () {
                         Driver.client.input.slotClick({ slot: 0, contextId: menu.contextId });
                     });

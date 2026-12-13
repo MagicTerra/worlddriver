@@ -64,7 +64,7 @@
                     as: "player:" + p.name,
                 });
             }
-            Driver.system.waitTicks({ ticks: 10 });
+            Driver.wait.ticks({ ticks: 10 });
         }
     }
 
@@ -92,7 +92,7 @@
                 } catch (e) {}
                 backedOff = true;
             }
-            Driver.system.waitTicks({ ticks: 10 });
+            Driver.wait.ticks({ ticks: 10 });
             continue;
         }
         backedOff = false;
@@ -100,6 +100,6 @@
         // Both phases: melee the wither and chase. T0 autoDodge handles the skulls;
         // autoHeal/autoTotem cover the wither debuff's chip damage.
         Driver.invoke("mc.bot.combat", { mode: "kill", target: { kind: "entityType", type: "minecraft:wither" } });
-        Driver.system.waitTicks({ ticks: 10 });
+        Driver.wait.ticks({ ticks: 10 });
     }
 })();

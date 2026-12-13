@@ -45,7 +45,7 @@ public final class BuildStamp {
     /**
      * The mod's version as the loader read it from the mod's metadata ({@code fabric.mod.json},
      * {@code neoforge.mods.toml}), which the build fills in; kept in one place so the MCP handshake and
-     * {@code mc.system.version} cannot drift apart.
+     * {@code mc.debug.version} cannot drift apart.
      */
     public static String version() {
         return version;

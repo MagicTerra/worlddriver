@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-13
 
+- **Breaking: three wait and probe verbs are renamed or folded into others, with no aliases.**
+  `mc.wait.worldReady` is gone: `mc.client.screen.info` now answers `ready` (a world open, its player in it on an
+  arrived chunk, no loading screen up), and `mc.wait.condition {invoke:"mc.client.screen.info", field:"ready"}`
+  waits for it, with no attached server needed as before. One verb fewer in every tool list, and the readiness that
+  a bot order is refused for is now one field a caller can read without waiting. `mc.system.waitTicks` is
+  `mc.wait.ticks` (`Driver.wait.ticks` in scripts), beside the other waits; its params and reply are unchanged.
+  `mc.system.version` is `mc.debug.version`.
 - **A creative bot with no block climbs by digging, not by a pillar it cannot build.** Creative counted as carrying
   unbounded blocks, so with an empty bag the plan still pillared up a two-block ledge; the pillar found nothing to put
   in hand and dropped the plan, the next tick searched the same plan again, and the bot stood there, about twenty

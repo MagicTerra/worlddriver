@@ -146,7 +146,7 @@ test("20_clearArea_modes", { scene: ["wd.validation", "wd.validationIntegrated"]
                         for (var i = 0; i < 50 && ended === null; i++) {
                             var now = Driver.invoke("mc.wait.result", { kind: "action", actionId: id }).action;
                             if (now.state !== "running") ended = now;
-                            else Driver.invoke("mc.system.waitTicks", { ticks: 1 });
+                            else Driver.invoke("mc.wait.ticks", { ticks: 1 });
                         }
                         t.assertTrue(ended !== null, "the action ended after the cancel");
                         t.assertTrue(

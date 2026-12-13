@@ -144,7 +144,7 @@ test("11_script_eval", { scene: ["wd.validation", "wd.validationIntegrated"], is
             });
 
             ScriptTest.run("11_script_eval: reachable via WebSocket and MCP transports", function (t) {
-                var args = { source: "Driver.invoke('mc.system.version', {}).modid", timeoutMs: 2000 };
+                var args = { source: "Driver.invoke('mc.debug.version', {}).modid", timeoutMs: 2000 };
                 var direct = Driver.invoke("mc.script.eval", args);
                 var viaTcp = Driver.system.rpcRoundtrip("mc.script.eval", args);
                 var viaMcp = Driver.system.mcpRoundtrip("mc.script.eval", args);

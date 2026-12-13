@@ -33,7 +33,7 @@ test("45_equip", { scene: ["wd.validation", "wd.validationIntegrated"], isolated
                 Driver.invoke("mc.bot.cancel", { process: "all" });
                 asSelf("clear @s");
                 patch({ autoEquip: false });
-                Driver.system.waitTicks({ ticks: 4 });
+                Driver.wait.ticks({ ticks: 4 });
             }
 
             function give(item) {
@@ -57,7 +57,7 @@ test("45_equip", { scene: ["wd.validation", "wd.validationIntegrated"], isolated
             function equipUntil(profile, slot, wantNeedle) {
                 var r = null;
                 for (var i = 0; i < 14; i++) {
-                    Driver.system.waitTicks({ ticks: 4 });
+                    Driver.wait.ticks({ ticks: 4 });
                     r = Driver.invoke("mc.bot.equip", { profile: profile });
                     var gear = equipment();
                     var worn = slot === "mainHand" || slot === "offHand" ? gear[slot] : gear.armor[slot];
@@ -106,7 +106,7 @@ test("45_equip", { scene: ["wd.validation", "wd.validationIntegrated"], isolated
                         r = null;
                     for (var i = 0; i < 16; i++) {
                         r = Driver.invoke("mc.bot.equip", { profile: "best" });
-                        Driver.system.waitTicks({ ticks: 4 });
+                        Driver.wait.ticks({ ticks: 4 });
                         a = equipment().armor;
                         if (
                             has(a.head && a.head.id, "diamond_helmet") &&

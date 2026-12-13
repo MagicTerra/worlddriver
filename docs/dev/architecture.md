@@ -86,7 +86,7 @@ Both define a local `jsonStable()` that re-encodes a result with object keys sor
 recursively, and compare the resulting strings after deleting time-varying fields such as
 `uptimeMs`. The guarantee is therefore *structural equality after canonicalisation*, on
 the handful of methods those two files exercise — `mc.query` with `q:"blocks"` and
-`q:"entities"`, and `mc.system.version`. It is not a byte-level diff of raw responses, and
+`q:"entities"`, and `mc.debug.version`. It is not a byte-level diff of raw responses, and
 it is not a sweep of the whole verb surface. It is still the check that breaks first when
 behaviour is put into a transport handler, which is why the routing rule leans on it.
 
@@ -170,13 +170,14 @@ needs is a deadlock. Each transport already avoids that:
   `ScriptEvaluator.MAX_RUNS` at once.
 
 The calls that finish only after a client tick or a frame — a key or keybind click, a screenshot,
-the `mc.wait.worldReady` probe — and the `mc.debug.replay` restore hold no thread while they wait:
+each `mc.client.screen.info` read a `mc.wait.condition` polls — and the `mc.debug.replay` restore
+hold no thread while they wait:
 each is a chain of `ServerThreadHop.submit` stages, `ClientThread.nextTick` and `FrameClock.after`.
 
 A fourth caller has to do the same. User scripts and `ScriptEvents` callbacks are the callers
 that cannot: they run on the server thread. For them `ServerThreadGuard.refuseBlocking` makes
 the calls that would wait on that thread throw at once instead — `RpcClient`, `McpBridge`,
-`awaitMs`, a foreground `mc.wait.*` and `waitTicks`. `DriverHost.attachServer` installs its
+`awaitMs` and a foreground `mc.wait.*`. `DriverHost.attachServer` installs its
 same-thread check.
 
 ### The event ring buffer

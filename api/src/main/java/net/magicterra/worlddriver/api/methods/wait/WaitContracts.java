@@ -20,14 +20,15 @@ import net.magicterra.worlddriver.api.schema.annotation.Doc;
 import net.magicterra.worlddriver.api.schema.annotation.Length;
 import net.magicterra.worlddriver.api.schema.annotation.Named;
 import net.magicterra.worlddriver.api.schema.annotation.OnlyObject;
+import net.magicterra.worlddriver.api.schema.annotation.OnlyTrue;
 import net.magicterra.worlddriver.api.schema.annotation.Pattern;
 import net.magicterra.worlddriver.api.schema.annotation.Range;
 import net.magicterra.worlddriver.api.schema.annotation.Tag;
 import net.magicterra.worlddriver.api.schema.annotation.Variant;
 
 /**
- * The long waits: {@code mc.wait.event}, {@code mc.wait.worldReady} and {@code mc.wait.condition}, and
- * {@code mc.wait.result}, which reads an action or a background wait without waiting.
+ * The long waits: {@code mc.wait.event} and {@code mc.wait.condition}; {@code mc.wait.ticks}, which lets wall time
+ * pass; and {@code mc.wait.result}, which reads an action or a background wait without waiting.
  *
  * <p>Each answers {@code {outcome:'done', …}} when it ends, satisfied or out of time. With {@code background:true} it
  * answers {@code {outcome:'started', waitId}} at once instead and keeps waiting on its own; its {@code done} reply is
@@ -51,21 +52,32 @@ public final class WaitContracts {
                     + "of types arrives, then answer the ones there are, up to limit. Out of time: events [] and "
                     + "timedOut true. Chain the reply's cursor. Needs a server."));
 
-    public static final MethodSpec<WorldReadyParams, Outcome> WORLD_READY = waiting(MethodSpec.of(
-            "mc.wait.worldReady",
-            ApiTypes.record(WorldReadyParams.class),
-            outcome("WaitWorldReadyReply", WorldReady.class),
-            "Wait until this client is in a world with its player, e.g. after Play Selected World, so later calls do "
-                    + "not land on the loading screen. Needs a client; not a server."));
-
     public static final MethodSpec<ConditionParams, Outcome> CONDITION = waiting(MethodSpec.of(
             "mc.wait.condition",
             ApiTypes.record(ConditionParams.class),
             outcome("WaitConditionReply", ConditionResult.class),
             "Poll invoke(params) every pollMs until the dotted field of its result is truthy, or equals value. "
                     + "invoke must be a pollable read such as mc.bot.status; anything else is invalid_params at "
-                    + "/invoke. E.g. {invoke:'mc.bot.status', field:'status.busy', value:false}. In live play prefer "
-                    + "background:true for long waits, so the caller stays free to react to events."));
+                    + "/invoke. E.g. {invoke:'mc.bot.status', field:'status.busy', value:false}; "
+                    + "{invoke:'mc.client.screen.info', field:'ready'} waits until a client is in a world and may be "
+                    + "driven. In live play prefer background:true for long waits, so the caller stays free to react "
+                    + "to events."));
+
+    public static final ApiType<TicksParams> TICKS_PARAMS = ApiTypes.record(TicksParams.class);
+
+    public static final ApiType<Waited> WAITED = ApiTypes.record(Waited.class);
+
+    public static final MethodSpec<TicksParams, Waited> TICKS = MethodSpec.of(
+                    "mc.wait.ticks",
+                    TICKS_PARAMS,
+                    WAITED,
+                    "Answer after ticks × 50 ms of wall time; server lag is not made up. Refused on a game thread. To "
+                            + "wait for something to happen rather than for time to pass, use mc.wait.condition or "
+                            + "mc.wait.event. The reply times the server ticks that ran meanwhile (work per tick, not "
+                            + "counting the wait for the next).")
+            .effects(MethodSpec.Effect.WAIT)
+            .execution(MethodSpec.ExecutionClass.WAIT)
+            .mayWait();
 
     // ------------------------------------------------------------------ mc.wait.result
     //
@@ -91,7 +103,7 @@ public final class WaitContracts {
     private WaitContracts() {}
 
     /** Any wait's answer: its {@code done} variant, or {@link Started} for a background one. */
-    public sealed interface Outcome permits Started, EventsArrived, WorldReady, ConditionResult {}
+    public sealed interface Outcome permits Started, EventsArrived, ConditionResult {}
 
     /** A background wait's immediate answer; read its result later with {@code mc.wait.result} by {@code waitId}. */
     @Variant("started")
@@ -142,29 +154,6 @@ public final class WaitContracts {
             @Range(min = 0) long ms)
             implements Outcome {}
 
-    // ------------------------------------------------------------------ mc.wait.worldReady
-
-    /** How long {@code mc.wait.worldReady} waits and how often it polls. */
-    @Named("WaitWorldReadyParams")
-    public record WorldReadyParams(
-            @Default("30000") @Range(min = 100, max = 120_000)
-            int timeoutMs,
-
-            @Default("250") @Range(min = 50, max = 2000) int pollMs,
-
-            @Doc("Answer {outcome:'started', waitId} at once; the result arrives through mc.wait.result{kind:'wait'} "
-                    + "and a wait.done event.")
-            @Default("false")
-            boolean background) {}
-
-    /** {@code info}: the last screen reading. */
-    @Variant("done")
-    public record WorldReady(
-            boolean ready,
-            @Range(min = 0) long ms,
-            @Doc("The last mc.client.screen.info reading.") Optional<@OnlyObject JsonValue> info)
-            implements Outcome {}
-
     // ------------------------------------------------------------------ mc.wait.condition
 
     /** The method {@code mc.wait.condition} polls, the field it watches, and the value that satisfies it. */
@@ -200,6 +189,36 @@ public final class WaitContracts {
             boolean satisfied,
             @Doc("The field at the last poll.") Optional<JsonValue> value,
             @Range(min = 0) long ms) implements Outcome {}
+
+    // ------------------------------------------------------------------ mc.wait.ticks
+
+    /** How many nominal ticks {@code mc.wait.ticks} waits, at most 200. */
+    @Named("WaitTicksParams")
+    public record TicksParams(
+            @Doc("Nominal ticks of 50 ms each.") @Range(min = 0, max = 200)
+            int ticks) {}
+
+    /** {@code interrupted}: the call was cancelled or ran out of budget first, so fewer ticks passed. */
+    @Named("Waited")
+    public record Waited(
+            @Range(min = 0, max = 200) int waited,
+            Optional<@OnlyTrue Boolean> interrupted,
+
+            @Doc("Present when this JVM runs the server and at least one tick ran during the wait.")
+            Optional<TickTimes> server) {}
+
+    /**
+     * The server ticks that ran while the call waited, timed as vanilla times them: the work of a tick, not the wait
+     * for the next one.
+     */
+    @Named("TickTimes")
+    public record TickTimes(
+            @Doc("Server ticks that ran; fewer than asked means the server fell behind.") @Range(min = 0)
+            int ticks,
+
+            @Doc("Mean milliseconds of work per tick.") double meanMs,
+            double medianMs,
+            double maxMs) {}
 
     /** What {@code mc.wait.result} reads: an action by {@code actionId} or a background wait by {@code waitId}. */
     @Tag("kind")

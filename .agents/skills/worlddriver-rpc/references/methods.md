@@ -13,13 +13,13 @@ Every method, `mc.bot.setting` key and event type the driver itself publishes, f
 - [`mc.client.chat`](#mcclientchat) — history, send
 - [`mc.client.input`](#mcclientinput) — click, key, keybind, mouseMove, replaceText, setHotbarSlot, slider, slotClick, typeText
 - [`mc.client.screen`](#mcclientscreen) — close, info, tree
-- [`mc.debug`](#mcdebug) — body, cells, navigator, pathChart, plan, replay, walkPlan
+- [`mc.debug`](#mcdebug) — body, cells, navigator, pathChart, plan, replay, version, walkPlan
 - [`mc.observe`](#mcobserve) — boss, container, cursor, eventsSince, map, player, scene, threats
 - [`mc.plan`](#mcplan) — acquire
 - [`mc.recipe`](#mcrecipe) — lookup, resolve
 - [`mc.script`](#mcscript) — eval
-- [`mc.system`](#mcsystem) — testOrigin, version, waitTicks
-- [`mc.wait`](#mcwait) — condition, event, result, worldReady
+- [`mc.system`](#mcsystem) — testOrigin
+- [`mc.wait`](#mcwait) — condition, event, result, ticks
 - [`mc.world`](#mcworld) — block, restore, snapshot
 - [Settings](#settings) · [Events](#events) · [Types](#types)
 
@@ -452,6 +452,13 @@ Replay a recorded goto archive: restore its block envelope, put the bot at the r
 - Params: `ReplayParams` (may be omitted); reply: `ReplayReply`
 - Effects: body_task, world_write; may wait
 
+### `mc.debug.version`
+
+Probe the driver: call it first to confirm it answers. version is pinned; loadedFrom, builtAt and sizeBytes name the file the running code was loaded from, which is what tells two builds apart.
+
+- Params: `NoParams` (may be omitted); reply: `Version`
+- Effects: snapshot_read
+
 ### `mc.debug.walkPlan`
 
 Walk a given plan on a server-side bot as its task, through the same navigator a goto uses: verbatim (replay) or adopted with the live recovery on (follow). Answers once the task is started, on the server thread.
@@ -560,25 +567,11 @@ The origin cell of the area the validation scripts are written against. mc.query
 - Params: `NoParams` (may be omitted); reply: `BlockPosition`
 - Effects: snapshot_read
 
-### `mc.system.version`
-
-Probe the driver: call it first to confirm it answers. version is pinned; loadedFrom, builtAt and sizeBytes name the file the running code was loaded from, which is what tells two builds apart.
-
-- Params: `NoParams` (may be omitted); reply: `Version`
-- Effects: snapshot_read
-
-### `mc.system.waitTicks`
-
-Answer after ticks × 50 ms of wall time; server lag is not made up. Refused on a game thread. To wait for something to happen rather than for time to pass, use mc.wait.*. The reply times the server ticks that ran meanwhile (work per tick, not counting the wait for the next).
-
-- Params: `WaitTicksParams`; reply: `Waited`
-- Effects: wait; may wait
-
 ## mc.wait
 
 ### `mc.wait.condition`
 
-Poll invoke(params) every pollMs until the dotted field of its result is truthy, or equals value. invoke must be a pollable read such as mc.bot.status; anything else is invalid_params at /invoke. E.g. {invoke:'mc.bot.status', field:'status.busy', value:false}. In live play prefer background:true for long waits, so the caller stays free to react to events.
+Poll invoke(params) every pollMs until the dotted field of its result is truthy, or equals value. invoke must be a pollable read such as mc.bot.status; anything else is invalid_params at /invoke. E.g. {invoke:'mc.bot.status', field:'status.busy', value:false}; {invoke:'mc.client.screen.info', field:'ready'} waits until a client is in a world and may be driven. In live play prefer background:true for long waits, so the caller stays free to react to events.
 
 - Params: `WaitConditionParams`; reply: `WaitConditionReply`
 - Effects: snapshot_read, wait; may wait
@@ -597,12 +590,12 @@ Read an action ({kind:'action', actionId}) or a background wait ({kind:'wait', w
 - Params: `WaitResultParams`; reply: `WaitResultReply`
 - Effects: snapshot_read
 
-### `mc.wait.worldReady`
+### `mc.wait.ticks`
 
-Wait until this client is in a world with its player, e.g. after Play Selected World, so later calls do not land on the loading screen. Needs a client; not a server.
+Answer after ticks × 50 ms of wall time; server lag is not made up. Refused on a game thread. To wait for something to happen rather than for time to pass, use mc.wait.condition or mc.wait.event. The reply times the server ticks that ran meanwhile (work per tick, not counting the wait for the next).
 
-- Params: `WaitWorldReadyParams` (may be omitted); reply: `WaitWorldReadyReply`
-- Effects: snapshot_read, wait; may wait
+- Params: `WaitTicksParams`; reply: `Waited`
+- Effects: wait; may wait
 
 ## mc.world
 
@@ -4046,6 +4039,8 @@ interface ScreenInfo {
     hasScreen: boolean;
     worldOpen: boolean;
     hasPlayer: boolean;
+    /** A world is open, its player is in it on an arrived chunk, and no loading screen is up. Wait for it with mc.wait.condition{invoke:'mc.client.screen.info', field:'ready'}, e.g. after Play Selected World, a respawn or a dimension change. */
+    ready: boolean;
     /** A loading overlay is drawn over the screen; wait for it to go. */
     overlayActive: boolean;
     overlayType?: string;
@@ -4253,6 +4248,22 @@ type ReplayReply =
         fidelity: string;
     }
     | { mode: 'plan'; file: string; segments: number; plannedNodes: number; restoredBlocks: number; fidelity: string; };
+interface Version {
+    modid: string;
+    /** The mod's version, as the mod loader lists it, for example 0.1.0-snapshot+1.21.1. */
+    version: string;
+    uptimeMs: number;
+    /** The jar or class directory the running code came from. */
+    loadedFrom: string;
+    /** jar, classes, or the URL protocol when no file backs it. */
+    loadedKind: string;
+    /** That file's modification time, ISO-8601 UTC. */
+    builtAt?: string;
+    builtMs?: number;
+    sizeBytes?: number;
+    /** Why the file could not be read. */
+    stampError?: string;
+}
 type WalkMode = 'replay' | 'follow';
 interface WalkPlanParams {
     /** A server-side bot. */
@@ -4709,40 +4720,6 @@ interface EvalParams {
     /** The run's budget; when it runs out the run is stopped. */
     timeoutMs?: number;
 }
-interface Version {
-    modid: string;
-    /** The mod's version, as the mod loader lists it, for example 0.1.0-snapshot+1.21.1. */
-    version: string;
-    uptimeMs: number;
-    /** The jar or class directory the running code came from. */
-    loadedFrom: string;
-    /** jar, classes, or the URL protocol when no file backs it. */
-    loadedKind: string;
-    /** That file's modification time, ISO-8601 UTC. */
-    builtAt?: string;
-    builtMs?: number;
-    sizeBytes?: number;
-    /** Why the file could not be read. */
-    stampError?: string;
-}
-interface WaitTicksParams {
-    /** Nominal ticks of 50 ms each. */
-    ticks: number;
-}
-interface TickTimes {
-    /** Server ticks that ran; fewer than asked means the server fell behind. */
-    ticks: number;
-    /** Mean milliseconds of work per tick. */
-    meanMs: number;
-    medianMs: number;
-    maxMs: number;
-}
-interface Waited {
-    waited: number;
-    interrupted?: true;
-    /** Present when this JVM runs the server and at least one tick ran during the wait. */
-    server?: TickTimes;
-}
 interface WaitConditionParams {
     /** A pollable method (mc.bot.status, mc.observe.*, …); writes, scripts and waits are refused. */
     invoke: string;
@@ -4791,20 +4768,24 @@ type WaitResultParams =
 type WaitResultReply =
     | { kind: 'action'; action: AnyAction; }
     | { kind: 'wait'; waitId: string; pending: boolean; result?: { [key: string]: Json }; error?: { [key: string]: Json }; };
-interface WaitWorldReadyParams {
-    timeoutMs?: number;
-    pollMs?: number;
-    /** Answer {outcome:'started', waitId} at once; the result arrives through mc.wait.result{kind:'wait'} and a wait.done event. */
-    background?: boolean;
+interface WaitTicksParams {
+    /** Nominal ticks of 50 ms each. */
+    ticks: number;
 }
-type WaitWorldReadyReply =
-    | { outcome: 'done';
-        ready: boolean;
-        ms: number;
-        /** The last mc.client.screen.info reading. */
-        info?: { [key: string]: Json };
-    }
-    | { outcome: 'started'; waitId: string; };
+interface TickTimes {
+    /** Server ticks that ran; fewer than asked means the server fell behind. */
+    ticks: number;
+    /** Mean milliseconds of work per tick. */
+    meanMs: number;
+    medianMs: number;
+    maxMs: number;
+}
+interface Waited {
+    waited: number;
+    interrupted?: true;
+    /** Present when this JVM runs the server and at least one tick ran during the wait. */
+    server?: TickTimes;
+}
 interface WorldBlockParams {
     pos: BlockPosition;
     /** Also the block entity's full NBT, as SNBT. */

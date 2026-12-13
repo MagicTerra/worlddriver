@@ -14,9 +14,12 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import net.magicterra.worlddriver.api.action.ActionRegistry;
+import net.magicterra.worlddriver.api.call.ApiTimers;
 import net.magicterra.worlddriver.api.call.CallContext;
 import net.magicterra.worlddriver.api.call.CancellationToken;
 import net.magicterra.worlddriver.api.call.WaitPermits;
@@ -25,8 +28,6 @@ import net.magicterra.worlddriver.api.game.EventWire;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog.WaitDone;
 import net.magicterra.worlddriver.api.methods.event.EventContracts.Event;
-import net.magicterra.worlddriver.api.methods.screen.ScreenContracts;
-import net.magicterra.worlddriver.api.methods.screen.ScreenContracts.ScreenInfo;
 import net.magicterra.worlddriver.api.methods.wait.WaitApi;
 import net.magicterra.worlddriver.api.methods.wait.WaitApiBinding;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
@@ -36,8 +37,9 @@ import net.magicterra.worlddriver.api.methods.wait.WaitContracts.EventParams;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts.EventsArrived;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts.Outcome;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts.Started;
-import net.magicterra.worlddriver.api.methods.wait.WaitContracts.WorldReady;
-import net.magicterra.worlddriver.api.methods.wait.WaitContracts.WorldReadyParams;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts.TickTimes;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts.TicksParams;
+import net.magicterra.worlddriver.api.methods.wait.WaitContracts.Waited;
 import net.magicterra.worlddriver.api.registry.ApiErrors;
 import net.magicterra.worlddriver.api.registry.ApiHandlers;
 import net.magicterra.worlddriver.api.registry.ApiMethod;
@@ -47,13 +49,11 @@ import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.api.schema.MethodSpec;
-import net.magicterra.worlddriver.application.client.ClientDriverApi;
-import net.magicterra.worlddriver.game.ui.ClientScreen;
 
 /**
- * {@code mc.wait.event}, {@code mc.wait.worldReady}, {@code mc.wait.condition} and the wait half of
- * {@code mc.wait.result}. A wait polls through {@link Polling}, so between two polls it holds no thread; what it holds
- * is a wait permit, the caller's for a foreground wait and this class's own for a background one.
+ * {@code mc.wait.event}, {@code mc.wait.condition}, {@code mc.wait.ticks} and the wait half of {@code mc.wait.result}.
+ * A wait polls through {@link Polling}, so between two polls it holds no thread; what it holds is a wait permit, the
+ * caller's for a foreground wait and this class's own for a background one.
  *
  * <p><b>Background mode.</b> An LLM agent issues tool calls serially, so a foreground wait blinds it to the live event
  * stream for the whole budget. With {@code background:true} the reply is a {@code waitId} at once; when the wait ends
@@ -245,45 +245,6 @@ public final class WaitService implements WaitApi {
         });
     }
 
-    /** Needs a client but no server: the point is to wait until there is a world to attach to. */
-    @Override
-    public CompletionStage<Outcome> worldReady(WorldReadyParams p, CallContext ctx) {
-        DriverApplication.requireClient();
-        return run(WaitContracts.WORLD_READY, "worldReady", p.background(), p.timeoutMs(), ctx, (budget, cancelled) -> {
-            long t0 = System.nanoTime();
-            AtomicReference<ScreenInfo> last = new AtomicReference<>();
-            // Each probe hops onto the client thread without holding the poller's thread: a client still
-            // loading a world can take seconds to drain its task queue.
-            return Polling.until(
-                    budget,
-                    p.pollMs(),
-                    cancelled,
-                    () -> {
-                        ClientDriverApi c = DriverApplication.requireClient();
-                        CallContext probe = CallContext.withBudget(POLL_BUDGET_MS, cancelled, CallContext.SHARED_WAITS);
-                        // Not loading as well: a dimension change gives the client its new level and player while
-                        // ReceivingLevelScreen is still up, and every bot order is refused until it goes.
-                        record Probe(ScreenInfo info, boolean loading) {}
-
-                        return c.hop()
-                                .submit(
-                                        () -> new Probe(
-                                                c.readScreenInfo(),
-                                                ClientScreen.now().loading()),
-                                        probe)
-                                .thenApply(read -> {
-                                    ScreenInfo info = read.info();
-                                    last.set(info);
-                                    boolean ready = info.worldOpen() && info.hasPlayer() && !read.loading();
-                                    return ready
-                                            ? Optional.<Outcome>of(new WorldReady(true, msSince(t0), infoOf(info)))
-                                            : Optional.<Outcome>empty();
-                                });
-                    },
-                    () -> new WorldReady(false, msSince(t0), infoOf(last.get())));
-        });
-    }
-
     @Override
     public CompletionStage<Outcome> condition(ConditionParams p, CallContext ctx) {
         Polling.Target target = Polling.target(api.registry(), p.invoke(), p.params());
@@ -310,8 +271,48 @@ public final class WaitService implements WaitApi {
         });
     }
 
-    private static Optional<JsonValue> infoOf(ScreenInfo info) {
-        return info == null ? Optional.empty() : Optional.of(JsonValue.of(ScreenContracts.SCREEN_INFO.encode(info)));
+    /**
+     * Completes on the timer thread after {@code ticks} × 50 ms, holding no thread meanwhile. A request that is
+     * cancelled or whose budget runs out first answers with the ticks that did pass, marked interrupted.
+     */
+    @Override
+    @SuppressWarnings("PMD.CloseResource") // the lease and cancel hook are closed when the wait completes
+    public CompletionStage<Waited> ticks(TicksParams p, CallContext ctx) {
+        int ticks = p.ticks();
+        if (ticks == 0) {
+            return CompletableFuture.completedFuture(new Waited(0, Optional.empty(), Optional.empty()));
+        }
+        ctx.requireBlockingAllowed(WaitContracts.TICKS.name());
+        WaitPermits.Lease lease = ctx.waits().tryAcquire();
+        if (lease == null) {
+            throw ApiException.of(ApiError.Code.SERVER_BUSY, "server busy: every wait slot is in use; retry");
+        }
+        long t0 = System.nanoTime();
+        long fullMs = ticks * 50L;
+        // Only a JVM that runs the server has tick times to report.
+        TickClock clock = TickClock.server();
+        long fromTick = api.server() != null ? clock.tickCount() : -1;
+        CompletableFuture<Waited> out = new CompletableFuture<>();
+        Supplier<Optional<TickTimes>> times = () -> fromTick < 0 ? Optional.empty() : clock.since(fromTick);
+        Runnable cut = () -> out.complete(new Waited(
+                (int) Math.min(ticks, (System.nanoTime() - t0) / 50_000_000L), Optional.of(true), times.get()));
+        ScheduledFuture<?> full =
+                ApiTimers.schedule(() -> out.complete(new Waited(ticks, Optional.empty(), times.get())), fullMs);
+        ScheduledFuture<?> deadline =
+                ctx.remainingMillis() < fullMs ? ApiTimers.schedule(cut, ctx.remainingMillis()) : null;
+        AutoCloseable gone = ctx.requestCancelled().onCancel(cut);
+        return out.whenComplete((r, t) -> {
+            full.cancel(false);
+            if (deadline != null) {
+                deadline.cancel(false);
+            }
+            try {
+                gone.close();
+            } catch (Exception ignored) {
+                /* nothing to release */
+            }
+            lease.close();
+        });
     }
 
     private static long msSince(long t0) {

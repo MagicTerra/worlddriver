@@ -57,7 +57,7 @@ say `python3`; swap the name for your box. Run it from the `scripts/` directory 
 
 ```bash
 # probe first — errors until the client is up, then returns uptimeMs
-python3 .claude/skills/worlddriver-rpc/rpc.py mc.system.version
+python3 .claude/skills/worlddriver-rpc/rpc.py mc.debug.version
 
 # one-shot with params (params = a JSON object string)
 python3 .claude/skills/worlddriver-rpc/rpc.py mc.bot.setting '{"op":"patch","values":{"allowParkourPlace":true}}'
@@ -103,13 +103,14 @@ file cannot see). Read both before composing an unfamiliar call.
 
 | namespace | what's there |
 |---|---|
-| `mc.system.*` | `version`, `testOrigin`, `waitTicks` |
+| `mc.system.*` | `testOrigin` |
+| `mc.debug.version` | the first probe: which build is running and where it was loaded from |
 | `mc.observe.*` | `cursor`, `eventsSince`, `player`, `threats`, `boss`, `scene`, `map`, `container` (state snapshots) |
 | `mc.action.*` | `runCommand`, `fill`, `placeMany` (world mutations, `returnEvents?`) |
 | `mc.world.*` | `block` (read-only single-cell inspect), `snapshot`, `restore` (in-memory block-box save/restore for clean A/B trials) |
 | `mc.query` | scan blocks / entities in a cube |
 | `mc.events` | `emit` / `watch` / `unwatch` / `list` (server-side event channel + watchers) |
-| `mc.wait.*` | `event`, `worldReady`, `condition`, `result` (long-poll, server-side blocking; `background?`) |
+| `mc.wait.*` | `event`, `condition`, `ticks`, `result` (long-poll, server-side blocking; `background?` except `ticks`). Wait for a loaded world with `condition {invoke:"mc.client.screen.info", field:"ready"}` |
 | `mc.recipe.*` / `mc.plan.acquire` | recipe `lookup`/`resolve`, full mine/farm/smelt/craft acquisition plan |
 | `mc.client.screen.*` | `info`, `tree`, `close` (GUI introspection) |
 | `mc.client.chat.*` | `send`, `history` |
@@ -167,7 +168,7 @@ Two related building blocks for conditions the raw event types don't cover:
   `status.reflexes.lastPath.{goalReached,finalCost}`, or re-`mc.observe.player`.
   (`finalCost` even tells you *which* move was used.)
 - **Don't poll readiness with long curl/sleep loops** — it's slow and annoying.
-  After a relaunch, probe `mc.system.version` once; it errors until up (~30–60s)
+  After a relaunch, probe `mc.debug.version` once; it errors until up (~30–60s)
   then returns a fresh `uptimeMs`. If you must wait on the port, one loop is fine:
   `until ss -ltnp | grep -q ":$PORT"; do sleep 3; done` (Linux) — on Windows there
   is no `ss`, use `netstat -ano | grep -q ":$PORT.*LISTENING"` instead. Take `$PORT`

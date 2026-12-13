@@ -111,7 +111,7 @@ test("12_use_item", { scene: ["wd.validation", "wd.validationIntegrated"], isola
                         for (var i = 0; i < 20; i++) {
                             res = Driver.bot.useItem({ entityId: rows[0].id });
                             if (!(res.outcome === "refused" && res.reason === "invalid_world_target")) break;
-                            Driver.system.waitTicks({ ticks: 1 });
+                            Driver.wait.ticks({ ticks: 1 });
                         }
                         t.assertEqual(res.outcome, "done", "useItem on the boat (got " + JSON.stringify(res) + ")");
                         // The answer rereads the vehicle after the click until the server's mount arrives.
