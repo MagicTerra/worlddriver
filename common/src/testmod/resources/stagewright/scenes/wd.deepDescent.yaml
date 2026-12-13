@@ -1,0 +1,12 @@
+# The world a Wayfarer run asked to go down to y=-54 in: a new normal world from that run's seed, so the start cell
+# (-19,49,-37) is in the same rock, before the run dug it. Day, no mobs.
+topology: dedicatedServer
+world:
+  preset: minecraft:normal
+  seed: "7386661823307872382"
+  structures: true
+  gamemode: survival
+  difficulty: easy
+  time: { at: day, frozen: true }
+  weather: { clear: true, thunder: false, frozen: true }
+  mobSpawning: false

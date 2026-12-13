@@ -1,0 +1,11 @@
+# wd.deepDescent's world again, so the leashed walk starts in rock no other walk has dug.
+topology: dedicatedServer
+world:
+  preset: minecraft:normal
+  seed: "7386661823307872382"
+  structures: true
+  gamemode: survival
+  difficulty: easy
+  time: { at: day, frozen: true }
+  weather: { clear: true, thunder: false, frozen: true }
+  mobSpawning: false
