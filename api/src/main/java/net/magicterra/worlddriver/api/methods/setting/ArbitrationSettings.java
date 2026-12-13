@@ -15,7 +15,9 @@ public record ArbitrationSettings(
         @Doc("Blocks to dig straight down before sealing.") @Default("2") @Range(min = 1, max = 5)
         int bunkerDepth,
 
-        @Doc("Sidestep creeper detonations and incoming projectiles.") @Default("false")
+        @Doc("Sidestep creeper detonations and incoming projectiles. While a fight has a target, its own creeper "
+                + "escape (combatCreeperEscape) deals with creepers instead.")
+        @Default("false")
         boolean autoDodge,
 
         @Doc("A swelling creeper this close makes the bot sprint away.") @Default("3.5") @Range(min = 1, max = 16)

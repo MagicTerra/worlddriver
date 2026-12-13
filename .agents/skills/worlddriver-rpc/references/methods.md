@@ -641,7 +641,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `undrivableMobs` | `string[]` | `[]` | Entity type ids the bot stack never takes over: an order naming entity:<uuid> of one, or /worlddriver mob on one, is refused. Whole-list replace; [] clears. |
 | `debugFly` | `boolean` |  |  |
 | `bunkerDepth` | integer 1–5 | `2` | Blocks to dig straight down before sealing. |
-| `autoDodge` | `boolean` | `false` | Sidestep creeper detonations and incoming projectiles. |
+| `autoDodge` | `boolean` | `false` | Sidestep creeper detonations and incoming projectiles. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers instead. |
 | `creeperKeepDistance` | number 1–16 | `3.5` | A swelling creeper this close makes the bot sprint away. |
 | `projectileDodgeRadius` | number 1–32 | `12.0` | An incoming projectile predicted to hit within this triggers a sidestep. |
 | `autoDrownEscape` | `boolean` | `false` | ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) |
@@ -2518,7 +2518,7 @@ interface SettingValues {
     debugFly?: boolean;
     /** Blocks to dig straight down before sealing. @default 2 */
     bunkerDepth?: number;
-    /** Sidestep creeper detonations and incoming projectiles. @default false */
+    /** Sidestep creeper detonations and incoming projectiles. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers instead. @default false */
     autoDodge?: boolean;
     /** A swelling creeper this close makes the bot sprint away. @default 3.5 */
     creeperKeepDistance?: number;

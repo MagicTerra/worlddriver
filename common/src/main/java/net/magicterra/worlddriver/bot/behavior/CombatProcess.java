@@ -472,6 +472,11 @@ public final class CombatProcess implements BotProcess, Navigating {
         return engaged;
     }
 
+    /** Whether the fight is on a target now, so that each tick runs its creeper escape. */
+    public boolean hasTarget() {
+        return lockedId != null;
+    }
+
     /** Whether the fight is with {@code e} now. */
     public boolean isWith(Entity e) {
         return lockedId != null && lockedId == e.getId();

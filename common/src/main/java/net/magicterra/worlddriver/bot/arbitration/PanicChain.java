@@ -4,6 +4,7 @@ import static net.magicterra.worlddriver.config.Mod.LOG;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.behavior.RetreatRoute;
 import net.magicterra.worlddriver.bot.behavior.StepAway;
@@ -22,8 +23,15 @@ import net.minecraft.world.phys.Vec3;
  * ~1.5 s, too short for the pathfinder, so the run walks a {@link RetreatRoute}: a few cells flooded from the body's
  * own, never nearer the creeper, which follows a tunnel back the way it came. Outbids everything except the
  * water-bucket clutch. Gated on {@link ArbitrationConfig#autoDodge}.
+ *
+ * <p>Stands aside while a fight on a target deals with creepers itself: its footwork lets an unlit creeper into reach
+ * and runs from a lit one, so a run from every creeper within the keep-distance would take the body from it every few
+ * ticks while the creeper follows, and neither would finish.
  */
 public final class PanicChain implements Chain {
+
+    /** Whether a fight now deals with creepers on its own. */
+    private final BooleanSupplier fightHandlesCreepers;
 
     /** Every this many ticks of a run, one line saying where it heads and whether it moves. */
     private static final int LOG_EVERY = 4;
@@ -45,6 +53,11 @@ public final class PanicChain implements Chain {
     /** Ticks since {@link #retreat} was planned. */
     private int retreatAge;
 
+    /** Creates the chain; {@code fightHandlesCreepers} says when a fight deals with creepers on its own. */
+    public PanicChain(BooleanSupplier fightHandlesCreepers) {
+        this.fightHandlesCreepers = fightHandlesCreepers;
+    }
+
     @Override
     public String name() {
         return "panic";
@@ -52,7 +65,10 @@ public final class PanicChain implements Chain {
 
     @Override
     public float priority(Body body, WorldView w, BotState st) {
-        if (!ArbitrationConfig.autoDodge || body == null || body.entity() == null) {
+        if (!ArbitrationConfig.autoDodge
+                || body == null
+                || body.entity() == null
+                || fightHandlesCreepers.getAsBoolean()) {
             return 0f;
         }
         return nearestCreeper(st) != null ? Priorities.PANIC : 0f;

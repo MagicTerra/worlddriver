@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cell past its middle one. A stair now digs each step's cells top-down as far as the eye reaches them, the way a
   goto's digging already did.
 
+- **`autoDodge` leaves creepers to a fight that has a target.** A fight's creeper tactics let an unlit creeper come
+  into reach and run from a lit one, while the dodge sprinted from any creeper within 3.5 blocks, so with both on an
+  order to kill a creeper changed hands every few ticks while the creeper followed. While a fight has a target and
+  `combatCreeperEscape` is on, the dodge no longer runs from creepers.
+
 - **`autoShield` blocks a skeleton's arrows.** It raised the shield when it saw an arrow predicted to hit, but a
   shield blocks only five ticks after it rises and an arrow from twelve blocks lands in five to eight, so on a real
   client it blocked none of nine. It now raises the shield while a mob draws a bow at the player or holds a loaded

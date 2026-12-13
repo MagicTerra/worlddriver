@@ -8,6 +8,7 @@ import net.magicterra.worlddriver.bot.behavior.FightArea;
 import net.magicterra.worlddriver.bot.behavior.HitBack;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
+import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -167,6 +168,16 @@ public final class CombatChain implements Chain {
      */
     public boolean engaged() {
         return intentMode != null || process != null;
+    }
+
+    /**
+     * Whether the running fight deals with creepers itself: while it has a target its creeper escape
+     * ({@code combatCreeperEscape}) runs from a lit one, and its footwork lets an unlit one into reach. Client thread
+     * only.
+     */
+    public boolean handlesCreepers() {
+        CombatProcess fight = process;
+        return fight != null && fight.hasTarget() && BehaviorConfig.combatCreeperEscape;
     }
 
     @Override
