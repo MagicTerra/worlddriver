@@ -625,15 +625,17 @@ class StationTest {
                     Staging.countItem(fp, Items.CRAFTING_TABLE),
                     "gap#64①: crafting table left the inventory (fed to the furnace)");
 
-            // Phase 2 — simulate the fire dying with input still to cook: reload (next-best = planks).
+            // Phase 2 — simulate the fire dying with input still to cook: reload. A load takes only the coal its batch
+            // burns, so the bag still has coal, and coal is reloaded.
             furnace.setItem(1, ItemStack.EMPTY);
             for (int t = 0; t < 40 && furnace.getItem(1).isEmpty(); t++) {
                 bot.tick();
             }
             ItemStack refuel = furnace.getItem(1);
             assertTrue(
-                    refuel.is(Items.OAK_PLANKS),
-                    "gap#64②: fire died with input left — fuel must be reloaded " + "(expected planks), got " + refuel);
+                    refuel.is(Items.COAL),
+                    "gap#64②: fire died with input left — fuel must be reloaded (expected coal), got " + refuel);
+            assertEquals(1, Staging.countItem(fp, Items.CRAFTING_TABLE), "gap#64②: the reload burned the table");
 
             // Phase 3 — cook (inject result) and let the smelt finish: ALL THREE slots taken back.
             furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 2));
