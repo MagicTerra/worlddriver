@@ -184,6 +184,48 @@ class SurvivalTest {
         });
     }
 
+    /**
+     * Obsidian takes even a diamond pickaxe longer than the dig timeout: refused before a swing, with the block named.
+     */
+    @Test
+    void serverBunkerRefusesAFloorItCannotDigInTime(Game game, @Plot.Centered Plot plot) {
+        Settings.pinUntimed(game).set("allowBreak", true).set("allowPlace", true);
+        plot.fill(-3, -4, -3, 3, 0, 3, Blocks.DIRT);
+        plot.fill(0, -2, 0, 0, -1, 0, Blocks.OBSIDIAN);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        bot.give(Items.DIAMOND_PICKAXE, 1).give(Items.DIRT, 16);
+        String seen = game.onServer(s -> {
+            bot.bunker(2);
+            bot.tickUntilIdle(40);
+            return "busy=" + bot.busy() + " obsidian="
+                    + bot.level().getBlockState(plot.at(0, -1, 0)).is(Blocks.OBSIDIAN) + " error="
+                    + bot.status().slots().bunker().lastError().orElse("null");
+        });
+        assertTrue(seen.startsWith("busy=false obsidian=true"), "refused before a swing: " + seen);
+        assertTrue(seen.contains("minecraft:obsidian") && seen.contains("ticks"), "refusal names the block: " + seen);
+    }
+
+    /** A shaft beside a portal would break its frame: refused, and the portal still stands. */
+    @Test
+    void serverBunkerRefusesBesideANetherPortal(Game game, @Plot.Centered Plot plot) {
+        Settings.pinUntimed(game).set("allowBreak", true).set("allowPlace", true);
+        plot.fill(-3, -4, -3, 4, 0, 3, Blocks.DIRT);
+        plot.fill(0, 0, 0, 3, 4, 0, Blocks.OBSIDIAN);
+        plot.fill(1, 1, 0, 2, 3, 0, Blocks.NETHER_PORTAL);
+        SceneBot bot = SceneBot.spawn(game, plot, 1, 1, 1);
+        bot.give(Items.DIAMOND_PICKAXE, 1).give(Items.DIRT, 16);
+        String seen = game.onServer(s -> {
+            bot.bunker(2);
+            bot.tickUntilIdle(40);
+            return "busy=" + bot.busy() + " portal="
+                    + bot.level().getBlockState(plot.at(1, 1, 0)).is(Blocks.NETHER_PORTAL) + " floor="
+                    + bot.level().getBlockState(plot.at(1, 0, 1)).is(Blocks.DIRT) + " error="
+                    + bot.status().slots().bunker().lastError().orElse("null");
+        });
+        assertTrue(seen.startsWith("busy=false portal=true floor=true"), "refused before a swing: " + seen);
+        assertTrue(seen.contains("nether portal"), "refusal names the portal: " + seen);
+    }
+
     /** Gap#70: observe.player carries air / maxAir over a server bot. */
     @Test
     void serverObserveAirSupply(Game game, @Plot.Centered Plot plot) {

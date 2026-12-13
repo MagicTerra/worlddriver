@@ -4,7 +4,9 @@ import static net.magicterra.worlddriver.config.Mod.LOG;
 import static net.magicterra.worlddriver.game.body.BotUtil.isFalling;
 import static net.magicterra.worlddriver.game.body.BotUtil.yawFor;
 
+import java.util.List;
 import java.util.Locale;
+import net.magicterra.worlddriver.bot.world.CellRules;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -13,8 +15,14 @@ import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -34,6 +42,8 @@ import net.minecraft.world.phys.AABB;
  */
 public final class BunkerProcess implements BotProcess {
     private static final int MAX_EXTRA_DEPTH = 4;
+
+    private static final int SWING_MARGIN_TICKS = 20;
 
     /** The longest PLUG waits for the dug blocks still on the ground to reach the bag: two seconds. */
     private static final int PICKUP_WAIT_TICKS = 40;
@@ -228,6 +238,12 @@ public final class BunkerProcess implements BotProcess {
                 dbg("bunker: water table → shrink depth {}→{}", effectiveDepth, fit);
             }
             effectiveDepth = fit;
+            String refused = refuseShaft(p, foot);
+            if (refused != null) {
+                dbg("ABORT bunker: {} at {}", refused, foot);
+                a.releaseInputs();
+                return finish(st, w, a, "hard-site", refused + " — no action taken");
+            }
         }
         // Hold horizontal position while working (except the deliberate STEP_IN walk).
         if (phase != Phase.STEP_IN) {
@@ -314,6 +330,42 @@ public final class BunkerProcess implements BotProcess {
                 && w.isSolid(head.east())
                 && w.isSolid(head.west())
                 && w.isSolid(head.above());
+    }
+
+    /**
+     * Why the shaft cannot be dug here, or null. Checked before the first swing: a block the best tool in the bag does
+     * not break inside the dig timeout only ends the bunker after that timeout, and a portal's frame broken from beside
+     * it strands the bot in the dimension it came through.
+     */
+    private String refuseShaft(LivingEntity p, BlockPos foot) {
+        Level lvl = p.level();
+        for (BlockPos c : BlockPos.betweenClosed(foot.offset(-1, -effectiveDepth, -1), foot.offset(1, 2, 1))) {
+            if (lvl.getBlockState(c).is(Blocks.NETHER_PORTAL)) {
+                return "a nether portal at " + c.toShortString() + " would break with the shaft";
+            }
+        }
+        List<ItemStack> bag = p instanceof Player pl ? pl.getInventory().items : List.of(p.getMainHandItem());
+        CellRules.DigSnapshot snap = CellRules.DigSnapshot.of(p instanceof Player pl ? pl : null, lvl);
+        for (int down = 1; down <= effectiveDepth; down++) {
+            BlockPos cell = foot.below(down);
+            BlockState s = lvl.getBlockState(cell);
+            if (CellRules.isStation(s)) {
+                return BuiltInRegistries.BLOCK.getKey(s.getBlock()) + " below at " + cell.toShortString()
+                        + " is not dug for a shelter";
+            }
+            int ticks = CellRules.digTicks(lvl, cell, s, bag, snap);
+            // The timeout also covers the tool swap and the aim, so a dig just under it still times out.
+            if (ticks == Integer.MAX_VALUE) {
+                return BuiltInRegistries.BLOCK.getKey(s.getBlock()) + " below at " + cell.toShortString()
+                        + " cannot be dug";
+            }
+            if (ticks + SWING_MARGIN_TICKS > ControlConfig.breakTimeoutTicks) {
+                return BuiltInRegistries.BLOCK.getKey(s.getBlock()) + " below at " + cell.toShortString() + " takes "
+                        + ticks + " ticks to dig with the best tool carried, over the "
+                        + ControlConfig.breakTimeoutTicks + "-tick limit";
+            }
+        }
+        return null;
     }
 
     private boolean digDown(Body a, WorldView w, BotState st, BlockPos foot) {

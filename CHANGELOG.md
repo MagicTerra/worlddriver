@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cell to cell and the end test exact positions, so a body that reached a cell `minDist` away could still be most of a
   block short; the run then re-aimed at the same reached goal every tick and neither moved nor ended. Both measure
   cells now; the result's `distance` is still the exact one.
+- **`bunker` refuses a shaft it cannot dig before the first swing.** On a nether portal's frame it swung at obsidian
+  for the whole dig timeout and failed `break timeout (unbreakable below?)`, and had it got through it would have
+  broken the portal home. It now ends at once, naming the cell and the reason, when a cell of the shaft cannot be dug,
+  takes the best tool carried longer than the dig timeout, or is a station, or when a nether portal is beside the
+  shaft.
 
 ## 2026-12-13
 

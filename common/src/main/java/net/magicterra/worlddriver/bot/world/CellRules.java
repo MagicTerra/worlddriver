@@ -226,6 +226,42 @@ public final class CellRules {
         if (hardness == 0) {
             return COST_PER_TICK; // torch, plant: one tick
         }
+        Dig dig = bestDig(s, hardness, bag, snap);
+        if (dig == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double cost = COST_PER_TICK * dig.ticks();
+        if (!dig.correct()) {
+            cost *= WRONG_TOOL_TAX;
+        }
+        if (WorldConfig.pathfinderLogBreakTax != 1.0 && s.is(BlockTags.LOGS) && !LogWaiver.active()) {
+            cost *= WorldConfig.pathfinderLogBreakTax;
+        }
+        return cost * WorldConfig.pathfinderBreakCostMultiplier;
+    }
+
+    /**
+     * Ticks to dig {@code s} on the ground with the best tool in {@code bag}, as the executors would hold it; 0 for
+     * air, {@link Integer#MAX_VALUE} for a fluid or a block nothing breaks.
+     */
+    public static int digTicks(BlockGetter lvl, BlockPos p, BlockState s, Iterable<ItemStack> bag, DigSnapshot snap) {
+        if (s.isAir()) {
+            return 0;
+        }
+        float hardness = s.getDestroySpeed(lvl, p);
+        if (!s.getFluidState().isEmpty() || hardness < 0) {
+            return Integer.MAX_VALUE;
+        }
+        if (hardness == 0) {
+            return 1;
+        }
+        Dig dig = bestDig(s, hardness, bag, snap);
+        return dig == null ? Integer.MAX_VALUE : dig.ticks();
+    }
+
+    private record Dig(int ticks, boolean correct) {}
+
+    private static Dig bestDig(BlockState s, float hardness, Iterable<ItemStack> bag, DigSnapshot snap) {
         boolean needsTool = s.requiresCorrectToolForDrops();
         // The 36-slot scan stays a scan: memoising the pick per block state was tried and measured
         // on the real client (a ten-cell tunnel through stone, six tools in the bag) at no difference;
@@ -255,16 +291,8 @@ public final class CellRules {
         bestSpeed *= snap.digSpeedMul;
         float damage = bestSpeed / hardness / (bestCorrect ? 30f : 100f);
         if (damage <= 0) {
-            return Double.POSITIVE_INFINITY;
+            return null;
         }
-        int ticks = Math.max(1, (int) Math.ceil(1.0 / damage));
-        double cost = COST_PER_TICK * ticks;
-        if (!bestCorrect) {
-            cost *= WRONG_TOOL_TAX;
-        }
-        if (WorldConfig.pathfinderLogBreakTax != 1.0 && s.is(BlockTags.LOGS) && !LogWaiver.active()) {
-            cost *= WorldConfig.pathfinderLogBreakTax;
-        }
-        return cost * WorldConfig.pathfinderBreakCostMultiplier;
+        return new Dig(Math.max(1, (int) Math.ceil(1.0 / damage)), bestCorrect);
     }
 }
