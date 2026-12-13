@@ -80,6 +80,15 @@ public sealed interface Goal
         return null;
     }
 
+    /**
+     * Where a search from {@code from} is headed, for the world view's per-search reading of the trip (how deep under
+     * the surface it means to go): {@link #targetPos}, or for a goal that names only a height, that height in the
+     * start's column. Null when the goal names neither.
+     */
+    default BlockPos destination(BlockPos from) {
+        return targetPos();
+    }
+
     // === Shared heuristic helpers (mod cost units) ===========================
 
     /**
@@ -198,6 +207,15 @@ public sealed interface Goal
         @Override
         public double estimate(BlockPos p) {
             return 10 * Math.abs(p.getY() - y);
+        }
+
+        /**
+         * The level in the start's column: without it a view sees no destination, prices a dig down to a level deep
+         * underground as a trip that strayed under the surface, and the search never gets below its start.
+         */
+        @Override
+        public BlockPos destination(BlockPos from) {
+            return new BlockPos(from.getX(), y, from.getZ());
         }
     }
 

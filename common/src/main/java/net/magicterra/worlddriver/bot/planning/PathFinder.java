@@ -564,6 +564,9 @@ public final class PathFinder {
 
         private final double escapeSafeMaxD2;
 
+        /** The height the depth penalty measures descent from: the start's, or a destination's below it. */
+        private final int depthReferenceY;
+
         /**
          * A start in water that the search must get out of. Never for a body that lives in water or air: the ashore
          * triage, the surface-only commits and the depth bias are a navigator's.
@@ -674,13 +677,16 @@ public final class PathFinder {
             this.escapeTarget = goal.targetPos();
             double maxD = escapeTarget == null ? -1 : Math.sqrt(start.distSqr(escapeTarget)) + ESCAPE_DIST_SLACK;
             this.escapeSafeMaxD2 = maxD < 0 ? -1 : maxD * maxD;
+            BlockPos destination = goal.destination(start);
+            this.depthReferenceY = destination == null ? start.getY() : Math.min(start.getY(), destination.getY());
             // A2a: pull the per-intent capability gate + edge constraints off the
             // enclosing PathFinder's profile BEFORE the move-filter loop below reads
             // `capability` — both are final fields, so ordering here is load-bearing.
             this.capability = this.profile.capability();
             this.constraints = this.profile.constraints();
             this.pruneCounts = new int[this.constraints.size()];
-            world.beginSearch(start, escapeTarget); // snapshot per-search state (bucket, dig, hazards, destination)
+            // snapshot per-search state (bucket, dig, hazards, destination)
+            world.beginSearch(start, destination);
             // Prune the move catalog to this search's relevant subset (after
             // beginSearch so bucket/flag snapshots are live). One pass over the body's catalog.
             // suppressPlace additionally drops every block-placing move so an
@@ -1095,9 +1101,11 @@ public final class PathFinder {
             double h = goal.estimate(p);
             // Anti-basin-dive: an XZ goal's estimate ignores Y, so descending reads
             // as free progress and the search dives into a dead-end low valley. Charge
-            // descent below this search's start (asymmetric — climbing stays free).
+            // descent below this search's start (asymmetric — climbing stays free), but
+            // not on the way down to a destination below it: there the charge eats most
+            // of what each block gains on the goal, and the search spreads sideways.
             if (tuning.depthPenalty() > 0 && !livesInMedium) {
-                int below = start.getY() - PlanningConfig.pathfinderDepthSlack - p.getY();
+                int below = depthReferenceY - PlanningConfig.pathfinderDepthSlack - p.getY();
                 if (below > 0) {
                     h += tuning.depthPenalty() * below;
                 }

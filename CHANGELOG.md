@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A goto to a level far below digs its way down.** From a rock pocket at y=49 a goto to y=-54 found no path, leashed
+  or not. Three causes, each enough to stop it:
+  - A goal that names only a height gave the server bot's world view no destination, so every cell more than eight
+    blocks under the surface was charged as a trip strayed underground, up to 1600 per cell. The level in the start's
+    column is now the destination.
+  - The heuristic's anti-valley-dive charge, meant for goals that ignore height, also charged descent toward a
+    destination below the start: each block down then gained 4 on the goal instead of 10, and the search spread
+    sideways until its time ran out. It now counts depth from the destination when that is the lower.
+  - Digging down onto a cave roof stopped there: the dig-down move only landed on the block two below. It now drops
+    onto the cave floor within the dry fall a walk off a ledge may take (four blocks by default), and refuses water or
+    a hazard on the way.
+
 - **A felling keeps to the order's placing rules and puts back what it built.** The pillar up a trunk's column read
   only the global placing switch: under `place:'never'` it climbed anyway, and it built of any block carried whatever
   `footing` named. It now builds nothing under `never` and only of the named blocks under `footing`. Also in a
