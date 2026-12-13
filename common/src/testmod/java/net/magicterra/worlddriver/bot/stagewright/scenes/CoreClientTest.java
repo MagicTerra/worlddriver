@@ -22,6 +22,7 @@ import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneJson;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
+import net.magicterra.worlddriver.testcontent.TestList;
 import net.magicterra.worlddriver.testcontent.TestPanel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleMenuProvider;
@@ -180,6 +181,47 @@ class CoreClientTest {
             game.check(
                     () -> assertEquals("refused", stale.get(OUTCOME), "a ref from a screen since rebuilt: " + stale));
             game.check(() -> assertEquals("no_target", stale.get("reason"), "why a stale ref is refused"));
+        } finally {
+            call(client, MC_CLIENT_SCREEN_CLOSE, Map.of());
+        }
+    }
+
+    /**
+     * {@code mc.client.input.click} at a ref in a list row out of view scrolls the list to it and clicks it, in one
+     * call. A button in a row far down a list taller than the window, as a key-binds row's is: never drawn, it still
+     * sits where it was made, so the click must wait for the scrolled row to draw it in place. The button renames
+     * itself when clicked, and the tree that comes back puts it inside the list's visible part.
+     */
+    @Test
+    void clientClickScrollsAListRowIntoView(Game game, Client client, Player player) {
+        survival(game, client, player);
+        try {
+            player.runOnServer(p -> p.sendSystemMessage(Component.literal(TestList.OPEN)));
+            until(
+                    game,
+                    client,
+                    MC_CLIENT_SCREEN_INFO,
+                    Map.of(),
+                    i -> "ListScreen".equals(i.get(TYPE)),
+                    100,
+                    "the list opens");
+            String far = TestList.ROW + (TestList.ROWS - 10);
+            Map<?, ?> button = nodeWithMessage(call(client, "mc.client.screen.tree", Map.of()), far);
+            if (button == null) {
+                fail("no button " + far + " in the list's tree");
+            }
+            Map<String, Object> clicked =
+                    call(client, MC_CLIENT_INPUT_CLICK, Map.of(REF, button.get(REF), RETURN_TREE, true));
+            game.check(() -> assertEquals(DONE, clicked.get(OUTCOME), "a click on a row out of view: " + clicked));
+            game.check(() -> assertEquals(true, clicked.get("handled"), "the row's button took the click"));
+            Map<?, ?> tree = clicked.get(TREE) instanceof Map<?, ?> t ? t : Map.of();
+            Map<?, ?> renamed = nodeWithMessage(tree, far + TestList.CLICKED);
+            game.check(renamed != null, "the far row's button renamed itself: " + tree.get(NODES));
+            int y = renamed == null ? -1 : boxY(renamed);
+            int bottom = tree.get("height") instanceof Number h ? h.intValue() - 32 : 0;
+            game.check(
+                    y >= 32 && y + 20 <= bottom,
+                    "the clicked button's top " + y + " lies in the list, 32 to " + bottom);
         } finally {
             call(client, MC_CLIENT_SCREEN_CLOSE, Map.of());
         }
@@ -717,6 +759,10 @@ class CoreClientTest {
             }
         }
         return null;
+    }
+
+    private static int boxY(Map<?, ?> node) {
+        return node.get("box") instanceof Map<?, ?> b && b.get("y") instanceof Number n ? n.intValue() : -1;
     }
 
     private static Object boxX(Map<?, ?> node) {

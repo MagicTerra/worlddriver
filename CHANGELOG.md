@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-13
 
+- **A click on a list row out of view scrolls to it.** `mc.client.input.click` at a ref in a row of a vanilla list, or
+  at the row, that was not wholly in view was refused as lying outside the screen or the list, and the caller had to
+  turn the wheel and read the tree again until it showed. The list is now scrolled to centre the row, and the click
+  lands a frame later, once the row has drawn the widgets it holds where they now are. `typeText` at a ref does the
+  same. A mod's own scrolling widget is not scrolled, and a ref there out of view is still refused.
 - **A field that takes any JSON value lists its kinds as `anyOf` branches.** Its schema in `tools/list` was one `type`
   array of the five kinds, legal JSON Schema but rejected or dropped by a client that maps tool schemas onto a
   single-type dialect, such as Gemini's function declarations; the MCP Inspector flagged it on eleven tools. Each kind

@@ -108,6 +108,43 @@ public final class ScreenIntrospection {
         return new Aim(x, y, Optional.empty());
     }
 
+    /**
+     * Scrolls the nearest vanilla list holding {@code ref} so the row it is, or sits in, is centred in the list, when
+     * that row is not wholly in view; a human scrolls to a row before clicking it. True when the list moved: the caller
+     * draws a frame before aiming, because a row lays out the widgets it holds only as it draws. A mod's own scrolling
+     * widget is not scrolled. Client thread.
+     */
+    static boolean scrollIntoView(int ref) {
+        Map<Integer, WidgetNode> byRef = new HashMap<>();
+        for (WidgetNode n : screenTree().nodes()) {
+            byRef.put(n.ref(), n);
+        }
+        for (WidgetNode row = byRef.get(ref); row != null; ) {
+            WidgetNode holder = byRef.get(row.parent().orElse(-1));
+            if (holder == null) {
+                return false;
+            }
+            if (row.index().isPresent() && widget(holder.ref()).widget() instanceof AbstractSelectionList<?> list) {
+                return centre(list, row.index().get());
+            }
+            row = holder;
+        }
+        return false;
+    }
+
+    /** Scrolls {@code list} to centre row {@code index} unless the row's box is wholly in view; true when it moved. */
+    private static boolean centre(AbstractSelectionList<?> list, int index) {
+        int top = list.getRowTop(index);
+        // The row's box as listEntries reports it, so a row this leaves alone is one aim accepts.
+        int bottom = top + list.itemHeight - 4;
+        if (top >= list.getY() && bottom <= list.getBottom()) {
+            return false;
+        }
+        double before = list.getScrollAmount();
+        list.setScrollAmount(before + (top + bottom) / 2.0 - (list.getY() + list.getBottom()) / 2.0);
+        return list.getScrollAmount() != before;
+    }
+
     private static Aim refused(String why) {
         return new Aim(0, 0, Optional.of(why));
     }

@@ -87,11 +87,13 @@ public final class ScreenContracts {
                     ApiTypes.record(ClickParams.class),
                     ClientContracts.reply("Click", Clicked.class),
                     "Click the open screen: hover, press, release. Name the target by a ref from screen.tree, which "
-                            + "clicks where that widget is now, or by GUI coordinates. A cursor that has to move to a "
-                            + "point, or onto an element a mod's walker listed, waits there for a frame first, so a "
-                            + "screen that finds what is hovered as it draws takes the click there. Refused as "
-                            + "no_screen when none is open, and as no_target when the ref is no longer on the screen, "
-                            + "is hidden, or lies outside the visible part of what holds it.")
+                            + "clicks where that widget is now, or by GUI coordinates. A ref in a row of a list, or the "
+                            + "row itself, that is not wholly in view is scrolled to first, centred in the list, and "
+                            + "clicked a frame later. A cursor that has to move to a point, or onto an element a mod's "
+                            + "walker listed, waits there for a frame first, so a screen that finds what is hovered as "
+                            + "it draws takes the click there. Refused as no_screen when none is open, and as no_target "
+                            + "when the ref is no longer on the screen, is hidden, or lies outside the visible part of "
+                            + "what holds it, as in a mod's own scrolling widget, which is not scrolled.")
             .effects(MethodSpec.Effect.CLIENT_INPUT);
 
     public static final MethodSpec<MoveParams, Moved> MOUSE_MOVE = MethodSpec.of(
@@ -132,7 +134,8 @@ public final class ScreenContracts {
                     ClientContracts.reply("TypeText", Typed.class),
                     "Type text into the focused widget of the open screen, one character event per code point, "
                             + "appending at the cursor; name the box by a ref from screen.tree to focus it first (an "
-                            + "element a mod's walker listed is focused by a click on it). To "
+                            + "element a mod's walker listed is focused by a click on it; a box in a list row out of "
+                            + "view is scrolled to first, as with input.click). To "
                             + "overwrite a field use input.replaceText. Refused as no_screen, and as no_target when "
                             + "the ref is not on the screen or is not a text box.")
             .effects(MethodSpec.Effect.CLIENT_INPUT);

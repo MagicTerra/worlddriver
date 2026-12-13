@@ -271,15 +271,23 @@ public final class ClientInput {
         });
     }
 
-    /** The first step of input at a ref: the reply when it is done, or the frame count the cursor was put down at. */
-    private record Hovered(ClientReply done, long parkedAt) {}
+    /**
+     * The first step of input at a ref: the reply when it is done, or the frame count the cursor was put down or the
+     * list scrolled at. After a scroll the first step runs again rather than the input.
+     */
+    private record Hovered(ClientReply done, long parkedAt, boolean scrolled) {
+        Hovered(ClientReply done, long parkedAt) {
+            this(done, parkedAt, false);
+        }
+    }
 
     /**
-     * {@code input} at {@code ref}, on the client thread. For an element a mod's walker listed, the cursor is put on it
-     * and a frame drawn first, and the input runs in a task after that: such a widget may learn which element is under
-     * the cursor only while it draws (LDLib2's ModularUI does, and a click there goes to that element wherever it
-     * lands), so a move and a click within one task reach the element hovered before. Any other input runs in the first
-     * task, as it always has. No thread waits for the frame.
+     * {@code input} at {@code ref}, on the client thread. A ref in a row of a vanilla list that is not wholly in view
+     * is scrolled to first, and a frame drawn so the row lays out what it holds. For an element a mod's walker listed,
+     * the cursor is put on it and a frame drawn first, and the input runs in a task after that: such a widget may learn
+     * which element is under the cursor only while it draws (LDLib2's ModularUI does, and a click there goes to that
+     * element wherever it lands), so a move and a click within one task reach the element hovered before. Any other
+     * input runs in the first task, as it always has. No thread waits for the frame.
      */
     private static CompletionStage<ClientReply> afterHover(
             Optional<Integer> ref, CallContext ctx, Supplier<ClientReply> input) {
@@ -305,13 +313,19 @@ public final class ClientInput {
             }
             // A frame of the screen, not any frame: one that drew nothing or only an overlay leaves the hover where it
             // was. A client that draws nothing in that time gets the input anyway; the reply's tree says what it did.
+            // A list scrolls once: the row is in view the second time, so the first step goes on to the input.
             return FrameClock.afterScreen(step.parkedAt(), HOVER_FRAME_MS)
-                    .thenComposeAsync(frame -> hop.submit(input, ctx), Util.backgroundExecutor());
+                    .thenComposeAsync(
+                            frame -> step.scrolled() ? afterFrame(first, input, ctx) : hop.submit(input, ctx),
+                            Util.backgroundExecutor());
         });
     }
 
     /** Client thread. */
     private static Hovered hoverOrRun(Optional<Integer> ref, Supplier<ClientReply> input) {
+        if (ref.isPresent() && ScreenIntrospection.scrollIntoView(ref.get())) {
+            return new Hovered(null, FrameClock.screensDrawn(), true);
+        }
         if (ref.isEmpty() || !ScreenIntrospection.listedByWalker(ref.get())) {
             return new Hovered(input.get(), -1);
         }

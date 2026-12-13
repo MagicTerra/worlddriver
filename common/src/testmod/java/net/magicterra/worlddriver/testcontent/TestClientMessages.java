@@ -8,9 +8,10 @@ public final class TestClientMessages {
 
     private TestClientMessages() {}
 
-    /** Hands a system chat line to the test log and the test panel. */
+    /** Hands a system chat line to the test log, the test panel and the test list. */
     public static void received(String text) {
         TestClientLog.received(text);
         TestPanel.received(text);
+        TestList.received(text);
     }
 }
