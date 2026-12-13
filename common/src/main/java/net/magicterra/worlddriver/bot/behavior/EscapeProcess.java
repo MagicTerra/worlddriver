@@ -4,6 +4,7 @@ import static net.magicterra.worlddriver.config.Mod.LOG;
 import static net.magicterra.worlddriver.game.body.BotUtil.isFalling;
 import static net.magicterra.worlddriver.game.body.BotUtil.yawFor;
 
+import java.util.List;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -304,11 +305,9 @@ public final class EscapeProcess implements BotProcess {
         // the old tread) — leaving it solid
         // suffocates the bot mid-climb (lethal
         // at 1 HP). Clear it too when breakable.
-        // Own column first (nothing launches without it), then the target column
-        // top-down so a falling block above can't drop into a just-cleared cell.
-        BlockPos target = w.isSolid(startArc) && carvable(w, startArc)
-                ? startArc
-                : w.isSolid(nhUp) && carvable(w, nhUp) ? nhUp : w.isSolid(nh) ? nh : w.isSolid(nf) ? nf : null;
+        // Own column first (nothing launches without it), then the target column top-down so a falling block above
+        // can't drop into a just-cleared cell; nhUp hides from the eye behind a solid nh, so then nh goes first.
+        BlockPos target = blocks.firstToBreak(c -> w.isSolid(c) && carvable(w, c), List.of(startArc, nhUp, nh, nf));
         if (target == null) {
             dbg("CARVE clear dir={} → STEP_UP", dir);
             phase = Phase.STEP_UP;

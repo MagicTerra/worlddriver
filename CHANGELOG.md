@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **`mc.bot.escape` cuts its stair in the order the crosshair reaches the cells.** On a client player a dig lands only
+  on the block under the crosshair, and a climb opened the cell over the next tread before the one below it, which
+  hides it from the eye: every climb through solid rock swung at that cell until the carve timed out. A descent did
+  the same when a block in the head cell put the player into a crawl, whose low eye cannot see the next stair's top
+  cell past its middle one. A stair now digs each step's cells top-down as far as the eye reaches them, the way a
+  goto's digging already did.
+
 - **`autoShield` blocks a skeleton's arrows.** It raised the shield when it saw an arrow predicted to hit, but a
   shield blocks only five ticks after it rises and an arrow from twelve blocks lands in five to eight, so on a real
   client it blocked none of nine. It now raises the shield while a mob draws a bow at the player or holds a loaded

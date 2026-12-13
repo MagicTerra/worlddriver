@@ -186,25 +186,9 @@ public final class RouteDig implements Controller {
         return null;
     }
 
-    /**
-     * The edge's cell to dig this tick: the first solid one the body can break from here, else the first solid one.
-     * Under {@link GameConfig#digOnlyUnderCrosshair} a cell hidden behind a later cell of the same edge can never be
-     * under the crosshair, and digging the edge in list order would hold that refused swing until the break timeout.
-     */
+    /** The edge's cell to dig this tick: the first solid one the body can break from here, else the first solid one. */
     private static BlockPos digCell(Navigator nav, WorldView world, Move.Edge edge) {
-        BlockPos first = null;
-        for (BlockPos b : edge.toBreak) {
-            if (!world.isSolid(b)) {
-                continue;
-            }
-            if (!GameConfig.digOnlyUnderCrosshair || nav.blocks.canBreak(b)) {
-                return b;
-            }
-            if (first == null) {
-                first = b;
-            }
-        }
-        return first;
+        return nav.blocks.firstToBreak(world::isSolid, edge.toBreak);
     }
 
     @Override

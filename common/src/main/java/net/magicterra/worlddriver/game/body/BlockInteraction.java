@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.game.body;
 
 import java.util.function.Predicate;
+import net.magicterra.worlddriver.config.GameConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
@@ -84,6 +85,27 @@ public interface BlockInteraction {
      */
     default boolean canBreak(BlockPos pos) {
         return true;
+    }
+
+    /**
+     * The first of {@code cells} that {@code wanted} takes and this player can break from here ({@link #canBreak}),
+     * else the first {@code wanted} takes, else null. Under {@code GameConfig.digOnlyUnderCrosshair} a cell hidden
+     * behind a later one of the list is never under the crosshair, so the list is dug in the order the eye reaches it.
+     */
+    default BlockPos firstToBreak(Predicate<BlockPos> wanted, Iterable<BlockPos> cells) {
+        BlockPos first = null;
+        for (BlockPos cell : cells) {
+            if (!wanted.test(cell)) {
+                continue;
+            }
+            if (!GameConfig.digOnlyUnderCrosshair || canBreak(cell)) {
+                return cell;
+            }
+            if (first == null) {
+                first = cell;
+            }
+        }
+        return first;
     }
 
     /**

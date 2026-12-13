@@ -371,9 +371,9 @@ public final class DescendProcess implements BotProcess {
         BlockPos b = base.relative(dir);
         BlockPos aboveCell = b.above();
         BlockPos c = b.below();
-        // Top-down so falling gravel above can't refill a just-cleared cell.
+        // Top-down so falling gravel above can't refill a just-cleared cell, as far as the eye reaches each in turn.
         BlockPos target =
-                w.isSolid(aboveCell) ? aboveCell : w.isSolid(b) ? b : strideDrop > 0 && w.isSolid(c) ? c : null;
+                blocks.firstToBreak(w::isSolid, strideDrop > 0 ? List.of(aboveCell, b, c) : List.of(aboveCell, b));
         if (target == null) {
             dbg("CARVE clear dir={} → STEP_DOWN", dir);
             phase = Phase.STEP_DOWN;
