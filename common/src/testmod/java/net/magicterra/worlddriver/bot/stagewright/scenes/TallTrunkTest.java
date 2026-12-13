@@ -158,6 +158,26 @@ class TallTrunkTest {
     }
 
     /**
+     * The hanging trunk over the pit its stump left, one deeper than the ground round it, with the bot on the pit's
+     * rim, carried by the corner of the ground beside the column: held sneaking while it centred, it never stepped down
+     * into the column and gave the climb up without a block set. It steps down and climbs.
+     */
+    @Test
+    void mineStepsDownIntoTheStumpPitBeforeClimbing(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        plot.place(0, FLOOR - 1, 0, Blocks.DIRT);
+        BlockPos rim = plot.at(0, FLOOR + 1, 0);
+        game.onServer(s -> {
+            bot.player().teleportTo(rim.getX() + 0.79, rim.getY(), rim.getZ() + 0.3);
+            return null;
+        });
+        bot.give(Items.DIRT, 24);
+        fellAndCheck(game, plot, bot, reporter, TRUNK_HEIGHT - 7);
+    }
+
+    /**
      * The hanging trunk with one more log on the ground five blocks off: from the top of the first climb the log on the
      * ground was nearer than the trunk's top, the bot took the pillar down to walk to it, and the top, ten above the
      * floor, was more than one climb from the ground reaches. The bot finishes the column first.

@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   floor, was more than a climb from the ground reaches and was left. A climb given up now says why in its retire
   line: timed out on one block, left the column, or nothing to build with, with where the feet were, how far off the
   column's centre, whether grounded, and what they stood on.
+- **A climb steps down into its stump's pit before building.** The line above read it out live: the feet a block
+  up, on air, carried by the corner of the ground beside the trunk's pit. The sneak held while centring kept the bot
+  from stepping off that rim into the column until the climb timed out with no block set. The sneak is now held only
+  over a solid block in the column, where it keeps the bot on its pillar.
 - **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
   slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
   70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at

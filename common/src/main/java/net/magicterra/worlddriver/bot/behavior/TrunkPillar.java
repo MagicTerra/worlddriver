@@ -213,7 +213,10 @@ final class TrunkPillar {
             return Rise.STUCK;
         }
         if (p.onGround()) {
-            a.commandSneak(true);
+            // The sneak keeps the bot on the pillar, and only there: held on the rim of a stump's pit, a block beside
+            // the column carrying it by a corner, it kept the bot from stepping down into the column until the climb
+            // timed out without a block set.
+            a.commandSneak(!p.level().getBlockState(foot.below()).isAir());
             rung = foot.immutable();
             // Centred before the jump: 0.24 off, the box reached into the next column, the head struck a branch log
             // over it at the top of every jump, and the feet never cleared the rung.
