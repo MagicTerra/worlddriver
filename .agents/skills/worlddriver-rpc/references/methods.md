@@ -619,7 +619,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `paused` | `boolean` |  | True halts all bot processes (keys released); false resumes. |
 | `autoRespawn` | `boolean` | `false` | Click Respawn on DeathScreen automatically. |
 | `autoTotem` | `boolean` | `false` | Keep a totem of undying in the offhand. |
-| `autoShield` | `boolean` | `false` | Raise a shield against melee/projectiles when threatened (needs a shield) |
+| `autoShield` | `boolean` | `false` | Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises |
 | `autoHeal` | `boolean` | `false` | Eat/use a healing item when HP below healHpThreshold. |
 | `autoEquip` | `boolean` | `false` | Equip best armor/weapon when a fight starts. |
 | `equipDurabilityThreshold` | number 0–1 | `0.1` | Remaining-durability fraction below which mc.bot.equip reports an item in lowDurability. |
@@ -2475,7 +2475,7 @@ interface SettingValues {
     autoRespawn?: boolean;
     /** Keep a totem of undying in the offhand. @default false */
     autoTotem?: boolean;
-    /** Raise a shield against melee/projectiles when threatened (needs a shield) @default false */
+    /** Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises @default false */
     autoShield?: boolean;
     /** Eat/use a healing item when HP below healHpThreshold. @default false */
     autoHeal?: boolean;

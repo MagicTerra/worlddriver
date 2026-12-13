@@ -4,35 +4,55 @@ import net.magicterra.worlddriver.bot.world.ThreatScanner;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.Hotbar;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Phase B reflex — raise a shield against an incoming projectile or a meleeing mob that's facing us, turning to face
- * the threat (a shield only blocks from the direction you look). Contends for the use key; the host arbitrates shield
- * over heal over eat. Creepers are NOT shielded (the blast goes through) — those are the PanicChain's job, so this
- * skips them.
+ * Phase B reflex — raise a shield against an incoming projectile, a mob aiming a bow or crossbow at us, or a meleeing
+ * mob that's facing us, turning to face the threat (a shield only blocks from the direction you look). Contends for the
+ * use key; the host arbitrates shield over heal over eat. Creepers are NOT shielded (the blast goes through) — those
+ * are the PanicChain's job, so this skips them.
  *
  * <p>Holds the use intent while raised. A shield in the offhand raises even with a weapon in the main hand, so a hotbar
  * shield goes to an empty offhand first. Only outside a fight is it held in the main hand instead: a fight takes its
  * weapon back every tick, and each change of item restarts the attack cooldown, so it would neither block nor hit.
  */
 public final class AutoShield {
+    /**
+     * Ticks the shield stays up after the threat that raised it is last seen. A loosed arrow is between the two: the
+     * bow is no longer drawn, and the client reads no speed off an arrow the tick it appears; a shield lowered there
+     * and raised again would block only five ticks later, after the arrow.
+     */
+    private static final int HOLD_TICKS = 10;
+
     private boolean raising;
 
-    /** True when there's something worth blocking AND a shield to block with, {@code fighting} or not. */
+    private int holdLeft;
+
+    /**
+     * True when there's something worth blocking, or was within {@link #HOLD_TICKS}, AND a shield to block with,
+     * {@code fighting} or not. Once a tick.
+     */
     public boolean wants(Body body, ThreatScanner.Scan scan, boolean fighting) {
         Player p = body.asPlayer();
         if (p == null || body.equipment().isEmpty() || !hasShield(body, p, fighting)) {
+            holdLeft = 0;
             return false;
         }
-        return focus(scan) != null;
+        if (focus(scan) != null) {
+            holdLeft = HOLD_TICKS;
+            return true;
+        }
+        return raising && holdLeft-- > 0;
     }
 
     /**
-     * Pick the thing to face: a projectile predicted to hit, else a facing melee mob within reach. Returns its
-     * position, or null if nothing to block.
+     * Pick the thing to face: a projectile predicted to hit, else a mob about to shoot at the player, else a facing
+     * melee mob within reach. Returns its position, or null if nothing to block.
      */
     private Vec3 focus(ThreatScanner.Scan scan) {
         for (ThreatScanner.Incoming in : scan.projectiles()) {
@@ -44,11 +64,23 @@ public final class AutoShield {
             if (t.creeperSwell() > 0) {
                 continue; // panic handles creepers
             }
-            if (t.distance() <= 3.5 && t.facingMe()) {
+            if (aiming(t) || t.distance() <= 3.5 && t.facingMe()) {
                 return t.entity().position();
             }
         }
         return null;
+    }
+
+    /**
+     * A mob drawing a bow at the player, or holding a loaded crossbow on it. A shield blocks only five ticks after it
+     * is raised, and an arrow from twelve blocks lands in five to eight, so one raised at the sight of the arrow is up
+     * too late; a bow is drawn for a second before it looses, and the client sees the draw.
+     */
+    private static boolean aiming(ThreatScanner.Threat t) {
+        return t.charging()
+                && t.entity() instanceof LivingEntity shooter
+                && (shooter.isUsingItem() && shooter.getUseItem().getItem() instanceof BowItem
+                        || CrossbowItem.isCharged(shooter.getMainHandItem()));
     }
 
     /** Raises the shield and turns toward the focus of the threat {@code scan}. */

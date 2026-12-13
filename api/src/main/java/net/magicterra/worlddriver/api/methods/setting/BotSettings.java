@@ -27,7 +27,9 @@ public record BotSettings(
         @Doc("Keep a totem of undying in the offhand.") @Default("false")
         boolean autoTotem,
 
-        @Doc("Raise a shield against melee/projectiles when threatened (needs a shield)") @Default("false")
+        @Doc("Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow"
+                + " or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises")
+        @Default("false")
         boolean autoShield,
 
         @Doc("Eat/use a healing item when HP below healHpThreshold.") @Default("false")

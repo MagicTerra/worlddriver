@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **`autoShield` blocks a skeleton's arrows.** It raised the shield when it saw an arrow predicted to hit, but a
+  shield blocks only five ticks after it rises and an arrow from twelve blocks lands in five to eight, so on a real
+  client it blocked none of nine. It now raises the shield while a mob draws a bow at the player or holds a loaded
+  crossbow on it, and keeps it up for ten ticks after the threat is last seen, since the tick an arrow leaves the bow
+  neither the draw nor the arrow's speed can be read. Against a skeleton on normal difficulty it blocked every arrow,
+  where a player without it was hit by nine of nine.
+
 - **`player.enteredWater` comes once a swim.** It fired on every tick the player was in water after a tick out of
   it, and a swimmer at the surface bobs out for a few ticks every half second, so one swim sent thirteen to sixteen
   events from the same cell. It now fires on going in and not again until the player has left the water, onto dry
