@@ -218,8 +218,8 @@ public final class MoveContracts {
             @Doc("Omitted: where the body stands, or the entity's cell with entityId.")
             Optional<BlockPosition> from,
 
-            @Doc("Run from this entity wherever it goes, instead of from: the run ends once the body is minDist from "
-                    + "where the entity then is, or once it is gone. A creeper gives up the chase past 16 blocks.")
+            @Doc("Run from this entity wherever it goes, instead of from: the run ends once the body's cell is minDist "
+                    + "from the entity's cell, or once it is gone. A creeper gives up the chase past 16 blocks.")
             Optional<@EntityId Integer> entityId,
 
             @Default("16") @Range(min = 4, max = 64) int minDist,

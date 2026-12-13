@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`smelt` with `leave` and `reclaim` leaves the furnace cooking.** It ended as soon as the fire caught and then took
   back the furnace it had placed, which broke it with the ore and fuel just loaded and spilled them. A furnace left
   cooking now stays, as the `reclaim` doc says.
+- **`runAway` from an entity ends when the body's cell is `minDist` from the entity's cell.** The walk's goal measured
+  cell to cell and the end test exact positions, so a body that reached a cell `minDist` away could still be most of a
+  block short; the run then re-aimed at the same reached goal every tick and neither moved nor ended. Both measure
+  cells now; the result's `distance` is still the exact one.
 
 ## 2026-12-13
 

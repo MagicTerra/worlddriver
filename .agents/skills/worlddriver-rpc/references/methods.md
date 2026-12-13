@@ -2424,7 +2424,7 @@ interface RunAwayParams {
     bot?: BotRef;
     /** Omitted: where the body stands, or the entity's cell with entityId. */
     from?: BlockPosition;
-    /** Run from this entity wherever it goes, instead of from: the run ends once the body is minDist from where the entity then is, or once it is gone. A creeper gives up the chase past 16 blocks. */
+    /** Run from this entity wherever it goes, instead of from: the run ends once the body's cell is minDist from the entity's cell, or once it is gone. A creeper gives up the chase past 16 blocks. */
     entityId?: number;
     minDist?: number;
     /** self only: pause the running task instead of replacing it; it resumes, replanned from where the body stands, once this one ends. Tasks stack, the same kind too; the top one runs. */

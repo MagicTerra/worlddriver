@@ -119,9 +119,11 @@ public final class RunAwayProcess implements BotProcess, Navigating {
             return true;
         }
         lastSeen = chaser.blockPosition();
-        double d = self.position().distanceTo(chaser.position());
-        if (d >= minDist) {
-            endDistance = d;
+        // Cell to cell, the measure the walk's goal reaches: measured between exact positions, a body that had reached
+        // a cell minDist away could still be most of a block short, and each arrival re-aimed the same reached goal
+        // without moving or ending.
+        if (self.blockPosition().distSqr(lastSeen) >= (long) minDist * minDist) {
+            endDistance = self.position().distanceTo(chaser.position());
             return true;
         }
         if (lastSeen.distSqr(from) >= REAIM_BLOCKS * REAIM_BLOCKS) {
