@@ -265,7 +265,7 @@ public final class GatherContracts {
             Optional<BlockPosition> pos,
 
             @Doc("Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace "
-                    + "needs a pickaxe to drop, so with none it stays anyway.")
+                    + "needs a pickaxe to drop, so with none it stays anyway, and one left cooking by leave stays too.")
             @Default("false")
             boolean reclaim,
 

@@ -892,7 +892,9 @@ public final class SmeltProcess implements BotProcess {
      * breaking it would spill those onto a bag with no room for them.
      */
     private boolean beginReclaim(Player p, Level lvl) {
-        if (!reclaim || reclaiming != null || stranded || placedFurnace == null) {
+        // Not a furnace left cooking (leave): broken then, it spilled the ingredient and fuel it had just been loaded
+        // with.
+        if (!reclaim || reclaiming != null || stranded || placedFurnace == null || readyInTicks != null) {
             return false;
         }
         if (!lvl.getBlockState(placedFurnace).is(Blocks.FURNACE)) {

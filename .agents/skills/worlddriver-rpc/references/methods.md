@@ -3260,7 +3260,7 @@ interface SmeltParams {
     fuel?: string;
     /** The furnace to use, which must be within reach. Omitted: the nearest within reach, or with leave the nearest whose fire is out, so several furnaces can each cook a share; with none, one is placed. */
     pos?: BlockPosition;
-    /** Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace needs a pickaxe to drop, so with none it stays anyway. */
+    /** Break a furnace this smelt placed and wait for it to reach the bag; by default it stays. A furnace needs a pickaxe to drop, so with none it stays anyway, and one left cooking by leave stays too. */
     reclaim?: boolean;
     /** Load the furnace and end there instead of waiting: the furnace cooks on, smelt.ended says when it stops. To take the output, smelt again standing within reach of that furnace with none of item in the bag, naming the ingredient or the output (minecraft:iron_ingot): it waits out the rest and takes the output. */
     leave?: boolean;

@@ -120,6 +120,43 @@ class SmeltDeliveryTest {
     }
 
     /**
+     * With leave and reclaim both, and a pickaxe that would take the furnace back: the furnace left cooking stays, lit.
+     * Reclaim used to break it the tick the fire caught, spilling the ore and the coal.
+     */
+    @Test
+    void serverSmeltLeftCookingKeepsItsFurnaceUnderReclaim(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set("navigatorDebug", false);
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, 1, 0));
+        bot.give(Items.FURNACE, 1).give(Items.RAW_IRON, 2).give(Items.COAL, 1).give(Items.STONE_PICKAXE, 1);
+
+        String left = game.onServer(
+                s -> bot.smelt("minecraft:raw_iron", 2, null, true, true).actionId());
+        game.await().within(400).as("the smelt ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(left));
+        game.check(
+                ended instanceof Responses.Succeeded<Object> ok
+                        && ok.result() instanceof GatherContracts.Smelted smelted
+                        && smelted.readyInTicks().isPresent(),
+                "the smelt left the furnace cooking: " + ended);
+        List<String> furnaces = game.onServer(s -> {
+            List<String> found = new ArrayList<>();
+            for (BlockPos cell : BlockPos.betweenClosed(plot.at(-3, 1, -3), plot.at(3, 3, 3))) {
+                var state = bot.level().getBlockState(cell);
+                if (state.is(Blocks.FURNACE)) {
+                    found.add(cell.toShortString() + " lit=" + state.getValue(AbstractFurnaceBlock.LIT));
+                }
+            }
+            return found;
+        });
+        game.check(
+                furnaces.size() == 1 && furnaces.get(0).endsWith("lit=true"),
+                "one furnace stands, lit, after the smelt: " + furnaces);
+        int furnacesCarried = game.onServer(s -> Staging.countItem(bot.player(), Items.FURNACE));
+        game.check(furnacesCarried == 0, "the furnace came back to the bag: " + furnacesCarried);
+    }
+
+    /**
      * Two smelts with leave cook in two furnaces: the second skips the furnace the first left lit and places another,
      * and coming back each furnace is named with pos to take its own output.
      */

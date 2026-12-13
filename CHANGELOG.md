@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A walk that may not place climbs out of water without a foothold.** The foothold set on a bank's water surface
   read only its own switch, so a `place:'never'` walk or a felling stalled in a pond still placed one. It now digs the
   bank instead, as when no block is carried.
+- **`smelt` with `leave` and `reclaim` leaves the furnace cooking.** It ended as soon as the fire caught and then took
+  back the furnace it had placed, which broke it with the ore and fuel just loaded and spilled them. A furnace left
+  cooking now stays, as the `reclaim` doc says.
 
 ## 2026-12-13
 
