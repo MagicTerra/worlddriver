@@ -193,6 +193,13 @@ public final class CraftProcess implements BotProcess {
         }
         if (st == St.DONE || st == St.FAIL) {
             held = p.getInventory().countItem(targetItem());
+            // The plan is checked, the bag is not: a step that yielded less than planned still ended DONE.
+            if (st == St.DONE && held < count) {
+                fail(
+                        p,
+                        "crafted " + crafted + " " + target + " but the bag holds " + held + " of the " + count
+                                + " asked for");
+            }
         }
 
         if (st == St.DONE) {

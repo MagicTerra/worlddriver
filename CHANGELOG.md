@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   broken the portal home. It now ends at once, naming the cell and the reason, when a cell of the shaft cannot be dug,
   takes the best tool carried longer than the dig timeout, or is a station, or when a nether portal is beside the
   shaft.
+- **`craft` fails when it ends holding fewer than `count`.** It checked the plan and not the bag, so a step that
+  yielded less than planned still ended as a success; the failure now says how many it made and how many the bag
+  holds.
 
 ## 2026-12-13
 

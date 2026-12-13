@@ -198,7 +198,7 @@ public final class GatherContracts {
             String item,
 
             @Doc("How many of item to hold once done, not how many to make: what the bag already holds counts, so 2"
-                    + " with 1 in the bag crafts 1.")
+                    + " with 1 in the bag crafts 1. A craft that ends holding fewer fails.")
             @Default("1")
             @Range(min = 1, max = 256)
             int count,

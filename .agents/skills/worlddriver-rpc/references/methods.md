@@ -1768,7 +1768,7 @@ interface CraftParams {
     bot?: BotRef;
     /** The item to end up with, e.g. minecraft:wooden_pickaxe. */
     item: string;
-    /** How many of item to hold once done, not how many to make: what the bag already holds counts, so 2 with 1 in the bag crafts 1. */
+    /** How many of item to hold once done, not how many to make: what the bag already holds counts, so 2 with 1 in the bag crafts 1. A craft that ends holding fewer fails. */
     count?: number;
     /** Break a crafting table this craft placed and wait for it to reach the bag; by default it stays. */
     reclaim?: boolean;
