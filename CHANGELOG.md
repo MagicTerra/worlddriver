@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **`player.enteredWater` comes once a swim.** It fired on every tick the player was in water after a tick out of
+  it, and a swimmer at the surface bobs out for a few ticks every half second, so one swim sent thirteen to sixteen
+  events from the same cell. It now fires on going in and not again until the player has left the water, onto dry
+  ground or for a second. `player.enteredLava` follows the same rule.
+
 - **A goto to a level far below digs its way down.** From a rock pocket at y=49 a goto to y=-54 found no path, leashed
   or not. Three causes, each enough to stop it:
   - A goal that names only a height gave the server bot's world view no destination, so every cell more than eight

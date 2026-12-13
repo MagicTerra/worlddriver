@@ -157,13 +157,15 @@ public final class EventCatalog {
             "player.enteredWater",
             ApiTypes.record(EnteredWater.class),
             Level.INFO,
-            "The client's player went into water.");
+            "The client's player went into water. Once a swim: not again until it has left the water, onto dry ground or"
+                    + " for a second, so bobbing at the surface is not a new entry.");
 
     public static final Entry<EnteredLava> PLAYER_ENTERED_LAVA = entry(
             "player.enteredLava",
             ApiTypes.record(EnteredLava.class),
             Level.INFO,
-            "The client's player went into lava.");
+            "The client's player went into lava. Once a stay: not again until it has left the lava, onto dry ground or"
+                    + " for a second.");
 
     public static final Entry<TimePhase> TIME_PHASE = entry(
             "time.phase",

@@ -1006,8 +1006,8 @@ The types the driver emits itself; a script's own `mc.events` types come too, wi
 | `player.breath` | `BreathEvent` | info | The client's player's air changed by a bubble, as the breath bar above the hunger bar shows it. |
 | `player.fire` | `FireEvent` | warning | The client's player caught fire, or the fire went out. |
 | `player.inWall` | `InWallEvent` | warning | The client's player's head went into a block, where it suffocates, or came out of it. |
-| `player.enteredWater` | `EnteredWaterEvent` | info | The client's player went into water. |
-| `player.enteredLava` | `EnteredLavaEvent` | info | The client's player went into lava. |
+| `player.enteredWater` | `EnteredWaterEvent` | info | The client's player went into water. Once a swim: not again until it has left the water, onto dry ground or for a second, so bobbing at the surface is not a new entry. |
+| `player.enteredLava` | `EnteredLavaEvent` | info | The client's player went into lava. Once a stay: not again until it has left the lava, onto dry ground or for a second. |
 | `time.phase` | `TimePhaseEvent` | info | The day moved to another phase: day, sunset, night or sunrise. |
 | `item.pickup` | `ItemPickupEvent` | info | The client's inventory gained items. |
 | `tool.broke` | `ToolBrokeEvent` | warning | The main-hand tool broke. |

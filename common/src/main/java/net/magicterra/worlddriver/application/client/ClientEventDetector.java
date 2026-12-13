@@ -67,11 +67,10 @@ final class ClientEventDetector {
 
     private int evtAdvThrottle = 0;
 
-    // Fluid-entry detection: emit a one-shot on the rising edge of entering water /
-    // lava (the fell-into-water / fell-into-lava warnings — the bot fell in and may be drowning/burning).
-    private boolean evtInWater = false;
+    // Fluid-entry detection: one event on going into water / lava (the bot fell in and may be drowning or burning).
+    private final FluidEntry evtWater = new FluidEntry();
 
-    private boolean evtInLava = false;
+    private final FluidEntry evtLava = new FluidEntry();
 
     // State-change edges for player.vitals / breath / fire / inWall; NaN and -1 mean not read yet, so the first tick
     // only seeds them.
@@ -213,22 +212,14 @@ final class ClientEventDetector {
         }
 
         // --- Fluid entry (fell into water / lava alert) -------------------------
-        // One-shot on the rising edge of stepping into water / lava — the "I fell
-        // in" warning so the Agent can react (swim/escape ashore, or that it's
-        // burning in lava) without polling observe.player every tick. isInWater()
-        // and isInLava() are the vanilla entity-in-fluid flags (true while any part
-        // of the hitbox is in the fluid), matched against last tick so leaving and
-        // re-entering re-fires.
-        boolean inWater = pl.isInWater();
-        if (inWater && !evtInWater) {
+        // The "I fell in" warning, so the agent can swim ashore or see it is burning without polling observe.player.
+        // isInWater() and isInLava() hold while any part of the hitbox is in the fluid.
+        if (evtWater.entered(pl.isInWater(), pl.onGround())) {
             brain.emit(EventCatalog.PLAYER_ENTERED_WATER, at, new EventCatalog.EnteredWater(pl.isUnderWater()));
         }
-        evtInWater = inWater;
-        boolean inLava = pl.isInLava();
-        if (inLava && !evtInLava) {
+        if (evtLava.entered(pl.isInLava(), pl.onGround())) {
             brain.emit(EventCatalog.PLAYER_ENTERED_LAVA, at, new EventCatalog.EnteredLava(pl.getHealth()));
         }
-        evtInLava = inLava;
 
         // --- Day-phase transition (sunset alert etc.) ---------------------------
         // Emit on each day/sunset/night/sunrise change. The sunset/night edges are
