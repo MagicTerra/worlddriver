@@ -223,7 +223,7 @@ public final class MineProcess implements BotProcess, Navigating {
     private final Set<BlockPos> mined = new HashSet<>();
 
     /** The pillar built up the column of a trunk cut from below; see {@link TrunkPillar}. */
-    private final TrunkPillar pillar = new TrunkPillar();
+    private final TrunkPillar pillar;
 
     /** Whether the bot carries a block to build a pillar of, as of this tick. */
     private boolean canBuildPillar;
@@ -460,6 +460,7 @@ public final class MineProcess implements BotProcess, Navigating {
         this.collectNoPlaceNavigator = new Navigator(NavigatorSettings.named("mine.collect")
                 .withSearchBudget(8_000, 400)
                 .withProfile(walkNoPlace));
+        this.pillar = new TrunkPillar(walk);
         this.targetIds = new HashSet<>(ids);
         this.targetMatchers = ids.stream().map(BlockMatch::of).toList();
         this.desiredQty = qty;
@@ -509,7 +510,7 @@ public final class MineProcess implements BotProcess, Navigating {
             finish(st, null, null, Readiness.Reason.NO_HANDS);
             return true;
         }
-        canBuildPillar = TrunkPillar.canBuild(p);
+        canBuildPillar = pillar.canBuild(p);
         pillar.notePlaced(p);
         // Quota reached → switch to COLLECT instead of declaring done. The
         // old behaviour left the player wherever the last break completed,
@@ -690,6 +691,17 @@ public final class MineProcess implements BotProcess, Navigating {
      */
     private Navigator approachNavigator() {
         return diggingOutPillar || fellsLogs ? noPlaceNavigator : navigator;
+    }
+
+    /**
+     * Whether the walk to {@code block}'s stand may place: the order and the global switch allow it, and it is neither
+     * a felling nor a dig-out. A log counts as a felling already, since aiming at one turns {@link #fellsLogs} on
+     * before its walk starts.
+     */
+    private boolean approachMayPlace(Level lvl, BlockPos block) {
+        return pillar.mayPlace()
+                && !(diggingOutPillar || fellsLogs)
+                && !lvl.getBlockState(block).is(BlockTags.LOGS);
     }
 
     /** The navigator that walks to drops, which may not place in a felling for the same reason. */
@@ -877,7 +889,7 @@ public final class MineProcess implements BotProcess, Navigating {
                 currentTargetClearing = true;
                 st.mine.target = currentTarget;
                 climbsToStand = false;
-                navigator.start(new Goal.Block(clear.stand()));
+                approachNavigator().start(new Goal.Block(clear.stand()));
                 phase = Phase.GOING;
                 goingBestDist = Double.MAX_VALUE; // re-arm for the new (clearing) stand
                 goingStallTicks = 0;
@@ -1916,7 +1928,9 @@ public final class MineProcess implements BotProcess, Navigating {
         BlockPos toolBlocked = null;
         String toolBlockedTool = null;
         int scanned = 0;
-        int targetHits = 0; // DIAG: cells passing isTarget
+        // Cells in the box passing isTarget, those given up on among them: counted after that skip, logs in plain view
+        // that had been retired were reported as nothing to mine in range.
+        int targetHits = 0;
         int targetLavaSkips = 0; // DIAG: targets skipped for lava
         // gap#67-⑤: nearest-first order (shared with GoalResolver.findNearestStandForBlock)
         // so SCAN_BUDGET drops the FARTHEST cells instead of truncating the top of the
@@ -1933,14 +1947,14 @@ public final class MineProcess implements BotProcess, Navigating {
         for (int i = 0; i < budget && found == null; i++) {
             scanned++;
             BlockPos bp = foot.offset(offsets[i]);
-            if (beyondDriftCap(bp) || blacklist.contains(bp) || pillar.contains(bp)) {
-                continue;
-            }
-            BlockState bs = lvl.getBlockState(bp);
-            if (!isTarget(bs)) {
+            BlockState bs = beyondDriftCap(bp) || pillar.contains(bp) ? null : lvl.getBlockState(bp);
+            if (bs == null || !isTarget(bs)) {
                 continue;
             }
             targetHits++;
+            if (blacklist.contains(bp)) {
+                continue;
+            }
             // Don't dig a block that walls off lava: breaking it lets the
             // pocket flood toward us. Lava is loaded in the world model even
             // when hidden behind a solid face, so a face-neighbour scan
@@ -2017,7 +2031,8 @@ public final class MineProcess implements BotProcess, Navigating {
     private String nothingInRange(int r, int cut) {
         return String.format(
                 java.util.Locale.ROOT,
-                "nothing to mine in range: no %s within %d blocks across and %d up or down of where the mine began%s",
+                "nothing to mine in range: no %s within %d blocks across of where the bot stands and %d up or down of"
+                        + " where the mine began%s",
                 String.join(", ", targetIds.stream().sorted().toList()),
                 r,
                 BehaviorConfig.mineSearchVerticalRadius,
@@ -2549,9 +2564,10 @@ public final class MineProcess implements BotProcess, Navigating {
         // A pillar is built of placed blocks. With placing forbidden this stand floats: the navigator snaps it to
         // some standable cell nearby or reports FAILED, and the walk ranking (mineNearestByWalk, mineRouteByVeins)
         // cannot price it, so under that ranking the reach-across scan below finds the floor cell a person mines such
-        // a block from.
+        // a block from. The walk that would build it is the approach navigator's, which in a felling or a dig-out may
+        // not place: offered there, the stand failed every time and the log was retired as unreachable.
         boolean pillarStands =
-                WorldConfig.allowPlace || !(BehaviorConfig.mineNearestByWalk || BehaviorConfig.mineRouteByVeins);
+                approachMayPlace(lvl, block) || !(BehaviorConfig.mineNearestByWalk || BehaviorConfig.mineRouteByVeins);
         if (pillarStands && rise >= 1 && rise <= MAX_PILLAR_RISE) {
             for (int[] d : dxz) {
                 BlockPos stand = block.offset(d[0], 0, d[1]); // beside the log, same Y

@@ -449,18 +449,16 @@ public final class SceneBot implements Bot {
 
     /** Mine {@code quantity} of {@code blocks} within {@code radius}. */
     public Responses.ActionSnapshot<GatherContracts.Mined> mine(List<String> blocks, int quantity, int radius) {
+        return mine(blocks, quantity, radius, RouteContracts.PlacePolicy.ALLOW, List.of());
+    }
+
+    /** As {@link #mine(List, int, int)}, placing under {@code place} and only the {@code footing} blocks named. */
+    public Responses.ActionSnapshot<GatherContracts.Mined> mine(
+            List<String> blocks, int quantity, int radius, RouteContracts.PlacePolicy place, List<String> footing) {
         return started(
                 "mine " + blocks,
                 () -> tasks().mine(new GatherContracts.MineParams(
-                        ref(),
-                        blocks,
-                        Optional.empty(),
-                        quantity,
-                        radius,
-                        RouteContracts.PlacePolicy.ALLOW,
-                        List.of(),
-                        false,
-                        0)));
+                        ref(), blocks, Optional.empty(), quantity, radius, place, footing, false, 0)));
     }
 
     /** Craft {@code count} of {@code item}, leaving a table it places where it stood. */

@@ -3,6 +3,7 @@ package net.magicterra.worlddriver.bot;
 import static net.magicterra.worlddriver.api.game.Positions.blockPos;
 import static net.magicterra.worlddriver.api.game.Positions.position;
 
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -155,8 +156,19 @@ public final class VerbOrders {
         List<Predicate<BlockState>> mined =
                 p.blocks().stream().map(BlockMatch::of).toList();
         MineProcess m = new MineProcess(p.blocks(), p.quantity(), p.radius(), walks);
+        // A block the mine placed and dug out again is listed under dug and its drop is not a mined one, though it be
+        // of a kind mined: a pillar of the logs just cut was listed as placed and never as dug.
         return new Start<>(m, () -> {
-            Dropped d = Dropped.byBreaks(since, b -> minedBlock(mined, b.block()));
+            List<EffectLedger.Broke> breaks = EffectLedger.brokeBy(since.body(), since.mark(), b -> true);
+            boolean[] own =
+                    edits.ownBreaks(breaks.stream().map(EffectLedger.Broke::pos).toList());
+            Set<Long> ownSeqs = new HashSet<>();
+            for (int i = 0; i < breaks.size(); i++) {
+                if (own[i]) {
+                    ownSeqs.add(breaks.get(i).seq());
+                }
+            }
+            Dropped d = Dropped.byBreaks(since, b -> minedBlock(mined, b.block()) && !ownSeqs.contains(b.seq()));
             return new GatherContracts.Mined(
                     p.blocks(),
                     Optional.empty(),
@@ -164,7 +176,7 @@ public final class VerbOrders {
                     p.radius(),
                     m.broken(),
                     edits.placed(),
-                    edits.dug(e -> !minedBlock(mined, e.block())),
+                    edits.dug((e, placedByIt) -> placedByIt || !minedBlock(mined, e.block())),
                     d.drops(),
                     d.left());
         });

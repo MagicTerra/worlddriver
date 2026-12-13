@@ -7,6 +7,7 @@ import java.util.List;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
+import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
@@ -230,6 +231,65 @@ class TallTrunkTest {
         assertTrue(built.isEmpty(), "blocks the bot built and left standing: " + built);
         assertTrue(health >= bot.player().getMaxHealth(), "the bot was hurt, health " + health);
         assertTrue(feetY <= plot.at(0, FLOOR + 2, 0).getY(), "the bot ended up off the ground, feet at y " + feetY);
+    }
+
+    /**
+     * The hanging trunk, out of reach from the ground, under {@code place:'never'}: the bot builds no pillar up its
+     * column, which the climb used to do whatever the order said, and every block it carries is still in the bag.
+     */
+    @Test
+    void mineBuildsNoPillarWhenToldNotToPlace(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        bot.give(Items.DIRT, 24);
+        game.onServer(s -> bot.mine(
+                        List.of("minecraft:oak_log"), TRUNK_HEIGHT - 7, 8, RouteContracts.PlacePolicy.NEVER, List.of())
+                .actionId());
+        int[] fewestDirt = {24};
+        int[] highest = {Integer.MIN_VALUE};
+        game.await().within(FELL_TICKS).as("the mine ends").until(() -> {
+            fewestDirt[0] = Math.min(fewestDirt[0], bot.player().getInventory().countItem(Items.DIRT));
+            highest[0] = Math.max(highest[0], bot.player().blockPosition().getY());
+            return !bot.busy();
+        });
+        int rise = highest[0] - plot.at(0, FLOOR + 1, 0).getY();
+        reporter.publishEntry("noPlace.fewestDirt", String.valueOf(fewestDirt[0]));
+        reporter.publishEntry("noPlace.highestFeet", String.valueOf(rise));
+        assertTrue(fewestDirt[0] == 24, "the bot placed dirt under place:'never', down to " + fewestDirt[0]);
+        assertTrue(rise <= 1, "the bot climbed under place:'never', feet " + rise + " above the floor");
+    }
+
+    /**
+     * The hanging trunk with dirt and logs in the bag and {@code footing:['minecraft:oak_log']}: the pillar is built of
+     * the logs alone. Left to choose, it builds of the dirt first, and it did so whatever the footing named.
+     */
+    @Test
+    void mineBuildsItsPillarOnlyOfTheFootingNamed(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 20, z = 16) Plot plot, TestReporter reporter) {
+        SceneBot bot = trunkAndBot(game, plot);
+        plot.fill(0, FLOOR + 1, 0, 0, FLOOR + 7, 0, Blocks.AIR);
+        bot.give(Items.OAK_LOG, 7);
+        bot.give(Items.DIRT, 24);
+        game.onServer(s -> bot.mine(
+                        List.of("minecraft:oak_log"),
+                        TRUNK_HEIGHT - 7,
+                        8,
+                        RouteContracts.PlacePolicy.ALLOW,
+                        List.of("minecraft:oak_log"))
+                .actionId());
+        int[] fewestDirt = {24};
+        int[] highest = {Integer.MIN_VALUE};
+        game.await().within(FELL_TICKS).as("the mine ends").until(() -> {
+            fewestDirt[0] = Math.min(fewestDirt[0], bot.player().getInventory().countItem(Items.DIRT));
+            highest[0] = Math.max(highest[0], bot.player().blockPosition().getY());
+            return !bot.busy();
+        });
+        int rise = highest[0] - plot.at(0, FLOOR + 1, 0).getY();
+        reporter.publishEntry("footing.fewestDirt", String.valueOf(fewestDirt[0]));
+        reporter.publishEntry("footing.highestFeet", String.valueOf(rise));
+        assertTrue(rise >= 3, "the bot never climbed, feet at most " + rise + " above the floor");
+        assertTrue(fewestDirt[0] == 24, "the pillar spent dirt the footing left out, down to " + fewestDirt[0]);
     }
 
     private static SceneBot trunkAndBot(Game game, Plot plot) {

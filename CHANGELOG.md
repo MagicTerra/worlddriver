@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-14
+
+- **A felling keeps to the order's placing rules and puts back what it built.** The pillar up a trunk's column read
+  only the global placing switch: under `place:'never'` it climbed anyway, and it built of any block carried whatever
+  `footing` named. It now builds nothing under `never` and only of the named blocks under `footing`. Also in a
+  felling:
+  - The leaf cleared to open a log walled in by leaves was walked to by a navigator nobody ticked, so the leaf was
+    given up at once and the log with it; it is walked to now.
+  - A branch log with no open column under it was offered a stand beside it that only a placing walk reaches, and a
+    felling's walks may not place, so the log was retired every time; that stand is no longer offered there.
+  - A climb that began in the air could set a block at the last tree's column; blocks go only in the column being
+    climbed.
+  - A pillar block that took too long to dig from on top was forgotten and stayed; it is now dug from beside.
+- **`mine`'s result counts its own pillar once.** A pillar of the logs just cut was listed under `placed` but never
+  under `dug`, and its logs counted as mined drops. A block the mine placed and dug out again is now listed under
+  `dug` and its drop is not a mined one.
+- **`mine` no longer says "nothing to mine in range" with blocks in view.** Blocks given up on as unreachable were
+  left out of the count that tells an empty box from an unreachable one; they count now, so the reason is "no
+  reachable target". The box's text also says its across-distance is from where the bot stands.
+
 ## 2026-12-13
 
 - **Breaking: three wait and probe verbs are renamed or folded into others, with no aliases.**

@@ -13,17 +13,29 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The navigator's hands on a walk whose route names its footing: a block to stand on is only ever one of those, the
  * first listed that is left, and gathered wood among them is spent like any other since the caller named it. Every
- * other reach is the body's own.
+ * other reach is the body's own. Public for the mine's trunk pillar, which builds outside a walk under the same order.
  */
-final class FootingHand implements Equipment {
+public final class FootingHand implements Equipment {
 
     private final Equipment body;
 
     private final List<Item> only;
 
-    FootingHand(Equipment body, List<Item> only) {
+    /** {@code body}'s hands, holding only the blocks in {@code only} to place. */
+    public FootingHand(Equipment body, List<Item> only) {
         this.body = body;
         this.only = only;
+    }
+
+    /** Whether {@code p} carries one of {@code only} that a pillar ({@code pillar}) or footing may be built of. */
+    public static boolean carries(Player p, List<Item> only, boolean pillar) {
+        for (Item item : only) {
+            if (BuildBlocks.footingRank(new ItemStack(item), pillar) != BuildBlocks.UNUSABLE
+                    && p.getInventory().countItem(item) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

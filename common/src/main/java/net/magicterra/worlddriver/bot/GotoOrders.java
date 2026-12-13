@@ -1,9 +1,11 @@
 package net.magicterra.worlddriver.bot;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -85,6 +87,47 @@ public final class GotoOrders {
         /** What the body broke since and {@code keep} lets through, as a result lists it. */
         public List<GotoContracts.BlockAt> dug(Predicate<BlockEdits.Edit> keep) {
             return listed(BlockEdits.BROKEN.since(body, brokenMark, Integer.MAX_VALUE), keep);
+        }
+
+        /**
+         * What the body broke since, as a result lists it, keeping those {@code keep} lets through given whether the
+         * break took out a block the body had placed itself ({@link #ownBreaks}).
+         */
+        public List<GotoContracts.BlockAt> dug(BiPredicate<BlockEdits.Edit, Boolean> keep) {
+            List<BlockEdits.Edit> broken = BlockEdits.BROKEN.since(body, brokenMark, Integer.MAX_VALUE);
+            boolean[] own = ownBreaks(broken.stream().map(BlockEdits.Edit::pos).toList());
+            List<BlockEdits.Edit> kept = new ArrayList<>();
+            for (int i = 0; i < broken.size(); i++) {
+                if (keep.test(broken.get(i), own[i])) {
+                    kept.add(broken.get(i));
+                }
+            }
+            return listed(kept, e -> true);
+        }
+
+        /**
+         * For each of {@code broken}, oldest first, whether it took out a block the body had placed since: at a cell
+         * placed in k times, the last k breaks there. Only a cell's first break can be of the block that stood there
+         * before, every later one following a placement; by position alone a trunk's own column, cut and then built up
+         * again, lost the logs cut from it.
+         */
+        public boolean[] ownBreaks(List<BlockPos> broken) {
+            Map<BlockPos, Integer> placedTimes = new HashMap<>();
+            for (BlockEdits.Edit e : BlockEdits.PLACED.since(body, placedMark, Integer.MAX_VALUE)) {
+                placedTimes.merge(e.pos(), 1, Integer::sum);
+            }
+            Map<BlockPos, Integer> brokenTimes = new HashMap<>();
+            for (BlockPos pos : broken) {
+                brokenTimes.merge(pos, 1, Integer::sum);
+            }
+            Map<BlockPos, Integer> seen = new HashMap<>();
+            boolean[] own = new boolean[broken.size()];
+            for (int i = 0; i < broken.size(); i++) {
+                BlockPos pos = broken.get(i);
+                int index = seen.merge(pos, 1, Integer::sum) - 1;
+                own[i] = index >= brokenTimes.get(pos) - placedTimes.getOrDefault(pos, 0);
+            }
+            return own;
         }
 
         private static List<GotoContracts.BlockAt> listed(

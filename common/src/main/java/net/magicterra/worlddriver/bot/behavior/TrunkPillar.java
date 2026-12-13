@@ -3,7 +3,13 @@ package net.magicterra.worlddriver.bot.behavior;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import net.magicterra.worlddriver.bot.control.FootingHand;
+import net.magicterra.worlddriver.bot.rules.Constraint;
+import net.magicterra.worlddriver.bot.rules.SearchProfile;
+import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
+import net.magicterra.worlddriver.bot.rules.constraints.NoPlace;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.WorldConfig;
 import net.magicterra.worlddriver.game.body.BlockEdits;
@@ -16,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -48,6 +55,12 @@ final class TrunkPillar {
     /** The most air under a block for the fall through it to cost no health: three blocks of fall in all. */
     private static final int SAFE_AIR_BELOW = 2;
 
+    /** Whether the mine's order lets it place at all: a {@link NoPlace} in its walk forbids the climb too. */
+    private final boolean orderMayPlace;
+
+    /** The only blocks the order lets it place, from its walk's {@link FootingOnly}; empty, any. */
+    private final List<Item> footing;
+
     /** Cells of the column the bot has built in, a block it placed in each. */
     private final Set<BlockPos> cells = new HashSet<>();
 
@@ -56,6 +69,9 @@ final class TrunkPillar {
 
     /** The pillar block {@link #digTicks} counts for. */
     private BlockPos digCell;
+
+    /** Whether {@link #digCell} timed out from on top, so standing on it no longer takes the pillar down. */
+    private boolean digGaveUp;
 
     /** See {@link #stuckReading()}. */
     private String stuckReading = "";
@@ -71,6 +87,30 @@ final class TrunkPillar {
 
     /** The cell the feet left on the last jump, which the next block fills. */
     private BlockPos rung;
+
+    /**
+     * A pillar under the placing rules of {@code walk}, the mine's own: the climb places outside any walk, and read
+     * from the switch alone it built under {@code place:'never'} and of blocks {@code footing} left out.
+     */
+    TrunkPillar(SearchProfile walk) {
+        boolean mayPlace = true;
+        List<Item> only = List.of();
+        for (Constraint c : walk.constraints()) {
+            if (c instanceof NoPlace) {
+                mayPlace = false;
+            }
+            if (c instanceof FootingOnly f) {
+                only = f.blocks();
+            }
+        }
+        this.orderMayPlace = mayPlace;
+        this.footing = only;
+    }
+
+    /** Whether the order and the global switch let this mine place a block. */
+    boolean mayPlace() {
+        return orderMayPlace && WorldConfig.allowPlace;
+    }
 
     /**
      * A stand under {@code block} in its own column, with the column open from the block down to a floor near
@@ -101,11 +141,17 @@ final class TrunkPillar {
     }
 
     /**
-     * Whether {@code p} carries a block a pillar may be built of: the dug and other blocks first, the logs and planks
-     * it gathered last, as the pillar's own hand picks them.
+     * Whether this mine may build a pillar and {@code p} carries a block it may be built of: under the order's
+     * {@code footing}, one of those; otherwise the dug and other blocks first, the logs and planks it gathered last, as
+     * the pillar's own hand picks them.
      */
-    static boolean canBuild(Player p) {
-        return BuildBlocks.bestFootingSlot(p.getInventory(), true, BuildBlocks.GATHERED) >= 0;
+    boolean canBuild(Player p) {
+        if (!mayPlace()) {
+            return false;
+        }
+        return footing.isEmpty()
+                ? BuildBlocks.bestFootingSlot(p.getInventory(), true, BuildBlocks.GATHERED) >= 0
+                : FootingHand.carries(p, footing, true);
     }
 
     /**
@@ -192,6 +238,7 @@ final class TrunkPillar {
             a.commandSneak(false);
             a.commandJump(false);
             riseTicks = 0;
+            rung = null;
             return Rise.ARRIVED;
         }
         // The timeout is per block: a climb of four that took its time on each ran out on the last.
@@ -204,12 +251,15 @@ final class TrunkPillar {
             a.commandSneak(false);
             a.commandJump(false);
             riseTicks = 0;
+            rung = null;
             stuckReading = reading(offColumn ? "left the column" : "timed out on one block", p);
             return Rise.STUCK;
         }
-        if (!equipment.holdPillarBlock()) {
+        Equipment hands = footing.isEmpty() ? equipment : new FootingHand(equipment, footing);
+        if (!mayPlace() || !hands.holdPillarBlock()) {
             a.commandSneak(false);
-            stuckReading = reading("nothing to build with", p);
+            rung = null;
+            stuckReading = reading(mayPlace() ? "nothing to build with" : "placing is forbidden", p);
             return Rise.STUCK;
         }
         if (p.onGround()) {
@@ -231,7 +281,11 @@ final class TrunkPillar {
             return Rise.CLIMBING;
         }
         a.commandJump(false);
+        // Only a rung of this climb's own column: one left from an earlier climb that began in the air set a block
+        // at the old tree.
         if (rung != null
+                && rung.getX() == stand.getX()
+                && rung.getZ() == stand.getZ()
                 && p.getY() >= rung.getY() + 1.0
                 && p.level().getBlockState(rung).isAir()) {
             blocks.placeOn(rung.below(), Direction.UP);
@@ -310,12 +364,23 @@ final class TrunkPillar {
         if (!under.equals(digCell)) {
             digCell = under.immutable();
             digTicks = 0;
+            digGaveUp = false;
         }
-        if (lvl.getBlockState(under).isAir() || ++digTicks > ControlConfig.breakTimeoutTicks) {
+        if (lvl.getBlockState(under).isAir()) {
             cells.remove(under);
             digTicks = 0;
             blocks.breakHold(false);
             return true;
+        }
+        // Out of time on this block: kept, and dug from beside like a pillar walked away from (highestStanding).
+        // Forgotten, it stood after the mine.
+        if (!digGaveUp && ++digTicks > ControlConfig.breakTimeoutTicks) {
+            digGaveUp = true;
+            LOG.info("[mine] pillar block {} timed out from on top; left to dig from beside", CellText.of(under));
+        }
+        if (digGaveUp) {
+            blocks.breakHold(false);
+            return false;
         }
         if (digTicks == 1) {
             equipment.selectTool(under);
