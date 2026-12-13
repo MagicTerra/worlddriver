@@ -27,7 +27,8 @@ final class JsonType extends ApiType<JsonValue> {
 
     /**
      * Every non-null kind spelled out rather than an empty schema: an MCP client was seen to read a typeless field as
-     * licence to send the value JSON-stringified.
+     * licence to send the value JSON-stringified. One {@code anyOf} branch per kind, not a {@code type} array, which a
+     * client mapping schemas onto a single-type dialect (Gemini's function declarations) rejects.
      */
     @Override
     protected JsonObject schemaBody() {
@@ -37,9 +38,11 @@ final class JsonType extends ApiType<JsonValue> {
         } else {
             JsonArray kinds = new JsonArray();
             for (String k : new String[] {"object", "array", "string", "number", "boolean"}) {
-                kinds.add(k);
+                JsonObject branch = new JsonObject();
+                branch.addProperty("type", k);
+                kinds.add(branch);
             }
-            s.add("type", kinds);
+            s.add("anyOf", kinds);
         }
         return s;
     }

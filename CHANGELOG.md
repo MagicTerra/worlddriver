@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-13
 
+- **A field that takes any JSON value lists its kinds as `anyOf` branches.** Its schema in `tools/list` was one `type`
+  array of the five kinds, legal JSON Schema but rejected or dropped by a client that maps tool schemas onto a
+  single-type dialect, such as Gemini's function declarations; the MCP Inspector flagged it on eleven tools. Each kind
+  is now its own `{"type": …}` branch under `anyOf`. The values accepted are unchanged.
 - **A mine fells a trunk taller than its reach from a pillar up the trunk's own column.** Cut from the ground, a
   trunk of twelve logs stopped at the sixth with "no reachable target": the bot stood in the column it had cleared,
   and the only stand for the next log was a pillar beside the trunk four blocks high at most. With blocks to build
