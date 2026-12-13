@@ -181,7 +181,7 @@ public final class Pillar implements Controller {
                 && p.onGround()
                 && !p.isInWater()
                 && nav.progress.stepProg.noStepProgressTicks > DIAGUP_PILLAR_TICKS;
-        if ((overJump || slowDiagUpPillar) && WorldConfig.allowPlace && nav.equipment.holdPillarBlock()) {
+        if ((overJump || slowDiagUpPillar) && nav.mayPlace() && nav.equipment.holdPillarBlock()) {
             nav.pillar.recoverLatch = PILLAR_RECOVER_TICKS;
             nav.pillar.recoverCell = foot; // grounded feet cell = the rung we fill
         }

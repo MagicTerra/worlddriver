@@ -43,6 +43,7 @@ import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.rules.constraints.BreakWithin;
 import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
 import net.magicterra.worlddriver.bot.rules.constraints.NoBreak;
+import net.magicterra.worlddriver.bot.rules.constraints.NoPlace;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -98,6 +99,9 @@ public final class Navigator implements Locomotor {
      * ({@link #mayBreak}) is a field read, not a per-tick constraint scan at every fallback site.
      */
     private boolean profileForbidsBreak = false;
+
+    /** Cached from {@link #profile} the same way: does it carry a {@link NoPlace}? Read by {@link #mayPlace}. */
+    private boolean profileForbidsPlace = false;
 
     /** The only blocks this walk may place, from its route's {@link FootingOnly}; empty, any. */
     private List<Item> footing = List.of();
@@ -279,8 +283,12 @@ public final class Navigator implements Locomotor {
     private void useProfile(SearchProfile p) {
         this.profile = p == null ? SearchProfile.NONE : p;
         boolean forbids = false;
+        boolean forbidsPlace = false;
         List<Item> only = List.of();
         for (Constraint c : this.profile.constraints()) {
+            if (c instanceof NoPlace) {
+                forbidsPlace = true;
+            }
             // A box to break inside closes the recovery digs too: they pick their own cell and never ask the box.
             if (c instanceof NoBreak || c instanceof BreakWithin) {
                 forbids = true;
@@ -290,6 +298,7 @@ public final class Navigator implements Locomotor {
             }
         }
         this.profileForbidsBreak = forbids;
+        this.profileForbidsPlace = forbidsPlace;
         this.footing = only;
     }
 
@@ -306,6 +315,16 @@ public final class Navigator implements Locomotor {
      */
     public boolean mayBreak() {
         return WorldConfig.allowBreak && !profileForbidsBreak;
+    }
+
+    /**
+     * True when the executor MAY place to recover (the pillar back up to a route, the deep-pit escape, the jump-short
+     * pillar): the global {@link WorldConfig#allowPlace} and no per-walk {@link NoPlace}. Gated on the switch alone, a
+     * walk to drops that was planned without placing pillared up under an unreachable goal again and again and left the
+     * last block standing. The void guards in {@code Safety} stay on the switch alone: they keep the bot alive.
+     */
+    public boolean mayPlace() {
+        return WorldConfig.allowPlace && !profileForbidsPlace;
     }
 
     /**
@@ -460,7 +479,7 @@ public final class Navigator implements Locomotor {
         // pillarUp path. Guard against a truly FLOATING void goal (no base to pillar from): require
         // the goal cell + head to be passable AND a solid base within a few blocks below.
         if (ControlConfig.navigatorPillarReachGoalNoSnap
-                && WorldConfig.allowPlace
+                && mayPlace()
                 && !world.isSolid(t)
                 && !world.isSolid(t.above())) {
             boolean baseBelow = false;

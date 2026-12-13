@@ -29,7 +29,6 @@ import net.magicterra.worlddriver.bot.rules.Move;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
-import net.magicterra.worlddriver.config.WorldConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
@@ -430,7 +429,7 @@ public final class StallDetectPhase {
                 && nav.pillar.recoverStallTicks
                         <= PILLAR_NORISE_GIVEUP // a no-rise pillar-trap (canopy/overhang) gives up → foot-search
                 // re-routes
-                && WorldConfig.allowPlace
+                && nav.mayPlace()
                 && nav.equipment.holdPillarBlock();
         // DEEP-PIT ESCAPE (last resort, see DEEP_PIT_ESCAPE_TICKS): a sheer pit DEEPER than the
         // recover cap leaves fellBelowRoute false (gap > cap) so only the foot-search runs, and in
@@ -447,7 +446,7 @@ public final class StallDetectPhase {
                 && nav.route.path().get(nav.route.step()).getY() > foot.getY()
                 && nav.route.path().get(nav.route.step()).getY() - foot.getY() > PILLAR_RECOVER_MAX_DY
                 && nav.progress.stepProg.noStepProgressTicks > DEEP_PIT_ESCAPE_TICKS
-                && WorldConfig.allowPlace
+                && nav.mayPlace()
                 && nav.equipment.holdPillarBlock();
         if ((fellBelowRoute || deepPitEscape) && p.onGround()) {
             if (nav.pillar.recoverLatch <= 0) {

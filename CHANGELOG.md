@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up, on air, carried by the corner of the ground beside the trunk's pit. The sneak held while centring kept the bot
   from stepping off that rim into the column until the climb timed out with no block set. The sneak is now held only
   over a solid block in the column, where it keeps the bot on its pillar.
+- **A walk told not to place no longer places to recover.** The pillar back up to a route the bot fell from, the
+  deep-pit escape and the block set when a jump falls short were gated on `allowPlace` alone. A felling's walk to a
+  drop stuck seven blocks up, planned without placing, set a block under itself again and again; the mine dug each
+  out and ended with the last one standing. They now also honour the walk's own no-place, as the recovery digs
+  honour its no-break. A `goto` with `route.place: never` is covered by the same check. The guards over the void still
+  place under `allowPlace` alone: they keep the bot alive.
 - **A mine turns the camera to the next block instead of jumping to it.** The dig's exact aim bypasses the camera
   slew so the crosshair is on the block when the dig starts, and between neighbours mined from one stand it turned
   70 to 170 degrees inside a tick, which a watcher saw as the game stuttering once a second. The camera now turns at
