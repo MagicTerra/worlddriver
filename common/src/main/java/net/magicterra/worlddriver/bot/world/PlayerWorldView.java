@@ -575,7 +575,9 @@ public final class PlayerWorldView implements StateWorldView {
     /**
      * Total count of placeable, non-falling blocks in the whole inventory, which both bodies' footing pickers reach,
      * narrowed to the walk's {@link #footing} — the placement budget (see {@link WorldView#placeableBlockCount}).
-     * Creative = unbounded.
+     * Unbounded in creative, which places without using the stack up, but only with a block to place: an empty-handed
+     * creative player places nothing, and counting it unbounded planned pillars the bot stood under, re-searching the
+     * same path every tick.
      */
     @Override
     public int placeableBlockCount() {
@@ -583,10 +585,8 @@ public final class PlayerWorldView implements StateWorldView {
         if (pl == null) {
             return 0;
         }
-        if (pl.isCreative()) {
-            return Integer.MAX_VALUE;
-        }
-        return BuildBlocks.placeableCount(pl.getInventory().items, footing);
+        int carried = BuildBlocks.placeableCount(pl.getInventory().items, footing);
+        return pl.isCreative() && carried > 0 ? Integer.MAX_VALUE : carried;
     }
 
     @Override

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-13
 
+- **A creative bot with no block climbs by digging, not by a pillar it cannot build.** Creative counted as carrying
+  unbounded blocks, so with an empty bag the plan still pillared up a two-block ledge; the pillar found nothing to put
+  in hand and dropped the plan, the next tick searched the same plan again, and the bot stood there, about twenty
+  searches a second, until a stall hop moved it. An exploration live lost over a minute to three such ledges.
+  Creative now counts as unbounded only while a placeable block is carried, as one stack never runs out there.
 - **A click on a list row out of view scrolls to it.** `mc.client.input.click` at a ref in a row of a vanilla list, or
   at the row, that was not wholly in view was refused as lying outside the screen or the list, and the caller had to
   turn the wheel and read the tree again until it showed. The list is now scrolled to centre the row, and the click

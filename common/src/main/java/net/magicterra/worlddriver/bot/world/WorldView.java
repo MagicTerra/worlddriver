@@ -133,8 +133,8 @@ public interface WorldView {
 
     /**
      * True when the bot may place a throwaway block this search — Baritone {@code allowPlace} gate. Implies placing is
-     * enabled <em>and</em> a placeable block is available (BlockItem in the hotbar, or creative). Default false so the
-     * headless view never bridges.
+     * enabled <em>and</em> a placeable block is in the inventory, in creative too. Default false so the headless view
+     * never bridges.
      */
     default boolean canPlace() {
         return false;
@@ -145,7 +145,7 @@ public interface WorldView {
      * Navigator compares a committed path's placement count against this and, if short, re-searches with placing off so
      * A* digs/routes around instead of bridging partway and stranding (check the block count before bridging, otherwise
      * dig). Default {@link Integer#MAX_VALUE} so a non-inventory view (headless tests) never triggers the budget
-     * reroute. Creative ≈ unbounded.
+     * reroute. Unbounded in creative while at least one placeable block is carried.
      */
     default int placeableBlockCount() {
         return Integer.MAX_VALUE;

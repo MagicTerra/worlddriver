@@ -219,10 +219,9 @@ public final class LevelWorldView implements StateWorldView {
         if (controller == null) {
             return 0;
         }
-        if (controller.isCreative()) {
-            return Integer.MAX_VALUE;
-        }
-        return BuildBlocks.placeableCount(controller.getInventory().items, footing);
+        int carried = BuildBlocks.placeableCount(controller.getInventory().items, footing);
+        // Creative places without using the stack up, but a block still has to be in the hand.
+        return controller.isCreative() && carried > 0 ? Integer.MAX_VALUE : carried;
     }
 
     @Override

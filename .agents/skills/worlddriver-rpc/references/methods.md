@@ -932,8 +932,8 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `pathfinderSwimAshoreHeadRoom` | `boolean` | `true` | Planner: a swimAshore or swimAshoreClimb under a ceiling also clears the cell two above the cell it leaves, so the body has head room to rise onto the bank. |
 | `allowBreak` | `boolean` | `true` | Baritone allowBreak; A* may MINE through walls / dig straight down to reach the goal (tool-aware cost folded into the move). Set false for a non-destructive goto/follow. |
 | `allowSwimEscapeBreak` | `boolean` | `true` | When STUCK IN WATER (flooded pit / high lake-or-ocean bank too tall to step out of), A* may mine the BANK blocks to climb ashore even with allowBreak off. Fires only at the water's edge so dry-land routes never tunnel. |
-| `allowPlace` | `boolean` | `true` | Baritone allowPlace; A* may PLACE a throwaway hotbar block to bridge a 1-block gap. Needs a BlockItem in the hotbar (or creative) |
-| `allowParkourPlace` | `boolean` | `false` | Baritone allowParkourPlace; A* may cross a 2-block gap with a sprint-jump onto a block placed mid-air (when the landing has a solid neighbour to place against). Faster than two sneak-bridges. Needs a BlockItem in the hotbar (or creative) |
+| `allowPlace` | `boolean` | `true` | Baritone allowPlace; A* may PLACE a throwaway hotbar block to bridge a 1-block gap. Needs a BlockItem in the inventory, in creative too, where one stack never runs out |
+| `allowParkourPlace` | `boolean` | `false` | Baritone allowParkourPlace; A* may cross a 2-block gap with a sprint-jump onto a block placed mid-air (when the landing has a solid neighbour to place against). Faster than two sneak-bridges. Needs a BlockItem in the inventory, in creative too |
 | `allowWaterBucketFall` | `boolean` | `false` | Baritone maxFallHeightBucket; A* may fall >3 blocks by placing a water bucket on the landing (MLG) then scooping it back. Needs a water bucket in the hotbar. Also arms the clutch, which catches any fall with the bucket, a player's too. |
 | `maxWaterBucketFall` | integer 4–256 | `20` | Tallest drop committed to with a water-bucket fall when allowWaterBucketFall is on. |
 | `avoidDanger` | `boolean` | `true` | Baritone avoidance; A* adds a soft cost to stand next to lava/fire so routes keep a 1-block buffer. Still threads a forced corridor. |
@@ -3083,9 +3083,9 @@ interface SettingValues {
     allowBreak?: boolean;
     /** When STUCK IN WATER (flooded pit / high lake-or-ocean bank too tall to step out of), A* may mine the BANK blocks to climb ashore even with allowBreak off. Fires only at the water's edge so dry-land routes never tunnel. @default true */
     allowSwimEscapeBreak?: boolean;
-    /** Baritone allowPlace; A* may PLACE a throwaway hotbar block to bridge a 1-block gap. Needs a BlockItem in the hotbar (or creative) @default true */
+    /** Baritone allowPlace; A* may PLACE a throwaway hotbar block to bridge a 1-block gap. Needs a BlockItem in the inventory, in creative too, where one stack never runs out @default true */
     allowPlace?: boolean;
-    /** Baritone allowParkourPlace; A* may cross a 2-block gap with a sprint-jump onto a block placed mid-air (when the landing has a solid neighbour to place against). Faster than two sneak-bridges. Needs a BlockItem in the hotbar (or creative) @default false */
+    /** Baritone allowParkourPlace; A* may cross a 2-block gap with a sprint-jump onto a block placed mid-air (when the landing has a solid neighbour to place against). Faster than two sneak-bridges. Needs a BlockItem in the inventory, in creative too @default false */
     allowParkourPlace?: boolean;
     /** Baritone maxFallHeightBucket; A* may fall >3 blocks by placing a water bucket on the landing (MLG) then scooping it back. Needs a water bucket in the hotbar. Also arms the clutch, which catches any fall with the bucket, a player's too. @default false */
     allowWaterBucketFall?: boolean;

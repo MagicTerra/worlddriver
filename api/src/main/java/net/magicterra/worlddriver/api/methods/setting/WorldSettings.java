@@ -29,13 +29,13 @@ public record WorldSettings(
         boolean allowSwimEscapeBreak,
 
         @Doc("Baritone allowPlace; A* may PLACE a throwaway hotbar block to bridge a 1-block gap. Needs a BlockItem "
-                + "in the hotbar (or creative)")
+                + "in the inventory, in creative too, where one stack never runs out")
         @Default("true")
         boolean allowPlace,
 
         @Doc("Baritone allowParkourPlace; A* may cross a 2-block gap with a sprint-jump onto a block placed mid-air "
                 + "(when the landing has a solid neighbour to place against). Faster than two sneak-bridges. Needs "
-                + "a BlockItem in the hotbar (or creative)")
+                + "a BlockItem in the inventory, in creative too")
         @Default("false")
         boolean allowParkourPlace,
 

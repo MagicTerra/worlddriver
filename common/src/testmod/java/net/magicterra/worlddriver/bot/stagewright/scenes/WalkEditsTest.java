@@ -15,6 +15,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,37 @@ class WalkEditsTest {
                         && feet.distManhattan(target) <= 2,
                 "the walk did not say it stopped short of a cell no body fits, at " + feet.toShortString() + ": "
                         + ended);
+    }
+
+    /**
+     * A creative bot with nothing in its bag climbs a ledge two blocks high by digging a stair into it, with breaking,
+     * placing and the hold on the last node on as a live game has them. Counted as holding unbounded blocks, it planned
+     * a pillar at the ledge's foot it had no block for, stood there re-searching the same path every tick, and was
+     * bounced off by the stall hops until one landed it somewhere else.
+     */
+    @Test
+    void emptyHandedCreativeClimbsWithoutAPillar(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game)
+                .set("navigatorDebug", false)
+                .set("allowBreak", true)
+                .set("allowPlace", true)
+                .set("navigatorHoldLastNodeUntilStanding", true);
+        plot.fill(-7, 0, -3, 7, 0, 3, Blocks.STONE);
+        plot.fill(-7, 1, -3, 7, 5, 3, Blocks.AIR);
+        plot.fill(0, 1, -3, 7, 2, 3, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot, -4, 1, 0);
+        game.onServer(s -> bot.player().setGameMode(GameType.CREATIVE));
+        BlockPos target = plot.at(4, 3, 0);
+        String id = game.onServer(s -> bot.goTo(Targets.block(target)).actionId());
+        game.await().within(300).as("the walk ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        BlockPos feet = game.onServer(s -> bot.player().blockPosition());
+        assertTrue(
+                ended instanceof Responses.Succeeded<Object> done
+                        && done.result() instanceof GotoContracts.Trip trip
+                        && trip.placed().isEmpty()
+                        && feet.equals(target),
+                "the walk did not climb the ledge without placing, at " + feet.toShortString() + ": " + ended);
     }
 
     /**
