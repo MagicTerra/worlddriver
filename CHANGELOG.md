@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **Below its band a mine neither digs nor fetches a drop.** The band of `mine.searchVerticalRadius` let through any
+  block touching one already mined, and in netherrack or stone every block does, so that bot had gone fourteen below
+  where it began. A block touching one mined is still followed up past the band, a trunk or a vein, but never down. A
+  drop whose landing lies below the band is not fetched: down a shaft, the pickup jumped the shaft's mouth and fell
+  in after it. A drop that leaves the search round its block while still lying in the world is logged as fallen out
+  of reach, not picked up.
 - **`mc.query` and the observe reads of a cell take the dimension to read.** `mc.query`, `mc.observe.map`,
   `mc.observe.scene` and `mc.observe.container` read the overworld whatever they were asked about, so a bot in the
   nether searched, mapped and looked for lava in the overworld under it, and `mc.query` refused `dimension` as an

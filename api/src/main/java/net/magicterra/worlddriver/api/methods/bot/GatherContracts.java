@@ -126,7 +126,8 @@ public final class GatherContracts {
             int quantity,
 
             @Doc("Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting, up and down of"
-                    + " where the mine began, past which only a block touching one already mined is followed.")
+                    + " where the mine began. Above it only a block touching one already mined is followed; below it"
+                    + " the mine neither digs nor fetches a drop.")
             @Default("16")
             @Range(min = 1, max = 64)
             int radius,

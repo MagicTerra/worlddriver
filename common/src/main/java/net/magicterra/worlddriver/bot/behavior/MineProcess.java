@@ -344,6 +344,11 @@ public final class MineProcess implements BotProcess, Navigating {
     /** Whether the drop being fetched was seen, so its disappearance means it was picked up. */
     private boolean ownDropSeen;
 
+    /**
+     * The drop being fetched as last seen: gone from the search but still in the world, it fell away, not into hands.
+     */
+    private ItemEntity ownDropItem;
+
     /** Game time the current target was chosen, and the time its dig began: for the per-block timing row. */
     private long targetChosenAt;
 
@@ -1284,7 +1289,7 @@ public final class MineProcess implements BotProcess, Navigating {
         // A retired drop is invisible to findOwnDrop, so a pickup left running would see it "gone" next tick and
         // report it picked up, taking its cell off the final sweep's trail.
         if (ownDropOrigin != null) {
-            endOwnDropPickup(false);
+            endOwnDropPickup("left on the ground", false);
         }
     }
 
@@ -1294,6 +1299,7 @@ public final class MineProcess implements BotProcess, Navigating {
         ownDropOrigin = cell;
         ownDropTicks = 0;
         ownDropSeen = false;
+        ownDropItem = null;
         nextTargetPeeked = false;
         collectItem = null;
         currentCollectGoal = null;
@@ -1302,19 +1308,17 @@ public final class MineProcess implements BotProcess, Navigating {
     }
 
     /**
-     * Stop fetching the last block's drop and go on: to the next block, or to the sweep once the quota is met. A drop
-     * that was picked up takes its cell off the sweep's trail, which would otherwise walk the bot back to it.
+     * Stop fetching the last block's drop, which {@code how} the drop ended, and go on: to the next block, or to the
+     * sweep once the quota is met. A drop {@code accountedFor}, picked up or fallen below the band, takes its cell off
+     * the sweep's trail, which would otherwise walk the bot back to it.
      */
-    private void endOwnDropPickup(boolean pickedUp) {
-        LOG.info(
-                "[mine] drop of {} {} after {}t",
-                CellText.of(ownDropOrigin),
-                pickedUp ? "picked up" : ownDropSeen ? "left on the ground" : "never seen",
-                ownDropTicks);
-        if (pickedUp) {
+    private void endOwnDropPickup(String how, boolean accountedFor) {
+        LOG.info("[mine] drop of {} {} after {}t", CellText.of(ownDropOrigin), how, ownDropTicks);
+        if (accountedFor) {
             recentBreaks.remove(ownDropOrigin);
         }
         ownDropOrigin = null;
+        ownDropItem = null;
         collectItem = null;
         currentCollectGoal = null;
         collectStuckTicks = 0;
@@ -1333,7 +1337,8 @@ public final class MineProcess implements BotProcess, Navigating {
         ownDropTicks++;
         BlockPos goal = findOwnDrop(lvl);
         if (goal == null) {
-            // Not seen yet: the client hears of the item a tick or two after the break. Seen and gone: picked up.
+            // Not seen yet: the client hears of the item a tick or two after the break. Seen and gone: picked up,
+            // unless the item is still in the world, fallen past the search round the broken cell.
             if (!ownDropSeen && ownDropTicks <= OWN_DROP_APPEAR_TICKS) {
                 a.commandMove(0f, 0f);
                 if (BehaviorConfig.mineHoldDigOnTheWay) {
@@ -1341,12 +1346,22 @@ public final class MineProcess implements BotProcess, Navigating {
                 }
                 return false;
             }
-            endOwnDropPickup(ownDropSeen);
+            if (ownDropSeen && !ownDropItem.isAlive()) {
+                endOwnDropPickup("picked up", true);
+            } else {
+                endOwnDropPickup(ownDropSeen ? "fell out of reach" : "never seen", false);
+            }
             return false;
         }
         ownDropSeen = true;
+        ownDropItem = collectItem;
+        // Fetched from below the band, a drop down a shaft had the bot jump the shaft's mouth and fall in after it.
+        if (belowBand(goal)) {
+            endOwnDropPickup("fell to " + CellText.of(goal) + ", below the mine's band", true);
+            return false;
+        }
         if (ownDropTicks > OWN_DROP_MAX_TICKS) {
-            endOwnDropPickup(false);
+            endOwnDropPickup("left on the ground", false);
             return false;
         }
         if (BehaviorConfig.mineCollectPickupReach) {
@@ -1712,8 +1727,8 @@ public final class MineProcess implements BotProcess, Navigating {
             double bestD2 = Double.MAX_VALUE;
             for (var it : items) {
                 BlockPos cell = dropCell(lvl, it);
-                if (unreachableDrops.contains(cell)) {
-                    continue; // the navigator already said no
+                if (unreachableDrops.contains(cell) || belowBand(cell)) {
+                    continue; // the navigator already said no, or the mine does not go there
                 }
                 double d2 = it.distanceToSqr(p);
                 if (d2 < bestD2) {
@@ -2303,10 +2318,12 @@ public final class MineProcess implements BotProcess, Navigating {
         if (startAnchor == null) {
             return false;
         }
-        // The vertical band is the start's, not the feet's: measured from the feet, each block mined at the top of the
-        // band raised the next search, and an ore run underground climbed to the surface at night. A block touching
-        // one already mined is the same trunk or vein, which the mine follows past the band.
-        if (Math.abs(bp.getY() - startAnchor.getY()) > BehaviorConfig.mineSearchVerticalRadius && !besideMined(bp)) {
+        // The band is the start's, not the feet's: from the feet, an ore run underground climbed to the surface. A
+        // block
+        // touching one already mined, a trunk or vein, is followed up past the band but never down: in netherrack every
+        // block touches one mined, and followed down, the mine dug the bot into the cave under it.
+        if (belowBand(bp)
+                || (bp.getY() - startAnchor.getY() > BehaviorConfig.mineSearchVerticalRadius && !besideMined(bp))) {
             return true;
         }
         if (BehaviorConfig.mineMaxDriftFromStart <= 0) {
@@ -2316,6 +2333,11 @@ public final class MineProcess implements BotProcess, Navigating {
         long hz = bp.getZ() - startAnchor.getZ();
         long cap = BehaviorConfig.mineMaxDriftFromStart;
         return hx * hx + hz * hz > cap * cap;
+    }
+
+    /** Whether {@code cell} lies below the band of where the mine began, where it neither digs nor fetches a drop. */
+    private boolean belowBand(BlockPos cell) {
+        return startAnchor != null && cell.getY() < startAnchor.getY() - BehaviorConfig.mineSearchVerticalRadius;
     }
 
     private boolean besideMined(BlockPos bp) {

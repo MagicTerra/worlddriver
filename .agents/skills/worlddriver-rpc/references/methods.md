@@ -2316,7 +2316,7 @@ interface MineParams {
     pos?: BlockPosition;
     /** How many blocks to break. */
     quantity?: number;
-    /** Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting, up and down of where the mine began, past which only a block touching one already mined is followed. */
+    /** Horizontal scan radius; the vertical one is the mine.searchVerticalRadius setting, up and down of where the mine began. Above it only a block touching one already mined is followed; below it the mine neither digs nor fetches a drop. */
     radius?: number;
     /** never: the walks to and between the blocks place nothing. */
     place?: PlacePolicy;
