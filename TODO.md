@@ -111,6 +111,12 @@ On an LDLib TextField (seen on a guild settings colour box), the tree's `value` 
 `typeText`, and Ctrl+A does not select all, so the only way to clear it is backspace. `replaceText` reaches vanilla
 text boxes only; replacing a walker's element needs a value hook on `ScreenTrees.Walker`.
 
+### `mc.bot.equip` cannot put a chosen piece of armour on
+
+Its `slots` takes only `offhand`, and `profile: best` picks the strongest armour, so a gold helmet worn against
+piglins over an iron one has no verb; a client reaches it only by using the held piece. Let `slots` name the four
+armour slots: `InteractContracts` (`mc.bot.equip`), `AutoEquip`.
+
 ### `mc.bot.mine` reports a protected cell and a slow one alike
 
 A dig a claim cancels and a dig too hard to finish both fail as `process_failed` "held the dig … for 200 ticks".
