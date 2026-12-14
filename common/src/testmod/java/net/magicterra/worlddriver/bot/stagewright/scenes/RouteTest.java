@@ -13,6 +13,7 @@ import net.magicterra.worlddriver.api.methods.debug.BotDebugContracts;
 import net.magicterra.worlddriver.api.methods.debug.DebugContracts;
 import net.magicterra.worlddriver.api.methods.observe.ObserveContracts;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
+import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Baseline;
 import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
@@ -269,6 +270,77 @@ class RouteTest {
                 "D: forbid mode reaches the goal in the wall's shadow (not best-effort) without exhausting the budget");
 
         walkAvoidRoute(game, bot, reporter, goal, avoid, cx, cz);
+    }
+
+    /**
+     * The same lane under two skeletons, with the sight rule's ray budget at its floor so every search spends it and
+     * reruns without the rule. The goto walks the rerun's route to the goal; what it may not do is end failed because
+     * the dropped rule's budget is spent. The flag the caller reads to learn the rule was dropped is asserted too, so
+     * the test cannot pass on a search that never spent the budget.
+     */
+    @Test
+    void gotoWalksTheRerunWhenTheSightBudgetIsSpent(
+            Game game, @Plot.Centered @Plot.Size(x = 64, y = 24, z = 24) Plot plot, TestReporter reporter) {
+        // The hold is the shipped default the baseline turns off; without it the walk spends its last node a block
+        // short
+        // and the goto reads as failed for a reason this test is not about.
+        Settings.pin(game).set("sightRaysPerSearch", 100).set("navigatorHoldLastNodeUntilStanding", true);
+        final int y = 0;
+        slab(plot, y, -3, 23, -6, 10);
+        plot.fill(2, y + 1, -1, 18, y + 3, -1, Blocks.STONE);
+        plot.fill(20, y + 1, 8, 20, y + 3, 8, Blocks.STONE);
+        plot.fill(4, y + 1, 8, 4, y + 3, 8, Blocks.STONE);
+        final List<BlockPos> towers = List.of(plot.at(20, y + 4, 8), plot.at(4, y + 4, 8));
+        BlockPos start = plot.at(0, y + 1, 0);
+        BlockPos goal = plot.at(20, y + 1, 0);
+
+        SceneBot bot = SceneBot.spawn(game, start);
+        game.runOnServer(s -> {
+            for (BlockPos t : towers) {
+                Mob skeleton = spawn(bot.level(), EntityType.SKELETON, t.getX() + 0.5, t.getY(), t.getZ() + 0.5);
+                skeleton.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); // in case the sun is up
+            }
+        });
+        whenIndexed(
+                game,
+                bot,
+                new AABB(towers.get(0)).minmax(new AABB(towers.get(1))).inflate(2),
+                2);
+
+        RouteContracts.Route avoid = Routes.plain()
+                .sight(RouteContracts.SightOf.RANGED, 32, Enforcement.AVOID)
+                .build();
+        final String id = bot.goTo(Targets.block(goal), avoid).actionId();
+        final boolean[] dropped = {false};
+        final int[] ticks = {0};
+        game.await().within(700).as("the walk ends").until(() -> {
+            ticks[0]++;
+            ControlContracts.BotStatus st = bot.status();
+            dropped[0] |= st.reflexes()
+                    .flatMap(ControlContracts.Reflexes::lastPath)
+                    .map(ControlContracts.PathStats::sightBudgetExhausted)
+                    .orElse(false);
+            return !st.busy() || ticks[0] >= 600;
+        });
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        Vec3 end = bot.onServer(ServerPlayer::position);
+        double gap = Math.hypot(end.x - (goal.getX() + 0.5), end.z - (goal.getZ() + 0.5));
+        reporter.publishEntry(
+                "walk",
+                String.format(
+                        Locale.ROOT,
+                        "%d ticks, budget spent=%s, ended %s, at %.1f,%.1f,%.1f, %.2f from the goal",
+                        ticks[0],
+                        dropped[0],
+                        ended,
+                        end.x,
+                        end.y,
+                        end.z,
+                        gap));
+        game.check(dropped[0], "A: a search spent the ray budget and reran without the sight rule");
+        game.check(ended instanceof Responses.Succeeded, "B: the goto succeeded: " + ended);
+        game.check(
+                gap <= 1.5, String.format(Locale.ROOT, "C: the bot walked to the goal: horizontal distance %.2f", gap));
     }
 
     /** How many cells of each path the skeleton can see, as {plain, hugged}. Server thread. */
