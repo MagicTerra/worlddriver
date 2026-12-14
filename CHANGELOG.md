@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-15
+
+- **A block placed by a use that turned toward it faces the way the player turned.** On the client's own player,
+  `mc.bot.useItem` with `lookAt` turned the view and clicked in the same moment, but a click on a block carries no
+  rotation, and the server heard of the turn only with the next tick's movement. A bed clicked onto the floor in front
+  of a bot that had walked in facing away was laid the old way, its head in the bot's own cell, and on waking the game
+  stood the bot on the bed's head with its own head in the block above, where it took suffocation damage. Any block
+  placed by the way its placer faces took the same stale facing: stairs, furnaces, chests, doors, pistons. The rotation
+  now goes to the server ahead of the click, as vanilla's use of an item in the air sends it, and so does every
+  placement a bot process makes on the client.
+
 ## 2026-12-14
 
 - **A turn round a solid corner is taken from inside the turn's cell.** The navigator held a node reached within 0.67

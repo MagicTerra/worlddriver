@@ -14,6 +14,7 @@ import net.magicterra.worlddriver.api.methods.shared.Responses.ImmediateResponse
 import net.magicterra.worlddriver.api.methods.shared.Responses.RefusalReason;
 import net.magicterra.worlddriver.api.methods.shared.Responses.Refused;
 import net.magicterra.worlddriver.application.UseReadings;
+import net.magicterra.worlddriver.game.body.BotInteract;
 import net.magicterra.worlddriver.game.body.ClientPlayerBody;
 import net.magicterra.worlddriver.game.body.Equipment;
 import net.magicterra.worlddriver.game.body.HandVerbs;
@@ -97,9 +98,11 @@ final class InteractionCommands {
         Direction face =
                 p.face().map(f -> Direction.byName(f.wireName())).orElseGet(() -> faceTowardEye(blockPos, player));
         Vec3 hit = HandVerbs.faceCentre(blockPos, face);
-        // So the server-side rotation matches the synthetic ray, which a modded server's checks may read.
+        // So the server-side rotation matches the synthetic ray: a placed block's facing and a modded server's checks
+        // read it.
         if (p.lookAt()) {
             HandVerbs.turn(player, HandVerbs.anglesTo(player.getEyePosition(), hit.x, hit.y, hit.z));
+            BotInteract.sendLook(mc, player);
         }
         player.setShiftKeyDown(false);
         ItemStack before = player.getItemInHand(hand).copy();
@@ -142,6 +145,7 @@ final class InteractionCommands {
         InteractionHand hand = HandWords.hand(p.hand());
         if (p.lookAt()) {
             HandVerbs.turn(player, HandVerbs.anglesAt(player, target));
+            BotInteract.sendLook(mc, player);
         }
         // The interact packets snapshot isShiftKeyDown, and sneak-gated interactions (a tamed horse's
         // inventory, an armour stand) need it held for exactly this call.

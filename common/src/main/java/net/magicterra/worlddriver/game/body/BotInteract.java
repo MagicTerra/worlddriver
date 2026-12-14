@@ -8,6 +8,7 @@ import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.game.observe.BuildBlocks;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,6 +16,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -337,6 +339,19 @@ public final class BotInteract {
         return !GameConfig.placeWaitsForUseDelay || mc.rightClickDelay <= 0;
     }
 
+    /**
+     * Tell the server where {@code p} looks now, ahead of a click on a block. That packet carries no rotation, and one
+     * set this tick otherwise reaches the server with the tick's movement, after the click: a bed placed right after a
+     * turn took the facing from before it and put its head in the player's own cell. Vanilla's use of an item in the
+     * air carries the rotation for the same reason.
+     */
+    public static void sendLook(Minecraft mc, LocalPlayer p) {
+        ClientPacketListener connection = mc.getConnection();
+        if (connection != null) {
+            connection.send(new ServerboundMovePlayerPacket.Rot(p.getYRot(), p.getXRot(), p.onGround()));
+        }
+    }
+
     /** Log the first refused place on each face, so a streak of refusals costs one row. */
     private static void notePlaceRefusal(BlockPos clickBlock, Direction face, BlockHitResult hit) {
         String key = clickBlock.toShortString() + " " + face;
@@ -366,6 +381,7 @@ public final class BotInteract {
         // Read before the click: a stack emptied by it answers air.
         Item heldItem = held.getItem();
         boolean replaceable = p.level().getBlockState(clickBlock).canBeReplaced();
+        sendLook(mc, p);
         InteractionResult r = mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, hit);
         if (r.consumesAction()) {
             p.swing(InteractionHand.MAIN_HAND);
