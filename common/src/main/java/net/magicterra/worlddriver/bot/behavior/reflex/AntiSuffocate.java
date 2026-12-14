@@ -74,6 +74,9 @@ public final class AntiSuffocate {
      */
     private BlockPos trackedHead;
 
+    /** Breaking a block only the client has brings it back, so the eye's block is asked for again first. */
+    private final EyeBlockResync eyeBlock = new EyeBlockResync("antiSuffocate");
+
     /**
      * Takes over to break a suffocating head block this tick.
      *
@@ -124,6 +127,7 @@ public final class AntiSuffocate {
             trackedHead = head;
         }
 
+        eyeBlock.blockAtEye(p, blocks);
         body.equipment().ifPresent(h -> h.selectTool(head));
         body.aimAtBlock(head);
         // Driven on the exact cell, never through the crosshair: the eye origin sits INSIDE

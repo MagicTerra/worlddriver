@@ -292,13 +292,6 @@ About one elytra-course flight in twenty crosses the fourth ring seven blocks hi
 thirty ticks late. The via leg relights a rocket on the eighteen-block dive, and the lookahead's held pitch
 picks 11 degrees over 25 by under a point. Lighting no rocket on the dive missed the ring nearly every time.
 
-### A block only the client has, at the eye, stops a stair
-
-With such a block in the player's head cell and no room to crawl, the eye is inside it: a stair's digs are refused
-until the carve times out, and digging the block only brings it back when the server acknowledges the break, since the
-client restores what it last knew. A use-click on the cell makes the server resend it. `ClientEscapeTest`'s crawl
-scene with a second client-only block in the feet cell reproduces it.
-
 ### A skipped climb node can leave a block to place where the body stands
 
 `ProgressPhase`'s `passed` re-sync skips a waypoint one block up whenever the next node, also one up, is

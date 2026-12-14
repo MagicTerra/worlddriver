@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A stair gets past a block only the client has around the eye.** A client can hold a block the server does not
+  have, and breaking it only brings it back when the server answers the break. With the eye inside such a block no
+  aim reaches anything else, so `mc.bot.escape` swung at its next cell until the carve timed out, and `antiSuffocate`
+  dug the same block forever. Both now right-click the eye's block once, which makes the server send it and the cell
+  under it again, and the stair digs the eye's block before its own cells. The click is skipped when the held item
+  would place or pour something, or when the block opens a menu.
+
 - **`mc.bot.escape` cuts its stair in the order the crosshair reaches the cells.** On a client player a dig lands only
   on the block under the crosshair, and a climb opened the cell over the next tread before the one below it, which
   hides it from the eye: every climb through solid rock swung at that cell until the carve timed out. A descent did

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.magicterra.worlddriver.bot.behavior.reflex.EyeBlockResync;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -91,6 +92,8 @@ public final class DescendProcess implements BotProcess {
     private int stepsAtLastPick = -1;
 
     private float startHp = -1f;
+
+    private final EyeBlockResync eyeBlock = new EyeBlockResync("descend");
 
     private String failure;
 
@@ -372,8 +375,10 @@ public final class DescendProcess implements BotProcess {
         BlockPos aboveCell = b.above();
         BlockPos c = b.below();
         // Top-down so falling gravel above can't refill a just-cleared cell, as far as the eye reaches each in turn.
-        BlockPos target =
-                blocks.firstToBreak(w::isSolid, strideDrop > 0 ? List.of(aboveCell, b, c) : List.of(aboveCell, b));
+        BlockPos atEye = eyeBlock.blockAtEye(p, blocks);
+        BlockPos target = atEye != null
+                ? atEye
+                : blocks.firstToBreak(w::isSolid, strideDrop > 0 ? List.of(aboveCell, b, c) : List.of(aboveCell, b));
         if (target == null) {
             dbg("CARVE clear dir={} → STEP_DOWN", dir);
             phase = Phase.STEP_DOWN;
