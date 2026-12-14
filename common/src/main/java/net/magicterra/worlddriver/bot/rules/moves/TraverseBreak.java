@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
  * {@code MovementTraverse} with a non-empty {@code toBreak}. The destination must already have a solid, safe floor (we
  * tunnel <em>through</em> walls, we don't build the ground under them — {@link BridgePlace} does that). At least one
  * cell must actually need breaking, otherwise a plain {@link Walk} is cheaper and A* should use it. Cost = walk + Σ
- * break time.
+ * break time. It never breaks a cell with water over or beside it ({@link Move#letsWaterIn}).
  */
 public final class TraverseBreak extends Move {
     /** Walks sideways, breaking any block in the way. */
@@ -41,7 +41,7 @@ public final class TraverseBreak extends Move {
         // Destination foot cell.
         if (w.isSolid(to)) {
             double c = w.breakCost(to, from);
-            if (Double.isInfinite(c)) {
+            if (Double.isInfinite(c) || letsWaterIn(w, to, from)) {
                 return null;
             }
             bc += c;
@@ -52,7 +52,7 @@ public final class TraverseBreak extends Move {
         // Destination head cell.
         if (w.isSolid(head)) {
             double c = w.breakCost(head, from);
-            if (Double.isInfinite(c)) {
+            if (Double.isInfinite(c) || letsWaterIn(w, head, from)) {
                 return null;
             }
             bc += c;

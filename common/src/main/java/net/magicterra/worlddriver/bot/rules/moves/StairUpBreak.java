@@ -21,6 +21,9 @@ import net.minecraft.core.BlockPos;
  * <p>Gated on {@link WorldConfig#allowBreak} (like {@link TraverseBreak}) and must break at least one cell — otherwise
  * a plain {@link StepUp} is cheaper and A* uses that, so dry walkable routes are untouched. Cost = step + Σ break time,
  * so A* only stairs-up when there's no cheaper exit (exactly the pit case).
+ *
+ * <p>It never breaks a cell with water over or beside it ({@link Move#letsWaterIn}): a stair cut into an aquifer fills
+ * from the top and drowns the bot climbing it.
  */
 public final class StairUpBreak extends Move {
     /**
@@ -73,7 +76,7 @@ public final class StairUpBreak extends Move {
         BlockPos srcUp2 = from.offset(0, 2, 0);
         if (w.isSolid(srcUp2)) {
             double c = w.breakCost(srcUp2, from);
-            if (Double.isInfinite(c)) {
+            if (Double.isInfinite(c) || letsWaterIn(w, srcUp2, from)) {
                 return null;
             }
             bc += c;
@@ -84,7 +87,7 @@ public final class StairUpBreak extends Move {
         // Destination foot cell — break it if it's a solid wall block.
         if (w.isSolid(to)) {
             double c = w.breakCost(to, from);
-            if (Double.isInfinite(c)) {
+            if (Double.isInfinite(c) || letsWaterIn(w, to, from)) {
                 return null;
             }
             bc += c;
@@ -95,7 +98,7 @@ public final class StairUpBreak extends Move {
         // Destination head cell — clearance for the 2-tall hitbox at the new level.
         if (w.isSolid(head)) {
             double c = w.breakCost(head, from);
-            if (Double.isInfinite(c)) {
+            if (Double.isInfinite(c) || letsWaterIn(w, head, from)) {
                 return null;
             }
             bc += c;

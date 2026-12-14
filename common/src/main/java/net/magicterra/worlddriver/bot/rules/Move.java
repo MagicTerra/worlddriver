@@ -398,6 +398,26 @@ public abstract class Move {
     }
 
     /**
+     * Whether breaking {@code cell} from {@code from} opens it to water: water over it or beside it pours into the cell
+     * and on down the passage being dug, and a stair cut into an aquifer fills from the top. A dry break move leaves
+     * such a cell alone, as {@link net.magicterra.worlddriver.bot.rules.moves.DownBreak} does. Water in the bot's own
+     * two cells does not count: the bot is already standing in it.
+     */
+    public static boolean letsWaterIn(WorldView w, BlockPos cell, BlockPos from) {
+        BlockPos head = from.offset(0, 1, 0);
+        if (w.isWater(cell.offset(0, 1, 0)) && !cell.offset(0, 1, 0).equals(from)) {
+            return true;
+        }
+        for (int[] c : CARDINAL) {
+            BlockPos side = cell.offset(c[0], 0, c[1]);
+            if (w.isWater(side) && !side.equals(from) && !side.equals(head)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The whole falling path of a step-off-a-ledge move: every level from the launch lip down to {@code drop} below is
      * clear at foot AND head in the destination column, and the launch cell itself has head clearance to step off with.
      * An overhang at any one level wedges the bot even when the foot column is clear all the way down.

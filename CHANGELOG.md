@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of floating against it on a held jump at a speed of zero. A swim that closes less than 0.1 blocks on its goal
   in 20 ticks gives that goal up for the rest of the episode and takes the next route, or the lid. A body whose eyes
   are already in air no longer breaks the lid over it: that lid can be what holds water out of the gap it breathes in.
+- **A stair up or a tunnel no longer digs into water.** `stairUpBreak` and `traverseBreak` broke cells with water over
+  or beside them, so a stair cut into an aquifer filled from the top and drowned the bot on it. They now leave such a
+  cell alone, as the dig straight down already did; water in the bot's own two cells does not count.
 - **A bunker or a stair down breaks the grass over its first cell.** Short grass in the cell over the block to dig
   holds a client player's crosshair, and a client digs only what the crosshair is on, so `mc.bot.bunker` swung at
   nothing until its timeout and blamed the block below, and a stair down from grassy ground timed out the same way.

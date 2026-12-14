@@ -435,7 +435,9 @@ allowed to consider, not merely what the navigator does afterwards.
 
 **`allowBreak` is on by default.** With it on, A\* may plan an edge that mines through a
 wall or digs straight down to reach the goal, and the cost of doing so — tool-aware, so a
-pickaxe through stone is cheaper than a fist — is folded into that move's price. Turning it
+pickaxe through stone is cheaper than a fist — is folded into that move's price. It never
+plans to dig a cell with water over or beside it, because the water pours into the passage
+being dug; water the bot is already standing in does not count. Turning it
 off gives you a non-destructive `goto` or `follow`: the search will route around instead,
 and will report no path where the only way through was to dig.
 
