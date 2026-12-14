@@ -202,7 +202,7 @@ public final class BotBrain {
         // Reflex chains outrank the user task (see Priorities); registration
         // order is irrelevant, selection is purely by per-tick priority.
         scheduler.register(new PanicChain(combatChain::handlesCreepers)); // 1000 — creeper blast
-        scheduler.register(new DodgeChain(combatChain::escapesLitCreeper)); // 900  — incoming projectile
+        scheduler.register(new DodgeChain(combatChain::escapesLitCreeper, autoShield::raised)); // 900 — projectile
         // Active-process drowning escape (gap#76, live death #25): mine dug into
         // water and kept digging through seven drown hits — the idle-only gap#70
         // float never runs under a process and AutoSwim's in-process jump backstop

@@ -19,7 +19,8 @@ public record ArbitrationSettings(
                 "Run from a creeper about to blow up, and sidestep incoming projectiles. A lit creeper too close to outrun "
                         + "is braced against behind a shield in the offhand instead. While a fight has a target, its own "
                         + "creeper escape (combatCreeperEscape) deals with creepers, and no sidestep takes the bot from it "
-                        + "while a creeper is lit.")
+                        + "while a creeper is lit. A sidestep is taken only into a cell with room to stand in, and never "
+                        + "while autoShield holds a shield up: turned sideways, the shield blocks nothing.")
         @Default("false")
         boolean autoDodge,
 

@@ -6,6 +6,7 @@ import net.magicterra.worlddriver.bot.world.ThreatScanner;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.game.body.Body;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,15 +19,26 @@ import net.minecraft.world.phys.Vec3;
  * <p>Stands aside while a fight escapes a lit creeper, for the reason PanicChain outranks it: the blast is the bigger
  * threat. Taking the body from a fight braced behind its shield dropped the fight, and the run from the creeper that
  * took over turned the body's back to the blast with too little fuse left to clear it.
+ *
+ * <p>Stands aside too while the shield reflex holds a shield up, and where neither side has room to step into. A
+ * sidestep turns the body square to the projectile, so a raised shield faces away from it; in a tunnel one block wide a
+ * recorded run took every fireball a blaze shot that way, shield up, and turned into the wall each time.
  */
 public final class DodgeChain implements Chain {
 
     /** Whether a fight is braced against a lit creeper or running from it now. */
     private final BooleanSupplier fightEscapesLitCreeper;
 
-    /** Creates the chain; {@code fightEscapesLitCreeper} says when a fight is escaping a lit creeper. */
-    public DodgeChain(BooleanSupplier fightEscapesLitCreeper) {
+    /** Whether the shield reflex holds a shield up this tick. */
+    private final BooleanSupplier shieldUp;
+
+    /**
+     * Creates the chain; {@code fightEscapesLitCreeper} says when a fight is escaping a lit creeper, {@code shieldUp}
+     * when the shield reflex holds a shield up.
+     */
+    public DodgeChain(BooleanSupplier fightEscapesLitCreeper, BooleanSupplier shieldUp) {
         this.fightEscapesLitCreeper = fightEscapesLitCreeper;
+        this.shieldUp = shieldUp;
     }
 
     @Override
@@ -37,10 +49,14 @@ public final class DodgeChain implements Chain {
     @Override
     public float priority(Body body, WorldView w, BotState st) {
         LivingEntity p = body == null ? null : body.entity();
-        if (!ArbitrationConfig.autoDodge || p == null || fightEscapesLitCreeper.getAsBoolean()) {
+        if (!ArbitrationConfig.autoDodge
+                || p == null
+                || fightEscapesLitCreeper.getAsBoolean()
+                || shieldUp.getAsBoolean()) {
             return 0f;
         }
-        return imminent(p, st) != null ? Priorities.DODGE : 0f;
+        ThreatScanner.Incoming in = imminent(p, st);
+        return in != null && sidestep(p, w, in) != null ? Priorities.DODGE : 0f;
     }
 
     @Override
@@ -50,20 +66,39 @@ public final class DodgeChain implements Chain {
             return;
         }
         ThreatScanner.Incoming in = imminent(p, st);
-        if (in == null) {
+        Vec3 side = in == null ? null : sidestep(p, w, in);
+        if (side == null) {
             return;
         }
-        // Perpendicular to the projectile's horizontal velocity (rotate 90° in XZ).
-        Vec3 v = in.vel();
-        double px = -v.z;
-        double pz = v.x;
-        double len = Math.sqrt(px * px + pz * pz);
-        if (len > 1.0e-6) {
-            p.setYRot((float) (Math.toDegrees(Math.atan2(pz, px)) - 90.0));
-            p.setXRot(0f);
-        }
+        p.setYRot((float) (Math.toDegrees(Math.atan2(side.z, side.x)) - 90.0));
+        p.setXRot(0f);
         body.commandForward(1f);
         body.commandSprint(true);
+    }
+
+    /**
+     * The way to step out of {@code in}'s line: square to its horizontal flight, to the side with a cell to stand in a
+     * block off; straight ahead for one coming down from above. Null where there is no such cell.
+     */
+    private static Vec3 sidestep(LivingEntity p, WorldView w, ThreatScanner.Incoming in) {
+        Vec3 v = in.vel();
+        double len = Math.hypot(v.x, v.z);
+        if (len <= 1.0e-6) {
+            Vec3 ahead = Vec3.directionFromRotation(0f, p.getYRot());
+            return roomAt(p, w, ahead) ? ahead : null;
+        }
+        Vec3 left = new Vec3(-v.z / len, 0, v.x / len);
+        if (roomAt(p, w, left)) {
+            return left;
+        }
+        Vec3 right = left.scale(-1);
+        return roomAt(p, w, right) ? right : null;
+    }
+
+    /** Whether the cell a block from the body along {@code dir} is open at the feet and head, on a floor. */
+    private static boolean roomAt(LivingEntity p, WorldView w, Vec3 dir) {
+        BlockPos cell = BlockPos.containing(p.getX() + dir.x, p.getY() + 0.01, p.getZ() + dir.z);
+        return w.isPassable(cell) && w.isPassable(cell.above()) && w.isSolid(cell.below());
     }
 
     @Override

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   into the same early turn, and the hop meant to free it went backward, out of a hole at the blazes shooting it. Where
   the inside corner of a turn is solid, the node now counts as reached only once the body is clear of the incoming row;
   an open corner is cut as before.
+- **A sidestep no longer turns a raised shield away from what it blocks.** A dodge turns the body square to the
+  projectile, so with the shield up it faced away from it, and it always stepped to the same side: in a tunnel one
+  block wide every fireball a blaze shot took the body, turned it into the wall, and hit. The dodge now stands aside
+  while `autoShield` holds a shield up, which faces arrows and fireballs alike, and steps only to a side with room to
+  stand in, the other side if the first has none.
 - **Nuggets on hand are crafted into ingots.** A recipe plan skipped every storage pair, nuggets and ingot or ingot
   and block, so that a raw material would not show up as craftable from its other form; but every crafting recipe for
   an ingot is one of them, so a bot with 56 gold nuggets was told it was missing the five ingots of a golden helmet.

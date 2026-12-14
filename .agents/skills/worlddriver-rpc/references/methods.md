@@ -619,7 +619,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `paused` | `boolean` |  | True halts all bot processes (keys released); false resumes. |
 | `autoRespawn` | `boolean` | `false` | Click Respawn on DeathScreen automatically. |
 | `autoTotem` | `boolean` | `false` | Keep a totem of undying in the offhand. |
-| `autoShield` | `boolean` | `false` | Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises |
+| `autoShield` | `boolean` | `false` | Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises, and facing an arrow or fireball coming at the player |
 | `autoHeal` | `boolean` | `false` | Eat/use a healing item when HP below healHpThreshold. |
 | `autoEquip` | `boolean` | `false` | Equip best armor/weapon when a fight starts. |
 | `equipDurabilityThreshold` | number 0–1 | `0.1` | Remaining-durability fraction below which mc.bot.equip reports an item in lowDurability. |
@@ -641,7 +641,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `undrivableMobs` | `string[]` | `[]` | Entity type ids the bot stack never takes over: an order naming entity:<uuid> of one, or /worlddriver mob on one, is refused. Whole-list replace; [] clears. |
 | `debugFly` | `boolean` |  |  |
 | `bunkerDepth` | integer 1–5 | `2` | Blocks to dig straight down before sealing. |
-| `autoDodge` | `boolean` | `false` | Run from a creeper about to blow up, and sidestep incoming projectiles. A lit creeper too close to outrun is braced against behind a shield in the offhand instead. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers, and no sidestep takes the bot from it while a creeper is lit. |
+| `autoDodge` | `boolean` | `false` | Run from a creeper about to blow up, and sidestep incoming projectiles. A lit creeper too close to outrun is braced against behind a shield in the offhand instead. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers, and no sidestep takes the bot from it while a creeper is lit. A sidestep is taken only into a cell with room to stand in, and never while autoShield holds a shield up: turned sideways, the shield blocks nothing. |
 | `creeperKeepDistance` | number 1–16 | `3.5` | A swelling creeper this close makes the bot sprint away. |
 | `projectileDodgeRadius` | number 1–32 | `12.0` | An incoming projectile predicted to hit within this triggers a sidestep. |
 | `autoDrownEscape` | `boolean` | `false` | ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) |
@@ -2479,7 +2479,7 @@ interface SettingValues {
     autoRespawn?: boolean;
     /** Keep a totem of undying in the offhand. @default false */
     autoTotem?: boolean;
-    /** Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises @default false */
+    /** Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises, and facing an arrow or fireball coming at the player @default false */
     autoShield?: boolean;
     /** Eat/use a healing item when HP below healHpThreshold. @default false */
     autoHeal?: boolean;
@@ -2522,7 +2522,7 @@ interface SettingValues {
     debugFly?: boolean;
     /** Blocks to dig straight down before sealing. @default 2 */
     bunkerDepth?: number;
-    /** Run from a creeper about to blow up, and sidestep incoming projectiles. A lit creeper too close to outrun is braced against behind a shield in the offhand instead. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers, and no sidestep takes the bot from it while a creeper is lit. @default false */
+    /** Run from a creeper about to blow up, and sidestep incoming projectiles. A lit creeper too close to outrun is braced against behind a shield in the offhand instead. While a fight has a target, its own creeper escape (combatCreeperEscape) deals with creepers, and no sidestep takes the bot from it while a creeper is lit. A sidestep is taken only into a cell with room to stand in, and never while autoShield holds a shield up: turned sideways, the shield blocks nothing. @default false */
     autoDodge?: boolean;
     /** A swelling creeper this close makes the bot sprint away. @default 3.5 */
     creeperKeepDistance?: number;

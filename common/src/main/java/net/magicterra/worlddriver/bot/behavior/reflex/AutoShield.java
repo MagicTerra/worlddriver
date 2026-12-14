@@ -102,6 +102,11 @@ public final class AutoShield {
         raising = true;
     }
 
+    /** Whether this reflex holds the shield up: engaged this tick, and not released since. */
+    public boolean raised() {
+        return raising;
+    }
+
     /** Lowers the shield if this reflex raised it. */
     public void release(Body body) {
         if (raising) {

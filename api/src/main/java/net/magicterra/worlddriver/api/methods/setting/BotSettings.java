@@ -28,7 +28,8 @@ public record BotSettings(
         boolean autoTotem,
 
         @Doc("Raise a shield against melee/projectiles when threatened (needs a shield): as soon as a mob draws a bow"
-                + " or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises")
+                + " or holds a loaded crossbow at the player, since a shield blocks only five ticks after it rises, and"
+                + " facing an arrow or fireball coming at the player")
         @Default("false")
         boolean autoShield,
 
