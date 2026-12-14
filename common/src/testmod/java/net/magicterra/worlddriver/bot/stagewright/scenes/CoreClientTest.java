@@ -26,7 +26,10 @@ import net.magicterra.worlddriver.testcontent.TestList;
 import net.magicterra.worlddriver.testcontent.TestPanel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -277,6 +280,57 @@ class CoreClientTest {
                     .within(40)
                     .as("closing the panel closes the chest's menu on the server too")
                     .until(() -> player.onServer(p -> p.containerMenu == p.inventoryMenu));
+        } finally {
+            call(client, MC_CLIENT_SCREEN_CLOSE, Map.of());
+        }
+    }
+
+    /**
+     * {@code mc.client.screen.close} on the player's own inventory puts the stack on the cursor back, as Esc does. The
+     * server's inventory menu is never stale, so a close it does not hear keeps the stack on its cursor for good, out
+     * of every slot. On the way the inventory key goes to the bindings under the open screen, as a caller forcing route
+     * {@code keybind} sends it: the click it leaves must not fire once the screen closes and open the inventory again.
+     */
+    @Test
+    void clientCloseGivesBackWhatTheCursorCarries(Game game, Client client, Player player) {
+        survival(game, client, player);
+        game.afterTest(s -> player.runOnServer(p -> {
+            p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            p.getInventory().items.replaceAll(stack -> stack.is(Items.IRON_HELMET) ? ItemStack.EMPTY : stack);
+            p.inventoryMenu.setCarried(ItemStack.EMPTY);
+        }));
+        player.runOnServer(p -> p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)));
+        try {
+            call(client, MC_CLIENT_INPUT_KEYBIND, Map.of(NAME, KEY_INVENTORY));
+            until(
+                    game,
+                    client,
+                    MC_CLIENT_SCREEN_INFO,
+                    Map.of(),
+                    i -> INVENTORY_SCREEN.equals(i.get(TYPE)),
+                    100,
+                    "the inventory opens");
+            Map<String, Object> picked = call(client, "mc.client.input.slotClick", Map.of("slot", 5));
+            game.check(() -> assertEquals(DONE, picked.get(OUTCOME), "the helmet slot took the click: " + picked));
+            game.await()
+                    .within(40)
+                    .as("the server's cursor carries the helmet")
+                    .until(() ->
+                            player.onServer(p -> p.inventoryMenu.getCarried().is(Items.IRON_HELMET)));
+
+            Map<String, Object> pressed = call(client, MC_CLIENT_INPUT_KEY, Map.of(KEY, "E", ROUTE, "keybind"));
+            game.check(() -> assertEquals(INVENTORY_SCREEN, pressed.get("screenAfter"), "the screen never saw it"));
+            call(client, MC_CLIENT_SCREEN_CLOSE, Map.of());
+            game.await()
+                    .within(40)
+                    .as("the server puts the helmet back off the cursor")
+                    .until(() ->
+                            player.onServer(p -> p.inventoryMenu.getCarried().isEmpty()
+                                    && p.getInventory().countItem(Items.IRON_HELMET) == 1));
+            game.ticks(10);
+            Map<String, Object> after = call(client, MC_CLIENT_SCREEN_INFO, Map.of());
+            game.check(() -> assertEquals(
+                    false, after.get("hasScreen"), "the inventory key's click opened a screen again: " + after));
         } finally {
             call(client, MC_CLIENT_SCREEN_CLOSE, Map.of());
         }
