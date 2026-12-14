@@ -3,11 +3,13 @@ package net.magicterra.worlddriver.bot.stagewright.scenes;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.magicterra.stagewright.test.Client;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Player;
@@ -17,6 +19,7 @@ import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
+import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Baseline;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
@@ -29,14 +32,18 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -64,6 +71,15 @@ class ClientThreatReflexTest {
 
     /** Long enough for six or seven arrows on normal difficulty. */
     private static final int SKELETON_TICKS = 300;
+
+    /** Fireballs shot into the tunnel's corner, one at a time. */
+    private static final int FIREBALLS = 4;
+
+    /** Long enough for a fireball to reach the corner and the shield's hold after it to lapse. */
+    private static final int FIREBALL_GAP_TICKS = 40;
+
+    /** A walk of five blocks takes about thirty ticks; this many is a stall. */
+    private static final int BLAZE_WALK_TICKS = 200;
 
     /** Horizontal travel that counts as the body having started to move. */
     private static final double MOVED = 0.25;
@@ -286,6 +302,201 @@ class ClientThreatReflexTest {
         game.check(
                 shotAndHit[1] <= 1,
                 "with autoShield on the skeleton hit with " + shotAndHit[1] + " of " + shotAndHit[0] + " arrows");
+    }
+
+    @Test
+    void clientFireballsBurnAPlayerWithoutAShieldInATunnelCorner(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 32, y = 16, z = 16) Plot plot,
+            TestReporter reporter) {
+        FireWatch shots = fireballs(game, client, player, plot, reporter, false);
+        game.check(
+                shots.hits * 2 > shots.seen.size(),
+                "staging: the fireballs hit a player with neither shield nor sidestep " + shots.hits + " times of "
+                        + shots.seen.size());
+    }
+
+    /**
+     * {@code AutoShield} against a blaze's fireballs coming through a hole into a tunnel's corner, {@code autoDodge}
+     * on: a sidestep from the corner runs into its wall. In a recorded run the shield blocked none of them, as a dodge
+     * took the body for each one and turned it sideways to it.
+     */
+    @Test
+    void clientAutoShieldBlocksFireballsInATunnelCorner(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 32, y = 16, z = 16) Plot plot,
+            TestReporter reporter) {
+        FireWatch shots = fireballs(game, client, player, plot, reporter, true);
+        game.check(
+                shots.hits == 0,
+                "with autoShield on the fireballs hit " + shots.hits + " times of " + shots.seen.size() + ", the shield"
+                        + " blocking " + shots.blocking + " ticks");
+    }
+
+    /**
+     * The walk east out of the corner, the shield up against a blaze at the hole's mouth. From where a recorded run
+     * stood, against the corner's east wall and a little short of the tunnel's row, the navigator read the tunnel's
+     * first cell as reached, drove at the next node down the tunnel into the corner's east wall, and stood there forty
+     * seconds while blazes shot it; the hop that was to free it went west, at the blazes.
+     */
+    @Test
+    void clientShieldedPlayerWalksOutOfATunnelCorner(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 32, y = 16, z = 16) Plot plot,
+            TestReporter reporter) {
+        BlockPos corner = tunnelCorner(plot);
+        BlockPos goal = plot.at(5, 1, 0);
+        ClientRig rig = threatened(game, client, player, corner, true);
+        rig.onServer(p -> {
+            p.teleportTo(p.serverLevel(), corner.getX() + 0.70, corner.getY(), corner.getZ() + 0.13, Set.of(), 90f, 0f);
+            return null;
+        });
+        Blaze blaze = stillBlaze(game, plot.at(-2, 1, 1));
+        FireWatch watch = new FireWatch(player.onServer(p -> p), blaze, plot);
+        rig.sync(20, 0, t -> watch.tick(game));
+        ClientRig.End end = rig.goTo(Targets.block(goal), BLAZE_WALK_TICKS, t -> watch.tick(game));
+        double off = rig.flatDistance(goal);
+        double west = corner.getX() - watch.westmost;
+        reporter.publishEntry("corner.walkTicks", String.valueOf(end.ticks()));
+        reporter.publishEntry("corner.offGoal", fmt(off));
+        reporter.publishEntry("corner.westOfCorner", fmt(west));
+        reporter.publishEntry("corner.blockingTicks", String.valueOf(watch.blocking));
+        game.check(
+                end.ended() && off < 1.0,
+                "the walk out of the corner did not reach the tunnel's cell five east in " + end.ticks() + " ticks: "
+                        + rig.where());
+        game.check(west <= 0, "the player went " + fmt(west) + " west of the corner, out of the hole at the blaze");
+    }
+
+    /** The fireballs of one blaze and the player as the server's copy has them, read once a tick. */
+    private static final class FireWatch {
+        private final ServerPlayer sp;
+
+        private final Blaze blaze;
+
+        private final AABB box;
+
+        private final Set<Integer> seen = new HashSet<>();
+
+        private int hits;
+
+        private int blocking;
+
+        private float lastHealth;
+
+        private double westmost = Double.MAX_VALUE;
+
+        FireWatch(ServerPlayer sp, Blaze blaze, Plot plot) {
+            this.sp = sp;
+            this.blaze = blaze;
+            this.box =
+                    new AABB(plot.at(-12, -3, -4).getCenter(), plot.at(10, 6, 6).getCenter()).inflate(2);
+            this.lastHealth = sp.getHealth();
+        }
+
+        void tick(Game game) {
+            game.runOnServer(s -> {
+                for (SmallFireball f :
+                        sp.serverLevel().getEntitiesOfClass(SmallFireball.class, box, f -> f.getOwner() == blaze)) {
+                    seen.add(f.getId());
+                }
+                blocking += sp.isBlocking() ? 1 : 0;
+                float health = sp.getHealth();
+                DamageSource source = sp.getLastDamageSource();
+                if (health < lastHealth - 0.01f && source != null && source.is(DamageTypes.FIREBALL)) {
+                    hits++;
+                }
+                lastHealth = health;
+                westmost = Math.min(westmost, sp.getX());
+            });
+        }
+    }
+
+    /**
+     * The corner of a netherrack tunnel one block wide and two high, as a long run dug it: the tunnel runs east, its
+     * corner is the cell one south of its west end, and a hole west of the corner opens on a room three blocks lower,
+     * where blazes are. The corner's cell.
+     */
+    private static BlockPos tunnelCorner(Plot plot) {
+        plot.fill(-12, -3, -4, 10, 6, 6, Blocks.NETHERRACK);
+        plot.fill(-9, -2, -3, -2, 5, 5, Blocks.AIR); // the room, its floor three under the tunnel's
+        plot.fill(0, 1, 0, 7, 2, 0, Blocks.AIR); // the tunnel east
+        plot.fill(-1, 1, 1, 0, 2, 1, Blocks.AIR); // the corner, and the hole west of it into the room
+        return plot.at(0, 1, 1);
+    }
+
+    /**
+     * The player adopted in {@code cell} facing west, on normal difficulty and tough. With {@code shield}, a shield in
+     * the offhand and {@code autoShield}, {@code combatShield} and {@code autoDodge} on as the recorded run had them;
+     * without, none of the three.
+     */
+    private static ClientRig threatened(Game game, Client client, Player player, BlockPos cell, boolean shield) {
+        ClientRig rig = ClientRig.adopt(game, client, player, Level.OVERWORLD, cell, 90f, Baseline.COMPILED);
+        normal(game);
+        tough(game, player);
+        if (shield) {
+            player.runOnServer(p -> p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)));
+        }
+        rig.settings()
+                .set("autoShield", shield)
+                .set("combatShield", shield)
+                .set("autoDodge", shield)
+                .set("navigatorDebug", true);
+        return rig;
+    }
+
+    /** A blaze that neither moves nor shoots nor takes a hit, in the centre of {@code cell}, facing east. */
+    private static Blaze stillBlaze(Game game, BlockPos cell) {
+        Blaze blaze = game.onServer(s -> {
+            ServerLevel level = s.overworld();
+            Blaze b = EntityType.BLAZE.create(level);
+            b.setNoAi(true);
+            b.setInvulnerable(true);
+            b.setPersistenceRequired();
+            b.moveTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5, -90f, 0f);
+            b.setYHeadRot(-90f);
+            level.addFreshEntity(b);
+            return b;
+        });
+        game.afterTest(s -> blaze.discard());
+        return blaze;
+    }
+
+    /**
+     * The player standing in the middle of the tunnel's corner, facing west into the hole, and a blaze seven blocks
+     * west in the room shooting a fireball through the hole at its chest every {@link #FIREBALL_GAP_TICKS}, as a blaze
+     * aims its own but without the spread; what the fireballs did.
+     */
+    private static FireWatch fireballs(
+            Game game, Client client, Player player, Plot plot, TestReporter reporter, boolean shield) {
+        String arm = "fireballs." + (shield ? "shield" : "off");
+        BlockPos corner = tunnelCorner(plot);
+        ClientRig rig = threatened(game, client, player, corner, shield);
+        rig.sync(20);
+        ServerPlayer sp = player.onServer(p -> p);
+        Blaze blaze = stillBlaze(game, plot.at(-7, 1, 1));
+        FireWatch watch = new FireWatch(sp, blaze, plot);
+        for (int shot = 0; shot < FIREBALLS; shot++) {
+            game.runOnServer(s -> {
+                Vec3 from = new Vec3(blaze.getX(), blaze.getY(0.5) + 0.5, blaze.getZ());
+                Vec3 at = new Vec3(sp.getX(), sp.getY(0.5), sp.getZ());
+                SmallFireball f = new SmallFireball(
+                        sp.serverLevel(), blaze, at.subtract(from).normalize());
+                f.setPos(from);
+                sp.serverLevel().addFreshEntity(f);
+            });
+            rig.sync(FIREBALL_GAP_TICKS, 0, t -> watch.tick(game));
+        }
+        reporter.publishEntry(arm + ".fireballs", String.valueOf(watch.seen.size()));
+        reporter.publishEntry(arm + ".hits", String.valueOf(watch.hits));
+        reporter.publishEntry(arm + ".blockingTicks", String.valueOf(watch.blocking));
+        return watch;
     }
 
     /** A creeper walks up to the player until it blows up; the damage it did. */
