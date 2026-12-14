@@ -390,6 +390,7 @@ public final class DescendProcess implements BotProcess {
         if (Double.isInfinite(w.breakCost(target))) {
             return done(a, st, "unbreakable block in stride at " + target.toShortString());
         }
+        target = InTheWay.digFirst(a, target);
         if (!target.equals(actTarget)) {
             actTarget = target;
             actTicks = 0;

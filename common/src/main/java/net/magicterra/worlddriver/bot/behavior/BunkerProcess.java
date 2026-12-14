@@ -395,14 +395,25 @@ public final class BunkerProcess implements BotProcess {
         if (!w.isSolid(below)) {
             return false; // mid-fall, settle
         }
-        equipment.selectTool(below);
-        a.aimAtBlock(below);
+        BlockPos target = InTheWay.digFirst(a, below);
+        equipment.selectTool(target);
+        a.aimAtBlock(target);
         blocks.breakHold(true);
-        blocks.continueDestroy(below);
+        blocks.continueDestroy(target);
         if (++digTicks > ControlConfig.breakTimeoutTicks) {
+            boolean refused = blocks.digRefused();
             blocks.breakHold(false);
             a.releaseInputs();
-            return finish(st, w, a, "dig-timeout", "break timeout (unbreakable below?)");
+            BlockPos seen = a.lookingAtBlock();
+            return finish(
+                    st,
+                    w,
+                    a,
+                    "dig-timeout",
+                    refused
+                            ? "the crosshair stayed on " + (seen == null ? "no block" : seen.toShortString())
+                                    + ", not on " + below.toShortString() + " below"
+                            : "break timeout (unbreakable below?)");
         }
         return false;
     }

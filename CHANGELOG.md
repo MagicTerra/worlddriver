@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A bunker or a stair down breaks the grass over its first cell.** Short grass in the cell over the block to dig
+  holds a client player's crosshair, and a client digs only what the crosshair is on, so `mc.bot.bunker` swung at
+  nothing until its timeout and blamed the block below, and a stair down from grassy ground timed out the same way.
+  Cover with no collision that breaks at once or is replaceable (grass, flowers, a thin snow layer) is broken first
+  when the crosshair meets it on the way to the cell. A bunker whose dig times out with the crosshair still off the
+  block says so.
 - **Each `player.death` lists that death's own drops.** A respawned player keeps its entity id, and the lookup returned
   the player's first recorded death, so every later death reported the first one's item entities: an agent timing
   how long its gear would lie there was told it was already gone. The event now takes the latest death recorded since
