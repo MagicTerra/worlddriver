@@ -21,6 +21,7 @@ import net.magicterra.worlddriver.game.observe.CellText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -324,11 +325,17 @@ final class TrunkPillar {
         STUCK
     }
 
-    /** Whether a body standing on {@code cell} lands without harm once the block is gone. */
+    /**
+     * Whether a body standing on {@code cell} lands without harm once the block is gone: on a floor or in water within
+     * {@link #SAFE_AIR_BELOW} of air under it, and never in lava, however short the drop.
+     */
     static boolean safeToDropThrough(Level lvl, BlockPos cell) {
         BlockPos c = cell.below();
         for (int air = 0; air <= SAFE_AIR_BELOW; air++, c = c.below()) {
             BlockState bs = lvl.getBlockState(c);
+            if (bs.getFluidState().is(FluidTags.LAVA)) {
+                return false;
+            }
             if (!bs.getCollisionShape(lvl, c).isEmpty() || !bs.getFluidState().isEmpty()) {
                 return true;
             }

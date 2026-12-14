@@ -2568,9 +2568,10 @@ public final class MineProcess implements BotProcess, Navigating {
             return below2;
         }
 
-        // Standing on top of the block (mining downward).
+        // Standing on top of the block (mining downward), only where the bot lands safely once it is gone: dug from on
+        // top over a cave, netherrack dropped the bot thirty blocks.
         BlockPos above = block.offset(0, 1, 0);
-        if (canStandHere(lvl, above)) {
+        if (canStandHere(lvl, above) && TrunkPillar.safeToDropThrough(lvl, block)) {
             return above;
         }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A mine digs a block from on top only where the bot lands safely.** Mining netherrack in the nether, a bot took
+  the block under its feet over and over and dropped thirty blocks into the cave under the last one. A block is now
+  dug from on top only when the bot lands on a floor or in water within three blocks, never into lava; the same test
+  takes a felling's pillar down, and it too counted lava as a safe landing.
 - **Below its band a mine neither digs nor fetches a drop.** The band of `mine.searchVerticalRadius` let through any
   block touching one already mined, and in netherrack or stone every block does, so that bot had gone fourteen below
   where it began. A block touching one mined is still followed up past the band, a trunk or a vein, but never down. A
