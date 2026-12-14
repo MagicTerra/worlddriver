@@ -272,7 +272,9 @@ public final class Safety {
             return false;
         }
         LivingEntity p = a.entity();
-        if (p == null || p.isInWater()) {
+        // In lava a pin holds the body where it burns: a deep descent that drifted into a lava column on a 0.03 sole
+        // was held there beside the column's drop until it burned to death.
+        if (p == null || p.isInWater() || p.isInLava()) {
             return false;
         }
         // NOT p.onGround(): that flag is verticalCollisionBelow, i.e. a report on the last move(),

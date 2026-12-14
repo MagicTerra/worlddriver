@@ -33,6 +33,12 @@ public interface StateWorldView extends WorldView {
     }
 
     @Override
+    default boolean isBurning(BlockPos p) {
+        BlockState s = blockState(p);
+        return s.getFluidState().is(FluidTags.LAVA) || s.is(BlockTags.FIRE);
+    }
+
+    @Override
     default boolean isWater(BlockPos p) {
         return blockState(p).getFluidState().is(FluidTags.WATER);
     }

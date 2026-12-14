@@ -253,12 +253,10 @@ The real client's `dig-ashore` run arrives in about 550 ticks or about 1295, and
 `BuiltCourseTest.digAshoreBeatsTheHumanBest`. The first split matches; a slow run spends 41 s in the water instead
 of 16, with 23 bumps. On 2026-12-14 four Fabric runs were slow and three fast, NeoForge's two fast.
 
-### The deep descent dies on NeoForge in most runs
+### The deep descent can fall to its death after unstuck burst hops
 
-`DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` on NeoForge, which on 2026-12-14 died once in nineteen runs,
-died in all six on 2026-12-15 at `4fc5e7e00` and in four of seven at `81f89638a`. It burns to death at 2,22,-22,
-pinned by the footing guard beside a lethal drop at 1,22,-22, or falls to its death at 9,-15,-20 after unstuck burst
-hops. One Fabric run passed. Something between `2bcff30a2` and `4fc5e7e00` broke it.
+`DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` on NeoForge fell to its death at 9,-15,-20 after unstuck
+burst hops in some runs on 2026-12-15. Not yet reproduced under a debugger.
 
 ### A sight-avoiding search spends its ray budget where most cells are in view
 

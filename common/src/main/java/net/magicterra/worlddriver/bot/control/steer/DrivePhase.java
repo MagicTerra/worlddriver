@@ -24,6 +24,7 @@ import static net.magicterra.worlddriver.config.Mod.LOG;
 
 import java.util.Locale;
 import net.magicterra.worlddriver.bot.control.AscendMovement;
+import net.magicterra.worlddriver.bot.control.BodyForecast;
 import net.magicterra.worlddriver.bot.control.MovementContext;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorGeometry;
@@ -1453,6 +1454,18 @@ public final class DrivePhase {
                 cmdFwd += (rpz * camCos - rpx * camSin) * scale;
             }
         }
+        if (!p.isInWater() && (cmdFwd != 0 || cmdStrafe != 0)) {
+            // world ↔ camera frame as above: forward = (−sinθ, cosθ), left = (cosθ, sinθ)
+            double cam = Math.toRadians(p.getYRot());
+            double camSin = Math.sin(cam);
+            double camCos = Math.cos(cam);
+            HazardClearance.Push w = HazardClearance.clear(
+                    world, motion(p), cmdStrafe * camCos - cmdFwd * camSin, cmdStrafe * camSin + cmdFwd * camCos);
+            if (w != null) {
+                cmdStrafe = w.x() * camCos + w.z() * camSin;
+                cmdFwd = w.z() * camCos - w.x() * camSin;
+            }
+        }
         nav.driveTag = String.format(
                 Locale.ROOT, "y%.0f F%.2f L%.2f s%.2f f%.2f", driveTargetYaw, driveF, driveL, cmdStrafe, cmdFwd);
         a.commandMove((float) cmdStrafe, (float) cmdFwd);
@@ -1736,7 +1749,9 @@ public final class DrivePhase {
                 }
             }
         }
-        boolean hazardAhead = hazardCell != null;
+        // Beside lava or fire the walk does not sprint, whichever way the waypoint lies: on a deep descent the waypoint
+        // was the body's own cell while it walked on toward a lava column, and the probe above looked the other way.
+        final boolean hazardAhead = hazardCell != null || HazardClearance.near(world, p.getX(), p.getZ(), foot);
         boolean bridgeBrake = false;
         boolean bridging = cx.edges.bridging;
         // Descending-place lip anchor (task#4, replay-0013): the !plannedDescent gate
@@ -1792,7 +1807,7 @@ public final class DrivePhase {
         // The dynamic brake REPLACES the constant lethal-edge pin everywhere (bridge
         // AND cliff-lip): the pin's job — don't drift off a lethal edge — is done by
         // the per-tick gapAhead/offCentre gate at full walking speed.
-        boolean lavaBrake = hazardAhead
+        boolean lavaBrake = hazardCell != null
                 && !p.isInWater(); // land-only: a surface swimmer sneaking beside lava would DIVE (active sink), not
         // stop
         announceLavaBrake(lavaBrake, foot, hazardCell, wp, p);
@@ -3248,7 +3263,37 @@ public final class DrivePhase {
             nav.jumpTag = "vetoed: ceiling over the take-off";
             return true;
         }
+        // A step jump whose flight goes into lava or fire cannot be steered out once it leaves the ground: a deep
+        // descent sprint-jumped for a step facing past it, and the boost slid it along the step's face into lava.
+        if (!parkour
+                && p != null
+                && p.onGround()
+                && !p.isInWater()
+                && BodyForecast.jumpEntersHazard(world, motion(p), p.getYRot())) {
+            nav.jumpTag = "vetoed: the jump flies into a hazard";
+            return true;
+        }
         return false;
+    }
+
+    /** How {@code p} moves now: its push is the last tick's input, which the walk holds from one tick to the next. */
+    static BodyForecast.Motion motion(LivingEntity p) {
+        double sin = Mth.sin(p.getYRot() * Mth.DEG_TO_RAD);
+        double cos = Mth.cos(p.getYRot() * Mth.DEG_TO_RAD);
+        double x = p.xxa * cos - p.zza * sin;
+        double z = p.zza * cos + p.xxa * sin;
+        double length = Math.sqrt(x * x + z * z);
+        double scale = length > 1.0 ? 1.0 / length : 1.0; // vanilla normalises an input longer than one
+        return new BodyForecast.Motion(
+                p.position(),
+                p.getDeltaMovement(),
+                p.onGround(),
+                x * scale,
+                z * scale,
+                p.isSprinting(),
+                p.getSpeed(),
+                p.getBbWidth(),
+                p.getBbHeight());
     }
 
     /** A solid cell two above the feet over any column the player box covers. */

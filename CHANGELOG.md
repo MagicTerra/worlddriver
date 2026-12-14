@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A walk beside lava or fire keeps to a push it can still stop from.** The deep descent's body was falling into a
+  pit beside a lava fall, drifting toward it at a twelfth of a block a tick; a push in the air takes off only a
+  fiftieth a tick, so steering away once within a fixed distance came too late, and its box crossed into the column. Each
+  tick the walk's push is now forecast with every later tick braking, and a push the body could not stop from loses
+  its part toward the lava, or brakes. A jump whose flight would come down in lava or fire is not taken, the walk does
+  not sprint beside them, and the footing guard no longer holds a body in place while it stands in lava.
 - **A block placed by a use that turned toward it faces the way the player turned.** On the client's own player,
   `mc.bot.useItem` with `lookAt` turned the view and clicked in the same moment, but a click on a block carries no
   rotation, and the server heard of the turn only with the next tick's movement. A bed clicked onto the floor in front

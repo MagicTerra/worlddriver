@@ -57,6 +57,14 @@ public interface WorldView {
      */
     boolean isHazard(BlockPos pos);
 
+    /**
+     * True if the cell holds lava or fire: the hazards a touch sets a body burning in, where the others only hurt while
+     * touched. A view that cannot tell them apart answers {@link #isHazard}, which errs toward caution.
+     */
+    default boolean isBurning(BlockPos pos) {
+        return isHazard(pos);
+    }
+
     /** True if the block is water at this position (player can swim through). */
     boolean isWater(BlockPos pos);
 
