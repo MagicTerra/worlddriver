@@ -17,9 +17,13 @@ import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -104,6 +108,34 @@ class ClientUseItemTest {
         game.check(
                 rig.onServer(p -> p.serverLevel().getBlockState(floor.above()).is(Blocks.WATER)),
                 "the server has no water on the face clicked");
+    }
+
+    /**
+     * A bed clicked onto the floor in front of the client's real player, by a use that first turned the player round to
+     * it, lies the way the player turned. The server takes the facing from its own copy of the rotation, which learnt
+     * of the turn only after the click, and laid the bed with its head in the player's own cell.
+     */
+    @Test
+    void clientBedPlacedAfterTheUseTurnedLiesTheWayItTurned(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 8, y = 8, z = 8) Plot plot) {
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        BlockPos feet = plot.at(0, 1, 0);
+        BlockPos floor = plot.at(1, 0, 0);
+        Direction toward =
+                Direction.getNearest((double) floor.getX() - feet.getX(), 0.0, (double) floor.getZ() - feet.getZ());
+        ClientRig rig =
+                ClientRig.adopt(game, client, player, feet, toward.getOpposite().toYRot());
+        rig.hold(new ItemStack(Items.WHITE_BED));
+        rig.sync(20);
+
+        String placed = clickTop(client, "minecraft:white_bed", floor);
+        rig.sync(10);
+        BlockState foot = rig.onServer(p -> p.serverLevel().getBlockState(floor.above()));
+        game.check(
+                foot.getBlock() instanceof BedBlock
+                        && foot.getValue(BedBlock.PART) == BedPart.FOOT
+                        && foot.getValue(BedBlock.FACING) == toward,
+                "the bed does not lie " + toward + " from the cell clicked: " + foot + " after " + placed);
     }
 
     /** Turns to the top of {@code cell} and clicks it with {@code item}: the result and what the hand holds after. */
