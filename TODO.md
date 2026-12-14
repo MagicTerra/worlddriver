@@ -231,6 +231,12 @@ That matches vanilla's 1/25 floating-and-submerged mining speed. It is open only
 resets destroy progress. **Unverified:** measure the progress across one bank dig on the
 benchmark's `dig-ashore` course.
 
+### The dig-ashore course sometimes takes twice as long
+
+The real client's `dig-ashore` run arrives in about 550 ticks or about 1295, and a slow one fails
+`BuiltCourseTest.digAshoreBeatsTheHumanBest`. The first split matches; a slow run spends 41 s in the water instead
+of 16, with 23 bumps. On 2026-12-14 four Fabric runs were slow and three fast, NeoForge's two fast.
+
 ### A straightened edge under a leash or bias re-plans every tick
 
 Off-path measures to the edge only on a dry, level, action-free walk edge under an unconstrained
