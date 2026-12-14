@@ -52,7 +52,7 @@ public final class RouteAdoption {
         // String-pull flat walk runs so the heading stays steady over the staircase (no left-right
         // camera wobble) and the bot walks straight; action/vertical/parkour nodes are preserved.
         nav.rawPlan = NavigatorInspector.tallyOf(res.path(), res.edges());
-        SmoothResult sm = stringPull(world, res.path(), res.edges(), nav.profile.bias());
+        SmoothResult sm = stringPull(world, res.path(), res.edges(), PathFinder.searchedBias(nav.profile, res));
         List<BlockPos> path = sm.path;
         List<Move.Edge> edges = sm.edges;
         boolean bestEffort = !res.goalReached();

@@ -119,6 +119,12 @@ So exhausting the budget aborts the search and re-runs it from scratch without t
 a fresh node and time budget, and flags the result. The worst case is searching twice; what it buys is a
 result determined only by the cell and the snapshot.
 
+The rerun's route is then straightened without the sight condition too, since it was planned without
+it. Straightening asks the cost conditions whether a straight line costs more than the cells it
+replaces, and the dropped condition, its budget spent, cannot answer. For the same reason, when
+straightening spends the last ray of a search that kept the condition, the cells the planner chose stay
+as they are.
+
 The judgement is geometric only. There is no light level, no sneaking, no invisibility, no per-mob aggro
 range, and the ray ignores fluids, matching the threat scanner — so water does not block sight and an
 underwater route is scored as more exposed than it really is. Reproducing each mob's perception code is

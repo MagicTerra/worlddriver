@@ -252,7 +252,7 @@ public final class PreviewSearch {
                                 cur.req.world(),
                                 res.path(),
                                 res.edges(),
-                                cur.req.profile().bias())
+                                PathFinder.searchedBias(cur.req.profile(), res))
                         .path();
         cur.shown.add(shown);
         int legNo = cur.req.goals().size() > 1 ? cur.legIndex : -1;

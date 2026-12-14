@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A goto walks the route it found after its search dropped `route.sight`.** When the sight rule's ray budget ran
+  out, the search reran without the rule and reached the goal, but straightening that route still asked the dropped
+  rule, whose budget was spent, and its exception ended the goto as failed: a bot under `risk: safe` stopped in the
+  middle of a skeleton wood. The route is now straightened with the conditions it was searched with, and a sight rule
+  that runs out of rays during the straightening leaves the planner's cells as they were. `mc.bot.status` still says
+  the rule was dropped, in `reflexes.lastPath.sightBudgetExhausted`.
 - **The drowning escape sinks a level to reach an air gap under a low ceiling.** Its route to air stayed on the level
   of the bot's feet, so an air gap one cell high over water, with a block over the gap, read as no way out: at the
   feet's level the gap's head cell is that block. The route now also goes up to two levels up or down, and when the

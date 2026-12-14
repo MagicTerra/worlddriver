@@ -387,6 +387,15 @@ public final class PathFinder {
         return new SearchProfile(bias, p.capability(), cons);
     }
 
+    /**
+     * The bias {@code res} was searched with: {@code profile}'s, less the sight rule when its ray budget ran out and
+     * the search reran without it. Whatever weighs that route afterwards must use this: the dropped rule's budget is
+     * spent, and asking it about a cell it has not cached throws.
+     */
+    public static List<CostModifier> searchedBias(SearchProfile profile, Result res) {
+        return res.sightBudgetExhausted() ? withoutSight(profile).bias() : profile.bias();
+    }
+
     /** The profile with the {@link Capability#DIVE} opt-in added: what a search with no surface route reruns with. */
     static SearchProfile withDive(SearchProfile p) {
         return new SearchProfile(p.bias(), p.capability().withOptIn(Capability.DIVE), p.constraints());

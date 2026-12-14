@@ -9,6 +9,7 @@ import net.magicterra.worlddriver.bot.control.NavigatorConstants;
 import net.magicterra.worlddriver.bot.planning.PathFinder;
 import net.magicterra.worlddriver.bot.rules.CostModifier;
 import net.magicterra.worlddriver.bot.rules.Move;
+import net.magicterra.worlddriver.bot.rules.constraints.SightExposure;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -169,9 +170,7 @@ public final class PathSmoothing {
                     // Same rule for per-intent bias (ShorelineHug / AvoidRegion /
                     // PreferYBand / LeashAnchor): don't straighten a bow the
                     // planner paid bias cost to make.
-                    || (!bias.isEmpty()
-                            && straightLineBias(w, path.get(i), path.get(j), bias)
-                                    > waypointBias(w, path, i, j, bias) + 1e-6)) {
+                    || biasRejects(w, path, i, j, bias)) {
                 for (int k = next; k <= j; k++) {
                     np.add(path.get(k));
                     ne.add(edges.get(k));
@@ -358,6 +357,22 @@ public final class PathSmoothing {
                 || !w.isPassable(c.offset(0, 1, 0))
                 || w.isHazard(c.offset(0, 1, 0))
                 || Move.dropCorner(w, c);
+    }
+
+    /**
+     * Whether straightening {@code i}→{@code j} would cross more bias cost than the waypoints it replaces. A sight rule
+     * can spend the last of its search's ray budget on this check; then the bow stays as the planner made it, since
+     * neither side can be priced.
+     */
+    private static boolean biasRejects(WorldView w, List<BlockPos> path, int i, int j, List<CostModifier> bias) {
+        if (bias.isEmpty()) {
+            return false;
+        }
+        try {
+            return straightLineBias(w, path.get(i), path.get(j), bias) > waypointBias(w, path, i, j, bias) + 1e-6;
+        } catch (SightExposure.RayBudgetExhausted e) {
+            return true;
+        }
     }
 
     /**
