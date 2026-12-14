@@ -194,6 +194,60 @@ class DrownRiseTest {
         breaksTheLid(game, client, player, plot, reporter, 3, 2);
     }
 
+    /**
+     * A pocket under two blocks of stone, and one step away a lake whose surface is six above the feet: the bot swims
+     * into the lake and up, and leaves the stone alone. Staged from a death at -141,57,-101, where the lake read as no
+     * surface and the bot spent its breath on the stone.
+     */
+    @Test
+    @Requires(Requires.Capability.CLIENT)
+    void drownEscapeClientSwimsToALakeWhoseSurfaceIsHigh(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot) {
+        BlockPos o = plot.at(0, 0, 0);
+        final BlockPos foot = o;
+        final BlockPos lid = o.above(2);
+        game.runOnServer(s -> stageLakeBesidePocket(s.getLevel(plot.dimension()), foot));
+        ClientRig rig = ClientRig.adopt(game, client, player, foot, 0f);
+        rig.settings()
+                .set("autoDrownEscape", true)
+                .set("autoFloatWhenDrowning", true)
+                .set("allowBreak", true);
+        game.afterTest(s -> player.runOnServer(p -> p.setAirSupply(p.getMaxAirSupply())));
+        player.runOnServer(p -> p.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5));
+        game.ticks(SYNC_TICKS);
+        if (!player.<Boolean>onServer(p -> p.isEyeInFluid(FluidTags.WATER))) {
+            fail("test setup failed: the eyes are not in water after " + SYNC_TICKS + " ticks; " + rig.where());
+        }
+        player.runOnServer(p -> p.setAirSupply(STAGED_AIR));
+        ServerPlayer p = player.onServer(x -> x);
+        final int[] t = {0};
+        game.await()
+                .within(BUDGET + 100)
+                .as("the bot surfaces or the budget runs out")
+                .until(() -> !p.isEyeInFluid(FluidTags.WATER) || ++t[0] >= BUDGET);
+        boolean surfaced = player.<Boolean>onServer(x -> !x.isEyeInFluid(FluidTags.WATER));
+        boolean lidStands = game.<Boolean>onServer(
+                s -> s.getLevel(plot.dimension()).getBlockState(lid).is(Blocks.STONE));
+        game.check(surfaced, "the head never left the water in " + BUDGET + " ticks: " + rig.where());
+        game.check(lidStands, "the stone lid " + lid.toShortString() + " was dug instead of swimming to the lake");
+    }
+
+    /** Stone around a two-cell water pocket at {@code foot}, with a water column north of it up to air six above. */
+    private static void stageLakeBesidePocket(ServerLevel level, BlockPos foot) {
+        for (BlockPos c : BlockPos.betweenClosed(foot.offset(-3, -1, -3), foot.offset(3, 9, 3))) {
+            level.setBlockAndUpdate(c, Blocks.STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(foot, Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(foot.above(), Blocks.WATER.defaultBlockState());
+        BlockPos lake = foot.north();
+        for (int y = 0; y <= 5; y++) {
+            level.setBlockAndUpdate(lake.above(y), Blocks.WATER.defaultBlockState());
+        }
+        for (int y = 6; y <= 9; y++) {
+            level.setBlockAndUpdate(lake.above(y), Blocks.AIR.defaultBlockState());
+        }
+    }
+
     /** A parked, empty-handed server bot in the column's cell; {@link #run} puts it in place and unparks it. */
     private static SceneBot serverBot(Game game, Plot plot) {
         return SceneBot.spawn(game, plot, 0, 0, 0);
