@@ -21,9 +21,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * {@code mc.bot.escape} on the client's real player, whose digs land only on the block under its crosshair: a stair cut
- * up out of a closed pocket in stone and one cut down through deepslate, once with the player crawling under a block
- * only the client has, each with a stone pickaxe. The server scenes of the same verb break blocks by position and
- * cannot see a cell that rock hides from the eye.
+ * up out of a closed pocket in stone and one cut down through deepslate, also past blocks only the client has, each
+ * with a stone pickaxe. The server scenes of the same verb break blocks by position and cannot see a cell that rock
+ * hides from the eye.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -91,9 +91,27 @@ class ClientEscapeTest {
     @Test
     void clientEscapeDigsOnDownWhileCrawlingUnderABlockOnlyTheClientHas(
             Game game, Client client, Player player, @Plot.Centered @Plot.Size(20) Plot plot, TestReporter reporter) {
+        descendPastBlocksOnlyTheClientHas(game, client, player, plot, reporter, false);
+    }
+
+    /**
+     * Two steps down the client is told blocks stand in both the head and the feet cell, where the server has air. With
+     * no room to crawl the eye is inside the head block, and breaking it only brings it back, so the server is asked to
+     * send it again before the stair goes on.
+     */
+    @Test
+    void clientEscapeDigsOnDownWithItsEyeInABlockOnlyTheClientHas(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(20) Plot plot, TestReporter reporter) {
+        descendPastBlocksOnlyTheClientHas(game, client, player, plot, reporter, true);
+    }
+
+    private static void descendPastBlocksOnlyTheClientHas(
+            Game game, Client client, Player player, Plot plot, TestReporter reporter, boolean feetToo) {
         plot.fill(-9, -9, -9, 9, 2, 9, Blocks.DEEPSLATE);
         ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 3, 0), 180f);
         rig.settings().set("allowBreak", true);
+        // The suffocation reflex digs the eye's block too; off, the stair has to deal with it alone.
+        rig.settings().set("antiSuffocate", false);
         rig.hold(new ItemStack(Items.STONE_PICKAXE));
         rig.sync(20);
         int bottom = plot.at(0, -1, 0).getY();
@@ -109,9 +127,13 @@ class ClientEscapeTest {
                     if (p.getBlockY() != walledAt || !p.onGround()) {
                         return null;
                     }
-                    BlockPos head = p.blockPosition().above();
-                    p.connection.send(new ClientboundBlockUpdatePacket(head, Blocks.DEEPSLATE.defaultBlockState()));
-                    return head;
+                    BlockPos feet = p.blockPosition();
+                    p.connection.send(
+                            new ClientboundBlockUpdatePacket(feet.above(), Blocks.DEEPSLATE.defaultBlockState()));
+                    if (feetToo) {
+                        p.connection.send(new ClientboundBlockUpdatePacket(feet, Blocks.DEEPSLATE.defaultBlockState()));
+                    }
+                    return feet.above();
                 });
             }
         });
