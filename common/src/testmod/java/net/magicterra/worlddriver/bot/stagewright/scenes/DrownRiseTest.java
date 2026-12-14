@@ -17,7 +17,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 
@@ -97,6 +101,9 @@ class DrownRiseTest {
      * means the tick count this arm records is a DIG time, never a survival result — see the failure text.
      */
     private static final int PINNED_AIR = 90;
+
+    /** Ticks a body that reached air is watched for afterwards: long enough for its air to refill past the release. */
+    private static final int BREATHE_TICKS = 60;
 
     // ------------------------------------------------------------------ the arms
 
@@ -230,6 +237,78 @@ class DrownRiseTest {
                 s -> s.getLevel(plot.dimension()).getBlockState(lid).is(Blocks.STONE));
         game.check(surfaced, "the head never left the water in " + BUDGET + " ticks: " + rig.where());
         game.check(lidStands, "the stone lid " + lid.toShortString() + " was dug instead of swimming to the lake");
+    }
+
+    /**
+     * A water column under five blocks of stone, and west of it an air gap one cell high over water with redstone ore
+     * over the gap and water over the ore: the bot sinks a level, swims in under the ore with its eyes in the gap, and
+     * breathes there without touching the ore or the stone. Staged from a death at -81,10,-184, where at the bot's own
+     * level the gap's head cell was the ore, the gap read as no way out, and the bot spent its breath on the stone with
+     * a diamond pickaxe.
+     */
+    @Test
+    @Requires(Requires.Capability.CLIENT)
+    void drownEscapeClientSinksIntoAnAirGapUnderALowCeiling(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 16, y = 24, z = 16) Plot plot) {
+        BlockPos o = plot.at(0, 0, 0);
+        final BlockPos foot = o;
+        final BlockPos ore = o.offset(-1, 1, 0);
+        final BlockPos lid = o.above(3);
+        game.runOnServer(s -> stageAirGapBesidePocket(s.getLevel(plot.dimension()), foot));
+        ClientRig rig = ClientRig.adopt(game, client, player, foot, 0f);
+        rig.settings()
+                .set("autoDrownEscape", true)
+                .set("autoFloatWhenDrowning", true)
+                .set("allowBreak", true);
+        rig.hold(new ItemStack(Items.DIAMOND_PICKAXE));
+        game.afterTest(s -> player.runOnServer(p -> p.setAirSupply(p.getMaxAirSupply())));
+        // Mid-cell, where the death's rows put the bot: afloat a level above the water under the gap.
+        player.runOnServer(p -> p.teleportTo(foot.getX() + 0.5, foot.getY() + 0.5, foot.getZ() + 0.5));
+        game.ticks(SYNC_TICKS);
+        if (!player.<Boolean>onServer(p -> p.isEyeInFluid(FluidTags.WATER))) {
+            fail("test setup failed: the eyes are not in water after " + SYNC_TICKS + " ticks; " + rig.where());
+        }
+        player.runOnServer(p -> p.setAirSupply(STAGED_AIR));
+        ServerPlayer p = player.onServer(x -> x);
+        final int[] t = {0};
+        game.await()
+                .within(BUDGET + 100)
+                .as("the bot reaches air or the budget runs out")
+                .until(() -> !p.isEyeInFluid(FluidTags.WATER) || ++t[0] >= BUDGET);
+        boolean breathing = player.<Boolean>onServer(x -> !x.isEyeInFluid(FluidTags.WATER));
+        game.check(breathing, "the head never left the water in " + BUDGET + " ticks: " + rig.where());
+        if (breathing) {
+            // The ore holds back the water over it; a body breathing under it must not dig it.
+            game.ticks(BREATHE_TICKS);
+        }
+        ServerLevel level = game.onServer(s -> s.getLevel(plot.dimension()));
+        boolean oreStands = game.<Boolean>onServer(s -> level.getBlockState(ore).is(Blocks.REDSTONE_ORE));
+        boolean lidStands = game.<Boolean>onServer(s -> level.getBlockState(lid).is(Blocks.STONE));
+        game.check(oreStands, "the ore " + ore.toShortString() + " over the air gap was dug: " + rig.where());
+        game.check(lidStands, "the stone lid " + lid.toShortString() + " was dug instead of swimming to the gap");
+    }
+
+    /**
+     * Stone around {@code foot}; in its column falling water from the floor two below up to two sources under the stone
+     * three above, and in the column west of it falling water, water one level under the foot, air at the foot's level,
+     * redstone ore over that and a source over the ore. Placed as the water settles, so nothing flows into the gap: the
+     * falling water beside it has water under it and so does not spread sideways.
+     */
+    private static void stageAirGapBesidePocket(ServerLevel level, BlockPos foot) {
+        for (BlockPos c : BlockPos.betweenClosed(foot.offset(-3, -4, -3), foot.offset(3, 7, 3))) {
+            level.setBlockAndUpdate(c, Blocks.STONE.defaultBlockState());
+        }
+        BlockState falling = Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 8);
+        level.setBlockAndUpdate(foot.below(), falling);
+        level.setBlockAndUpdate(foot, falling);
+        level.setBlockAndUpdate(foot.above(), Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(foot.above(2), Blocks.WATER.defaultBlockState());
+        BlockPos gap = foot.west();
+        level.setBlockAndUpdate(gap.below(2), falling);
+        level.setBlockAndUpdate(gap.below(), Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 1));
+        level.setBlockAndUpdate(gap, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(gap.above(), Blocks.REDSTONE_ORE.defaultBlockState());
+        level.setBlockAndUpdate(gap.above(2), Blocks.WATER.defaultBlockState());
     }
 
     /** Stone around a two-cell water pocket at {@code foot}, with a water column north of it up to air six above. */
