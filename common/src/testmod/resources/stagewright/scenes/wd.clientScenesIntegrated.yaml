@@ -1,0 +1,13 @@
+# worlddriver's client scenes that need the server inside the client: what the driver records as the server acts (a
+# death's drops) is read by the client's events, which a client joined to a remote server cannot do. Classes here carry
+# @Requires(CLIENT, INTEGRATED_SERVER) and drive the player through kit.ClientRig.
+topology: integratedServer
+world:
+  preset: minecraft:flat
+  seed: 5471
+  structures: false
+  gamemode: survival
+  difficulty: easy
+  time: { at: noon, frozen: true }
+  weather: { clear: true, thunder: false, frozen: true }
+  mobSpawning: false
