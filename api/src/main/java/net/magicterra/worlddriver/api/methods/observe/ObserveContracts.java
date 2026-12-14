@@ -35,6 +35,10 @@ import net.magicterra.worlddriver.api.schema.annotation.Variant;
  */
 public final class ObserveContracts {
 
+    /** A read whose center defaults to the first player reads that player's dimension unless told another. */
+    private static final String PLAYER_DIMENSION_DOC = "The dimension to read, such as minecraft:the_nether. Omitted:"
+            + " the first player's when center is omitted too and a player is on, else minecraft:overworld.";
+
     public static final ApiType<Effect> EFFECT = ApiTypes.record(Effect.class);
 
     public static final ApiType<Item> ITEM = ApiTypes.record(Item.class);
@@ -525,6 +529,8 @@ public final class ObserveContracts {
             @Doc("Omitted: the first player, or the block 0,200,0 with nobody on.")
             Optional<BlockPosition> center,
 
+            @Doc(PLAYER_DIMENSION_DOC) Optional<@ResourceId String> dimension,
+
             @Doc("Chebyshev radius; over the sceneQueryMaxRadius setting it is cut to that.")
             @Default("12")
             @Range(min = 1)
@@ -650,6 +656,8 @@ public final class ObserveContracts {
     @Named("MapParams")
     public record MapParams(
             @Doc("Omitted: the first player's cell.") Optional<BlockPosition> center,
+
+            @Doc(PLAYER_DIMENSION_DOC) Optional<@ResourceId String> dimension,
 
             @Doc("Horizontal half-extent.") @Default("12") @Range(min = 1, max = 24)
             int radius,

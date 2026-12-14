@@ -1090,6 +1090,8 @@ type QueryParams =
     | { q: 'blocks';
         /** Omitted: the block 0,200,0; on a client with no server, its player. */
         center?: BlockPosition;
+        /** The dimension the cube is in, such as minecraft:the_nether. Omitted: minecraft:overworld; on a client with no server, the world it is in, the only one it can read. */
+        dimension?: string;
         filter?: BlockQueryFilter;
         /** Keep only these row fields. */
         select?: BlockField[];
@@ -1099,6 +1101,8 @@ type QueryParams =
     | { q: 'entities';
         /** Omitted: the block 0,200,0; on a client with no server, its player. */
         center?: BlockPosition;
+        /** The dimension the cube is in, such as minecraft:the_nether. Omitted: minecraft:overworld; on a client with no server, the world it is in, the only one it can read. */
+        dimension?: string;
         filter?: EntityQueryFilter;
         /** Keep only these row fields. */
         select?: EntityField[];
@@ -4323,6 +4327,8 @@ interface BossReading {
 interface ContainerParams {
     /** A chest, barrel, hopper, furnace… Omitted: the menu open on this client. */
     pos?: BlockPosition;
+    /** The dimension pos is in, such as minecraft:the_nether. Only with pos; omitted: minecraft:overworld. */
+    dimension?: string;
     /** A bot or a joined player on this server, as player:<name>: the menu open on it, read on the server (source player). Not with pos. */
     bot?: BotRef;
 }
@@ -4386,6 +4392,8 @@ type MapPlane = 'xz' | 'xy' | 'zy';
 interface MapParams {
     /** Omitted: the first player's cell. */
     center?: BlockPosition;
+    /** The dimension to read, such as minecraft:the_nether. Omitted: the first player's when center is omitted too and a player is on, else minecraft:overworld. */
+    dimension?: string;
     /** Horizontal half-extent. */
     radius?: number;
     /** Vertical half-extent of a cross-section. */
@@ -4524,6 +4532,8 @@ type SceneOverlay = 'height' | 'sight' | 'mobDensity';
 interface SceneParams {
     /** Omitted: the first player, or the block 0,200,0 with nobody on. */
     center?: BlockPosition;
+    /** The dimension to read, such as minecraft:the_nether. Omitted: the first player's when center is omitted too and a player is on, else minecraft:overworld. */
+    dimension?: string;
     /** Chebyshev radius; over the sceneQueryMaxRadius setting it is cut to that. */
     radius?: number;
     /** map: also the ASCII hazard grid and its legend. */

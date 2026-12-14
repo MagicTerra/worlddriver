@@ -226,11 +226,12 @@ public final class ObserveService implements ObserveApi {
         String plane = p.plane().wireName();
         int r = p.radius();
         int vr = p.height();
-        ServerLevel level = api.level();
+        ServerLevel named = p.dimension().isPresent() ? api.level(p.dimension()) : null;
         return serverHop()
                 .submit(
                         () -> {
                             BlockPos c;
+                            ServerPlayer first = null;
                             if (p.center().isPresent()) {
                                 c = blockPos(p.center().get());
                             } else {
@@ -242,8 +243,10 @@ public final class ObserveService implements ObserveApi {
                                             ApiIssue.Code.REQUIRED,
                                             "no player is on to center on; give center");
                                 }
-                                c = all.get(0).blockPosition();
+                                first = all.get(0);
+                                c = first.blockPosition();
                             }
+                            ServerLevel level = readLevel(named, first);
                             AABB box = new AABB(c).inflate(Math.max(r, vr) + 2);
                             List<Entity> mobs = new ArrayList<>();
                             for (Entity e : level.getEntities((Entity) null, box)) {
@@ -431,25 +434,38 @@ public final class ObserveService implements ObserveApi {
     public CompletionStage<Scene> scene(SceneParams p, CallContext ctx) {
         int radius = Math.min(p.radius(), BotConfig.sceneQueryMaxRadius);
         Optional<Integer> requested = p.radius() > radius ? Optional.of(p.radius()) : Optional.empty();
-        ServerLevel level = api.level();
+        ServerLevel named = p.dimension().isPresent() ? api.level(p.dimension()) : null;
         return serverHop()
                 .submit(
                         () -> {
                             BlockPos center =
                                     p.center().map(Positions::blockPos).orElse(null);
                             int selfId = -1;
+                            ServerPlayer first = null;
                             if (center == null) {
                                 List<ServerPlayer> all =
                                         api.server.getPlayerList().getPlayers();
                                 if (all.isEmpty()) {
                                     center = DriverApplication.ORIGIN;
                                 } else {
-                                    center = all.get(0).blockPosition();
-                                    selfId = all.get(0).getId();
+                                    first = all.get(0);
+                                    center = first.blockPosition();
+                                    selfId = first.getId();
                                 }
                             }
-                            return WorldReadings.scene(level, center, radius, requested, p, selfId);
+                            return WorldReadings.scene(readLevel(named, first), center, radius, requested, p, selfId);
                         },
                         ctx);
+    }
+
+    /**
+     * The level a read takes: {@code named}, else the level of {@code first} when the read is centered on that player,
+     * else the overworld. A player's cell read in the overworld is another place altogether once it is in the nether.
+     */
+    private ServerLevel readLevel(ServerLevel named, ServerPlayer first) {
+        if (named != null) {
+            return named;
+        }
+        return first != null ? first.serverLevel() : api.level();
     }
 }

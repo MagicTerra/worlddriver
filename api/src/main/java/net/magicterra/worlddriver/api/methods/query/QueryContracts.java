@@ -48,6 +48,9 @@ public final class QueryContracts {
     /** The most rows one entity query returns. */
     public static final int MAX_ENTITY_ROWS = 65_536;
 
+    private static final String DIMENSION_DOC = "The dimension the cube is in, such as minecraft:the_nether. Omitted:"
+            + " minecraft:overworld; on a client with no server, the world it is in, the only one it can read.";
+
     // ------------------------------------------------------------------ params
 
     public static final UnionType<Query> PARAMS = ApiTypes.union(Query.class);
@@ -120,7 +123,10 @@ public final class QueryContracts {
     /** The parameters of {@code mc.query}: a block query or an entity query, told apart by {@code q}. */
     @Tag("q")
     @Named("QueryParams")
-    public sealed interface Query permits Blocks, Entities {}
+    public sealed interface Query permits Blocks, Entities {
+        /** The dimension the cube is in; omitted, the overworld, or a client's own world when it has no server. */
+        Optional<String> dimension();
+    }
 
     /** Which blocks a block query keeps. */
     @Named("BlockQueryFilter")
@@ -161,6 +167,7 @@ public final class QueryContracts {
             @Doc("Omitted: the block 0,200,0; on a client with no server, its player.")
             Optional<BlockPosition> center,
 
+            @Doc(DIMENSION_DOC) Optional<@ResourceId String> dimension,
             @Default("{\"in_radius\":0}") BlockFilter filter,
             @Doc("Keep only these row fields.") Optional<@Length(max = 4) List<BlockField>> select,
 
@@ -170,30 +177,44 @@ public final class QueryContracts {
             int limit)
             implements Query {
 
-        /** Every block within {@code radius} of {@code center}, all fields. */
+        /** Every block within {@code radius} of {@code center} in the overworld, all fields. */
         public static Blocks around(BlockPosition center, int radius) {
             return new Blocks(
                     Optional.of(center),
+                    Optional.empty(),
                     new BlockFilter(radius, Optional.empty(), Optional.empty()),
                     Optional.empty(),
                     MAX_BLOCK_ROWS);
         }
 
+        /** This query, in the dimension {@code dimension} names. */
+        public Blocks in(String dimension) {
+            return new Blocks(center, Optional.of(dimension), filter, select, limit);
+        }
+
         /** This query, kept to blocks of {@code type}. */
         public Blocks ofType(String type) {
             return new Blocks(
-                    center, new BlockFilter(filter.inRadius(), Optional.of(type), filter.state()), select, limit);
+                    center,
+                    dimension,
+                    new BlockFilter(filter.inRadius(), Optional.of(type), filter.state()),
+                    select,
+                    limit);
         }
 
         /** This query, kept to blocks whose state has these property values. */
         public Blocks inState(Map<String, String> state) {
             return new Blocks(
-                    center, new BlockFilter(filter.inRadius(), filter.type(), Optional.of(state)), select, limit);
+                    center,
+                    dimension,
+                    new BlockFilter(filter.inRadius(), filter.type(), Optional.of(state)),
+                    select,
+                    limit);
         }
 
         /** This query, answering only the {@code limit} nearest. */
         public Blocks nearest(int limit) {
-            return new Blocks(center, filter, select, limit);
+            return new Blocks(center, dimension, filter, select, limit);
         }
     }
 
@@ -203,6 +224,7 @@ public final class QueryContracts {
             @Doc("Omitted: the block 0,200,0; on a client with no server, its player.")
             Optional<BlockPosition> center,
 
+            @Doc(DIMENSION_DOC) Optional<@ResourceId String> dimension,
             @Default("{\"in_radius\":16}") EntityFilter filter,
             @Doc("Keep only these row fields.") Optional<@Length(max = 11) List<EntityField>> select,
 

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **`mc.query` and the observe reads of a cell take the dimension to read.** `mc.query`, `mc.observe.map`,
+  `mc.observe.scene` and `mc.observe.container` read the overworld whatever they were asked about, so a bot in the
+  nether searched, mapped and looked for lava in the overworld under it, and `mc.query` refused `dimension` as an
+  unknown field. Each now takes a top-level `dimension`, refused as `mc.world.block`'s is when the server has no such
+  level. Omitted, `mc.query` and `mc.observe.container` read the overworld, as `mc.world.block` does; `mc.observe.map`
+  and `mc.observe.scene` read the first player's dimension when their center defaults to that player, where they used
+  to read the overworld at the player's coordinates. A client with no server reads only its own world, and refuses a
+  query of another.
 - **A lit creeper too close to outrun is faced behind the shield, whichever reflex has the bot.** A fight on a creeper
   that lit two blocks off, with no way out of its blast, braced behind the offhand shield, but an arrow coming in let
   `autoDodge`'s sidestep take the bot: that dropped the fight, and the run from the creeper that took over next turned

@@ -34,8 +34,9 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
 
 /**
- * {@code mc.query}. The server scans its overworld on the server thread; a client JVM with no server attached (joined
- * to a remote server) scans its own world through {@link ClientQueryFallback}, on the client thread.
+ * {@code mc.query}. The server scans the level the query names, the overworld by default, on the server thread; a
+ * client JVM with no server attached (joined to a remote server) scans its own world through
+ * {@link ClientQueryFallback}, on the client thread.
  */
 final class QueryService implements QueryApi {
     private final DriverApplication app;
@@ -57,7 +58,7 @@ final class QueryService implements QueryApi {
                 return bot.clientHop().submit(() -> ClientQueryFallback.query(c, q), ctx);
             }
         }
-        ServerLevel level = app.level();
+        ServerLevel level = app.level(q.dimension());
         ServerThreadHop hop = app.serverHop();
         if (hop == null) {
             throw new IllegalStateException("DriverApplication not attached to a server");

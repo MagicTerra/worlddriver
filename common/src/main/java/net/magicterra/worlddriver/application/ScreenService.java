@@ -144,7 +144,7 @@ final class ScreenService implements ScreenApi {
                     ApiError.Code.CAPABILITY_UNAVAILABLE,
                     "reading a block's container needs a server, and none is attached");
         }
-        ServerLevel level = app.level();
+        ServerLevel level = app.level(p.dimension());
         return hop.submit(() -> blockContainer(level, at), ctx);
     }
 

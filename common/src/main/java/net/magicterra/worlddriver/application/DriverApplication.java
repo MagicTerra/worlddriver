@@ -26,6 +26,7 @@ import net.magicterra.worlddriver.api.registry.ApiBatch;
 import net.magicterra.worlddriver.api.registry.ApiMethod;
 import net.magicterra.worlddriver.api.registry.ApiRegistry;
 import net.magicterra.worlddriver.api.schema.ApiException;
+import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.api.thread.ServerThreadGuard;
 import net.magicterra.worlddriver.api.thread.ServerThreadHop;
@@ -33,6 +34,9 @@ import net.magicterra.worlddriver.application.client.ClientDriverApi;
 import net.magicterra.worlddriver.application.client.ClientHooks;
 import net.magicterra.worlddriver.config.BotConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
@@ -323,6 +327,23 @@ public final class DriverApplication implements DriverHost {
             throw new IllegalStateException("DriverApplication not attached to a server");
         }
         return s.overworld();
+    }
+
+    /**
+     * The level {@code dimension} names, the overworld when it is absent; an id the server has no level for is refused
+     * at {@code /dimension}.
+     */
+    ServerLevel level(Optional<String> dimension) {
+        ServerLevel overworld = level();
+        if (dimension.isEmpty()) {
+            return overworld;
+        }
+        ResourceLocation id = ResourceLocation.parse(dimension.get());
+        ServerLevel named = overworld.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        if (named == null) {
+            throw ApiException.invalidParam("/dimension", ApiIssue.Code.INVALID_VALUE, "no dimension " + id);
+        }
+        return named;
     }
 
     <T> T onServerThread(Supplier<T> task) {

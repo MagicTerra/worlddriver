@@ -12,8 +12,10 @@ import net.magicterra.worlddriver.api.methods.shared.CommonTypes.BlockPosition;
 import net.magicterra.worlddriver.api.methods.shared.CommonTypes.Point;
 import net.magicterra.worlddriver.api.schema.ApiError;
 import net.magicterra.worlddriver.api.schema.ApiException;
+import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.application.client.ClientDriverApi;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 /**
@@ -25,6 +27,7 @@ final class ClientQueryFallback {
     private ClientQueryFallback() {}
 
     static Rows query(ClientDriverApi c, Query q) {
+        q.dimension().ifPresent(d -> requireOwnWorld(c.level(), d));
         return switch (q) {
             case Blocks b -> blocks(c, b);
             case Entities e -> entities(c, e);
@@ -40,6 +43,18 @@ final class ClientQueryFallback {
         Level level = c.level();
         BlockPosition center = b.center().orElseGet(() -> feet(c));
         return rules.scan(level, center.x(), center.y(), center.z());
+    }
+
+    /** A client holds only the world it is in, so another dimension is refused rather than answered from this one. */
+    private static void requireOwnWorld(Level level, String dimension) {
+        ResourceLocation asked = ResourceLocation.parse(dimension);
+        ResourceLocation here = level.dimension().location();
+        if (!asked.equals(here)) {
+            throw ApiException.invalidParam(
+                    "/dimension",
+                    ApiIssue.Code.INVALID_VALUE,
+                    "a client with no server reads only the world it is in, " + here + ", not " + asked);
+        }
     }
 
     private static BlockPosition feet(ClientDriverApi c) {

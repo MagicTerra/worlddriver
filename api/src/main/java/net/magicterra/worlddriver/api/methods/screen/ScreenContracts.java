@@ -722,12 +722,18 @@ public final class ScreenContracts {
             @Doc("A chest, barrel, hopper, furnace… Omitted: the menu open on this client.")
             Optional<BlockPosition> pos,
 
+            @Doc("The dimension pos is in, such as minecraft:the_nether. Only with pos; omitted: minecraft:overworld.")
+            Optional<@ResourceId String> dimension,
+
             @Doc("A bot or a joined player on this server, as player:<name>: the menu open on it, read on the server "
                     + "(source player). Not with pos.")
             Optional<@BotRef String> bot)
             implements SelfChecked {
         @Override
         public void check(DecodeContext at) {
+            if (dimension.isPresent() && pos.isEmpty()) {
+                at.field("dimension").fail(ApiIssue.Code.INVALID_VALUE, "dimension names where pos is; give pos");
+            }
             if (bot.isEmpty()) {
                 return;
             }

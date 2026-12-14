@@ -28,9 +28,6 @@ import net.magicterra.worlddriver.game.edit.BlockEdits;
 import net.magicterra.worlddriver.game.edit.RegionSnapshot;
 import net.magicterra.worlddriver.game.observe.RegistryIds;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -48,8 +45,6 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class WorldService implements WorldApi {
     /** Same per-call cell budget as {@code mc.action.fill} (= 32^3). */
     static final int MAX_VOLUME = WorldContracts.MAX_VOLUME;
-
-    private static final String OVERWORLD = "minecraft:overworld";
 
     private final DriverApplication api;
 
@@ -92,7 +87,7 @@ public final class WorldService implements WorldApi {
     @Override
     public CompletionStage<BlockReading> block(BlockParams p, CallContext ctx) {
         BlockPos pos = Positions.blockPos(p.pos());
-        ServerLevel level = levelOf(p.dimension().orElse(OVERWORLD));
+        ServerLevel level = api.level(p.dimension());
         return api.requireServerHop()
                 .submit(
                         () -> {
@@ -139,7 +134,7 @@ public final class WorldService implements WorldApi {
             }
         }
 
-        ServerLevel level = levelOf(p.dimension().orElse(OVERWORLD));
+        ServerLevel level = api.level(p.dimension());
         return api.requireServerHop()
                 .submit(
                         () -> {
@@ -160,16 +155,6 @@ public final class WorldService implements WorldApi {
                         ctx);
     }
 
-    /** The level a dimension id names; an id the server has no level for is refused. */
-    private ServerLevel levelOf(String dimension) {
-        ResourceLocation id = ResourceLocation.parse(dimension);
-        ServerLevel level = api.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
-        if (level == null) {
-            throw ApiException.invalidParam("/dimension", ApiIssue.Code.INVALID_VALUE, "no dimension " + id);
-        }
-        return level;
-    }
-
     /**
      * Put a previously-captured region back verbatim. An unknown id is refused. {@code discard:true} frees the snapshot
      * after a successful restore.
@@ -185,7 +170,7 @@ public final class WorldService implements WorldApi {
             throw ApiException.invalidParam("/id", ApiIssue.Code.INVALID_VALUE, "unknown snapshot id: " + id);
         }
 
-        ServerLevel level = levelOf(snap.dimension().location().toString());
+        ServerLevel level = api.level(Optional.of(snap.dimension().location().toString()));
         long cursor = api.eventCursor();
         return api.requireServerHop()
                 .submit(
