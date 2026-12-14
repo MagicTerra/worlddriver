@@ -1,5 +1,7 @@
 package net.magicterra.worlddriver.bot.stagewright.scenes;
 
+import static org.junit.jupiter.api.Assertions.fail;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +16,7 @@ import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.CombatContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts;
+import net.magicterra.worlddriver.api.methods.control.ControlContracts;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -39,11 +43,12 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The client player's threat reflexes against live mobs on normal difficulty, on flat stone: a creeper walking up from
- * twelve blocks east ({@code autoDodge}'s panic run), the same reflex beside an order to kill a creeper with a sword,
- * and a skeleton shooting from twelve blocks ({@code autoShield}). Every reading is taken on the server's copy of the
- * player, where the damage is dealt, so it includes the trip to the client and back. Each reflex has an arm with it
- * off, which says the staging threatens a player who does nothing. The player's maximum health is raised so a blast at
- * point blank is survived and its whole damage read.
+ * twelve blocks east ({@code autoDodge}'s panic run), the same reflex beside an order to kill a creeper with a sword, a
+ * skeleton shooting from twelve blocks ({@code autoShield}), and a creeper lit too close to outrun, braced against
+ * behind a shield by the fight and by the run. Every reading is taken on the server's copy of the player, where the
+ * damage is dealt, so it includes the trip to the client and back. Each reflex has an arm with it off, which says the
+ * staging threatens a player who does nothing. The player's maximum health is raised so a blast at point blank is
+ * survived and its whole damage read.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -68,6 +73,17 @@ class ClientThreatReflexTest {
 
     /** A walk of eight blocks, the creeper's fuse and the swings, with room for one escape from the fuse. */
     private static final int FIGHT_TICKS = 400;
+
+    /** A creeper's fuse, and the ticks after it that the damage is read in. */
+    private static final int FUSE_TICKS = 30;
+
+    private static final int AFTER_BLAST_TICKS = 5;
+
+    /** How far into its fuse the creeper is when the arrow comes: the brace has been up ten ticks by then. */
+    private static final float ARROW_AT_SWELL = 0.5f;
+
+    /** Ticks a lit creeper swells before {@code autoDodge} is switched on, leaving it about twelve. */
+    private static final int LATE_TICKS = 16;
 
     @Test
     void clientCreeperHurtsAPlayerWhoStandsStill(
@@ -124,17 +140,7 @@ class ClientThreatReflexTest {
         });
         game.afterTest(s -> creeper.discard());
         float before = sp.getHealth();
-        Calls.started(
-                "kill the creeper",
-                rig.tasks()
-                        .combat(new CombatContracts.Params(
-                                ClientRig.SELF,
-                                CombatContracts.Mode.KILL,
-                                Optional.of(new CombatContracts.FoeEntity(creeper.getId())),
-                                false,
-                                Optional.of(new CombatContracts.Leash(
-                                        new RouteContracts.PointAnchor(Targets.pos(plot.at(0, 1, 0))), 16)),
-                                0)));
+        Calls.started("kill the creeper", rig.tasks().combat(killOrder(creeper, plot.at(0, 1, 0))));
 
         // The fight is the combat chain's, not a task, so the player reads idle throughout: wait on the creeper.
         int[] tick = {0};
@@ -153,6 +159,102 @@ class ClientThreatReflexTest {
                 killed,
                 "the sword did not kill the creeper within " + FIGHT_TICKS + " ticks (blew up: " + blew + ", damage "
                         + fmt(damage) + ")");
+    }
+
+    /**
+     * An order to kill a creeper that lights two blocks off in a dead end, with iron armour and a shield, and an arrow
+     * coming down at the player halfway through the fuse, {@code autoDodge} and {@code autoShield} on: no run clears
+     * the blast from there, so the fight braces behind the shield, and keeps the player until the blast. The sidestep
+     * from the arrow used to take the player, which dropped the fight, and the run from the creeper that took over then
+     * turned the player's back to the blast.
+     */
+    @Test
+    void clientBraceAgainstALitCreeperHoldsThroughAnArrow(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 32, y = 16, z = 16) Plot plot,
+            TestReporter reporter) {
+        // A corridor one wide along +x, closed behind the player, walled three high on either side and open above.
+        plot.fill(-8, 0, -3, 12, 0, 3, Blocks.STONE);
+        plot.fill(-1, 1, -1, 9, 3, 1, Blocks.STONE);
+        plot.fill(0, 1, 0, 8, 3, 0, Blocks.AIR);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        normal(game);
+        tough(game, player);
+        ironAndShield(player);
+        rig.settings().set("autoDodge", true).set("autoShield", true);
+        rig.hold(new ItemStack(Items.IRON_SWORD));
+        rig.sync(20);
+        ServerPlayer sp = player.onServer(p -> p);
+        Creeper creeper = stillCreeper(game, plot.at(4, 1, 0));
+        Calls.started("kill the creeper", rig.tasks().combat(killOrder(creeper, plot.at(0, 1, 0))));
+        // Out of the run's reach until the fight has taken it as its target; then lit in front of the player.
+        rig.sync(3);
+        game.runOnServer(s -> {
+            creeper.moveTo(sp.getX() + 2.0, sp.getY(), sp.getZ(), 90f, 0f);
+            creeper.setSwellDir(1);
+        });
+        List<String> steering = new ArrayList<>();
+        boolean[] shot = {false};
+        double damage = blastDamage(game, sp, creeper, t -> {
+            String chain = rig.status()
+                    .reflexes()
+                    .flatMap(ControlContracts.Reflexes::activeChain)
+                    .orElse("none");
+            if (steering.isEmpty() || !steering.getLast().equals(chain)) {
+                steering.add(chain);
+            }
+            if (!shot[0] && game.<Float>onServer(s -> creeper.getSwelling(1f)) >= ARROW_AT_SWELL) {
+                shot[0] = true;
+                AbstractArrow arrow = game.onServer(s -> arrowDownAt(sp));
+                game.afterTest(s -> arrow.discard());
+            }
+        });
+        reporter.publishEntry("brace.steering", String.join(" -> ", steering));
+        reporter.publishEntry("brace.damage", fmt(damage));
+        game.check(shot[0], "staging: the creeper blew up before the arrow was shot");
+        game.check(
+                damage < 1,
+                "braced against a creeper two blocks off, the player took " + fmt(damage) + " from its blast; steering "
+                        + steering);
+        game.check(
+                steering.stream().allMatch("combat"::equals),
+                "the fight did not keep the player through the fuse: steering " + steering);
+    }
+
+    /**
+     * A creeper lit two blocks from a player with iron armour and a shield, half its fuse burnt before
+     * {@code autoDodge} is switched on: no sprint clears the blast in the ticks left, so the run from it braces behind
+     * the shield instead, and takes none of the blast. It used to sprint away and take the blast in the back.
+     */
+    @Test
+    void clientRunFromACreeperBracesWhenTheFuseIsTooShort(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
+            TestReporter reporter) {
+        plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        normal(game);
+        tough(game, player);
+        ironAndShield(player);
+        rig.sync(20);
+        ServerPlayer sp = player.onServer(p -> p);
+        Creeper creeper = stillCreeper(game, plot.at(2, 1, 0));
+        game.runOnServer(s -> creeper.setSwellDir(1));
+        rig.sync(LATE_TICKS);
+        rig.settings().set("autoDodge", true);
+        double[] away = {Double.NaN};
+        double damage =
+                blastDamage(game, sp, creeper, t -> away[0] = game.<Float>onServer(s -> sp.distanceTo(creeper)));
+        reporter.publishEntry("late.distanceBeforeBlast", fmt(away[0]));
+        reporter.publishEntry("late.damage", fmt(damage));
+        game.check(
+                damage < 1,
+                "with about " + (FUSE_TICKS - LATE_TICKS) + " ticks of fuse left the player took " + fmt(damage)
+                        + " from the blast, " + fmt(away[0]) + " blocks from it");
     }
 
     @Test
@@ -368,6 +470,71 @@ class ClientThreatReflexTest {
         reporter.publishEntry(arm + ".shots", String.join("; ", each));
         game.check(fired >= 3, arm + ": staging: the skeleton shot " + fired + " arrows");
         return new int[] {fired, hits};
+    }
+
+    /**
+     * Ticks until {@code creeper} has blown up, calling {@code watcher} on each tick before it does; the health the
+     * player lost to the blast, read the tick before it and a few after.
+     */
+    private static double blastDamage(Game game, ServerPlayer sp, Creeper creeper, ClientRig.Watcher watcher) {
+        float before = Float.NaN;
+        for (int t = 0; t < 2 * FUSE_TICKS; t++) {
+            if (game.<Boolean>onServer(s -> creeper.isRemoved())) {
+                game.ticks(AFTER_BLAST_TICKS);
+                return before - game.<Float>onServer(s -> sp.getHealth());
+            }
+            before = game.<Float>onServer(s -> sp.getHealth());
+            watcher.tick(t);
+            game.ticks(1);
+        }
+        return fail("staging: the creeper did not blow up within " + 2 * FUSE_TICKS + " ticks");
+    }
+
+    /** A creeper that neither walks nor takes a hit, in the centre of {@code feet}, facing west. */
+    private static Creeper stillCreeper(Game game, BlockPos feet) {
+        Creeper creeper = game.onServer(s -> {
+            ServerLevel level = s.overworld();
+            Creeper c = EntityType.CREEPER.create(level);
+            c.setNoAi(true);
+            c.setInvulnerable(true);
+            c.setPersistenceRequired();
+            c.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 90f, 0f);
+            level.addFreshEntity(c);
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        return creeper;
+    }
+
+    /** {@code mc.bot.combat} kill on {@code creeper}, leashed sixteen blocks round {@code anchor}. */
+    private static CombatContracts.Params killOrder(Creeper creeper, BlockPos anchor) {
+        return new CombatContracts.Params(
+                ClientRig.SELF,
+                CombatContracts.Mode.KILL,
+                Optional.of(new CombatContracts.FoeEntity(creeper.getId())),
+                false,
+                Optional.of(new CombatContracts.Leash(new RouteContracts.PointAnchor(Targets.pos(anchor)), 16)),
+                0);
+    }
+
+    private static void ironAndShield(Player player) {
+        player.runOnServer(p -> {
+            p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        });
+    }
+
+    /** An arrow four blocks over {@code p}'s eyes, coming straight down at them. Server thread. */
+    private static AbstractArrow arrowDownAt(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        Arrow arrow = EntityType.ARROW.create(level);
+        arrow.moveTo(p.getX(), p.getEyeY() + 4.0, p.getZ(), 0f, 90f);
+        arrow.setDeltaMovement(0.0, -1.5, 0.0);
+        level.addFreshEntity(arrow);
+        return arrow;
     }
 
     private static void normal(Game game) {
