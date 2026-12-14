@@ -39,13 +39,17 @@ class JupiterChunksTest {
         BlockPosition pos = new BlockPosition(at.getX(), at.getY(), at.getZ());
         TestQueriesBlockingApi queries = game.api(TestQueriesBlockingApi::of);
 
+        // Saving and reading a chunk is worker-thread work that ignores the tick rate, so the wait is in seconds.
+        Optional<Integer> withinSeconds = Optional.of(20);
         var unloaded = assertInstanceOf(
-                ChunksContracts.Unloaded.class, queries.chunks(new ChunksContracts.Unload(pos, Optional.empty(), 400)));
+                ChunksContracts.Unloaded.class,
+                queries.chunks(new ChunksContracts.Unload(pos, Optional.empty(), 400, withinSeconds)));
         assertTrue(unloaded.done(), "unloaded: " + unloaded.heldBy().orElse(""));
         assertNull(game.onServer(server -> server.overworld().getEntity(pig)), "the pig left memory with its chunk");
 
         var reloaded = assertInstanceOf(
-                ChunksContracts.Reloaded.class, queries.chunks(new ChunksContracts.Reload(pos, Optional.empty(), 400)));
+                ChunksContracts.Reloaded.class,
+                queries.chunks(new ChunksContracts.Reload(pos, Optional.empty(), 400, withinSeconds)));
         assertTrue(reloaded.done(), "reloaded");
         assertTrue(reloaded.entities() >= 1, reloaded.entities() + " entities in the chunk");
         String name = game.onServer(server -> {
