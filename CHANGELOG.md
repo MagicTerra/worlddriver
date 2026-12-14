@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A walk waits on a step before bridging back over the cell it stood in.** A route can step up beside a cell and
+  bridge back over it. Still in that cell, the node over it is nearer than the step, so the walk counted the step as
+  passed and clicked the bridge block into the cell the player stood in, which vanilla refuses: 85 times in five
+  seconds in one mine, ten seconds in a scene, until a repath. A node whose next edge places a block where the
+  player's body is now waits until the body has left that cell; a pillar, which places its own start cell mid-jump, is
+  unchanged.
+
 - **A stair gets past a block only the client has around the eye.** A client can hold a block the server does not
   have, and breaking it only brings it back when the server answers the break. With the eye inside such a block no
   aim reaches anything else, so `mc.bot.escape` swung at its next cell until the carve timed out, and `antiSuffocate`

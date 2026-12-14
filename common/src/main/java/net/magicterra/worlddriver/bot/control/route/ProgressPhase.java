@@ -47,6 +47,7 @@ import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Mechanical extraction of {@code Navigator#tickInner} (pre-split lines 1647–2347): progressive quick-start hold, stall
@@ -564,6 +565,25 @@ public final class ProgressPhase {
             return false;
         }
         return sole < FOOTING_MIN;
+    }
+
+    /**
+     * Whether the edge into the next node places a block in a cell the body is in, other than {@code w}: a pillar
+     * places its own start node mid-jump, but every other placing edge runs from the node before it. Spent before the
+     * body stands on {@code w}, its block goes where the player is and vanilla refuses the click every tick; a route
+     * that stepped up beside a cell and bridged back over it did so 85 times in five seconds at -78,-53,-134.
+     */
+    private static boolean placesIntoTheBody(LivingEntity p, BlockPos w, Move.Edge next) {
+        if (next == null) {
+            return false;
+        }
+        AABB body = p.getBoundingBox();
+        for (BlockPos cell : next.toPlace) {
+            if (!cell.equals(w) && body.intersects(new AABB(cell))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1531,7 +1551,9 @@ public final class ProgressPhase {
                                     nav, world, p, foot, w,
                                     nxt) // …and a bot that is not standing must not spend a dry LAST node — the
                             // flush-bank reading on the real client
-                            && !dropUnfinished(world, p, foot, w, se, nav.route.edgeAt(nav.route.step() + 1), nxt);
+                            && !dropUnfinished(world, p, foot, w, se, nav.route.edgeAt(nav.route.step() + 1), nxt)
+                            // …nor one whose next edge would place where the player stands
+                            && !placesIntoTheBody(p, w, nav.route.edgeAt(nav.route.step() + 1));
             if (doAdvance) {
                 if (holdLastNode(nav, foot, w)) {
                     return true;
