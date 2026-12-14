@@ -495,6 +495,26 @@ class StationTest {
     }
 
     /**
+     * Gold nuggets in the bag are crafted into the ingots a golden helmet takes, in one craft: a run in the nether with
+     * 56 nuggets was told it was missing five ingots.
+     */
+    @Test
+    void serverCraftHelmetFromNuggets(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set(NAVIGATOR_DEBUG, false);
+        plot.fill(-3, 0, -3, 3, 0, 3, Blocks.STONE);
+        plot.place(1, 1, 0, Blocks.CRAFTING_TABLE);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 1, 0);
+        bot.give(Items.GOLD_NUGGET, 56);
+        String id = game.onServer(s -> bot.craft("minecraft:golden_helmet", 1).actionId());
+        game.await().within(400).as("the craft ends").until(() -> !bot.busy());
+        Responses.ActionSnapshot<Object> ended = game.onServer(s -> bot.ending(id));
+        int helmets = game.onServer(s -> bot.player().getInventory().countItem(Items.GOLDEN_HELMET));
+        int nuggets = game.onServer(s -> bot.player().getInventory().countItem(Items.GOLD_NUGGET));
+        assertEquals(1, helmets, "no helmet from 56 nuggets: " + ended);
+        assertEquals(11, nuggets, "five ingots take 45 of the 56 nuggets: " + ended);
+    }
+
+    /**
      * Gap#61: a bot in a 1-deep hole must place a crafting table on the hole RIM (dy=+1), not report "no placeable
      * spot". The craft leaves the table it placed, so it can be asserted in the world.
      */

@@ -128,6 +128,87 @@ test("43_recipe", { scene: ["wd.validation", "wd.validationIntegrated"], isolate
                 t.assertEqual(r.steps.length, 0, "no nonsensical decompression steps");
             });
 
+            // Nine nuggets to an ingot is a 3x3 recipe: the table in the bag keeps a table's log out of `missing`.
+            ScriptTest.run("43_recipe: nuggets on hand make ingots, and the ingots a helmet", function (t) {
+                var r = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:gold_ingot",
+                    count: 5,
+                    have: { "minecraft:gold_nugget": 56, "minecraft:crafting_table": 1 },
+                });
+                t.assertEqual(r.missing.length, 0, "56 nuggets make 5 ingots: " + JSON.stringify(r.missing));
+                var ingot = stepIndex(r.steps, "minecraft:gold_ingot");
+                t.assertTrue(ingot >= 0, "an ingot step: " + JSON.stringify(r.steps));
+                t.assertTrue(r.steps[ingot].from.indexOf("minecraft:gold_nugget") >= 0, "made from the nuggets");
+
+                var helmet = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:golden_helmet",
+                    count: 1,
+                    have: { "minecraft:gold_nugget": 56, "minecraft:crafting_table": 1 },
+                });
+                t.assertEqual(helmet.missing.length, 0, "nothing missing: " + JSON.stringify(helmet.missing));
+                var ingots = stepIndex(helmet.steps, "minecraft:gold_ingot");
+                t.assertTrue(
+                    ingots >= 0 && ingots < stepIndex(helmet.steps, "minecraft:golden_helmet"),
+                    "the ingots come before the helmet: " + JSON.stringify(helmet.steps)
+                );
+
+                var iron = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:iron_ingot",
+                    count: 1,
+                    have: { "minecraft:iron_nugget": 9, "minecraft:crafting_table": 1 },
+                });
+                t.assertEqual(iron.missing.length, 0, "9 iron nuggets make an ingot: " + JSON.stringify(iron.missing));
+            });
+
+            ScriptTest.run("43_recipe: nuggets short of the count leave the rest of the ingots missing", function (t) {
+                // Twenty nuggets are two ingots; the third to fifth are missing as ingots, not as 25 nuggets.
+                var r = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:gold_ingot",
+                    count: 5,
+                    have: { "minecraft:gold_nugget": 20, "minecraft:crafting_table": 1 },
+                });
+                t.assertEqual(r.missing.length, 1, "only the ingots missing: " + JSON.stringify(r.missing));
+                t.assertEqual(
+                    missingCount(r.missing, "minecraft:gold_ingot"),
+                    3,
+                    "3 ingots missing: " + JSON.stringify(r.missing)
+                );
+                t.assertEqual(missingCount(r.missing, "minecraft:gold_nugget"), 0, "no nuggets asked for");
+                t.assertEqual(r.steps[stepIndex(r.steps, "minecraft:gold_ingot")].count, 2, "two ingots made");
+            });
+
+            ScriptTest.run("43_recipe: a block and nuggets on hand both turn into ingots", function (t) {
+                // The block's nine ingots fall three short of twelve, and the 27 nuggets make those three.
+                var r = Driver.invoke("mc.recipe.resolve", {
+                    target: "minecraft:gold_ingot",
+                    count: 12,
+                    have: { "minecraft:gold_block": 1, "minecraft:gold_nugget": 27, "minecraft:crafting_table": 1 },
+                });
+                t.assertEqual(r.missing.length, 0, "nothing missing: " + JSON.stringify(r.missing));
+                var made = 0;
+                for (var i = 0; i < r.steps.length; i++) {
+                    if (r.steps[i].craft === "minecraft:gold_ingot") made += r.steps[i].count;
+                }
+                t.assertEqual(made, 12, "twelve ingots across the steps: " + JSON.stringify(r.steps));
+            });
+
+            ScriptTest.run("43_recipe: with no gold on hand an ingot is missing, not made from nuggets", function (t) {
+                var r = Driver.invoke("mc.recipe.resolve", { target: "minecraft:gold_ingot", count: 1, have: {} });
+                t.assertEqual(
+                    missingCount(r.missing, "minecraft:gold_ingot"),
+                    1,
+                    "the ingot is missing: " + JSON.stringify(r.missing)
+                );
+                t.assertEqual(r.steps.length, 0, "no steps: " + JSON.stringify(r.steps));
+                // Nor are nuggets made when there is no ingot to unpack.
+                var n = Driver.invoke("mc.recipe.resolve", { target: "minecraft:gold_nugget", count: 9, have: {} });
+                t.assertEqual(
+                    missingCount(n.missing, "minecraft:gold_nugget"),
+                    9,
+                    "the nuggets are missing: " + JSON.stringify(n.missing)
+                );
+            });
+
             ScriptTest.run("43_recipe: unknown item id is rejected, not crashed", function (t) {
                 var e = null;
                 try {
