@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it stopped, sixteen blocks above the goal, and the walk drove off the ledge toward the centre instead of down the
   three-block drop it had planned: a bot going down to the bottom on 8 health fell into a shaft and died. The centre
   is now driven at only when the route's last node is in the goal.
+- **A bot judges a drop by the health it will have once the fall it is in has landed.** The recovery hop, the edge
+  brake, the stride guard and the search's ledge cost read the body's health as it stood, which does not count a fall
+  until it lands, and on the client's own player not until the server's health packet arrives a tick or more after
+  that. A bot that a fall costing 10 of its 20 health was bringing onto a ledge judged the shaft beside it by 20, took
+  it as survivable, hopped into it and died. Each bot now carries the damage of the fall in progress, from its fall
+  distance and the drop left, until the health shows it; the recovery hop's log row prints the health it judged by.
 - **A goto that digs past short grass on the client's own player breaks the grass first.** A client breaks only the
   block under its crosshair, and grass over the block a route digs holds the crosshair: the dig was refused tick after
   tick and the goto replanned the same route until it was cancelled, three and a half minutes on its way down to an

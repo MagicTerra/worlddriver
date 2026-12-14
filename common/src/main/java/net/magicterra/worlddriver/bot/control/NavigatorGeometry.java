@@ -211,7 +211,7 @@ public final class NavigatorGeometry {
      * Lethal-only, so it never blocks a legitimate planned step-down (those land within survivable, or in water).
      */
     public static boolean lethalDropAdjacent(WorldView world, LivingEntity p, BlockPos foot) {
-        return dropAdjacentExceeds(world, foot, SurvivalMath.survivableFall(p.getHealth()));
+        return dropAdjacentExceeds(world, foot, survivableFall(world, p));
     }
 
     /**
@@ -262,7 +262,7 @@ public final class NavigatorGeometry {
      * bearing computable.
      */
     public static BlockPos nearestLethalHopCell(WorldView world, LivingEntity p, BlockPos foot, int scanTo) {
-        int threshold = SurvivalMath.survivableFall(p.getHealth());
+        int threshold = survivableFall(world, p);
         for (int r = 1; r <= scanTo; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -379,7 +379,7 @@ public final class NavigatorGeometry {
      * rotated onto. Passing {@code p.getYRot()} would reproduce {@link #hopBearingRow}'s mistake.
      */
     public static boolean hopSuppressed(WorldView world, LivingEntity p, BlockPos foot, float driveYaw) {
-        int threshold = SurvivalMath.survivableFall(p.getHealth());
+        int threshold = survivableFall(world, p);
         for (BlockPos cand : hopLandingCells(p, foot, driveYaw)) {
             if (isLethalDropColumn(world, cand, threshold)) {
                 return true;
@@ -397,7 +397,8 @@ public final class NavigatorGeometry {
      * are collapsed so half-block sampling does not turn one column into three entries.
      */
     public static String hopLandingRow(WorldView world, LivingEntity p, BlockPos foot, float driveYaw) {
-        int threshold = SurvivalMath.survivableFall(p.getHealth());
+        float health = world.landing().health(p);
+        int threshold = SurvivalMath.survivableFall(health);
         StringBuilder cells = new StringBuilder();
         BlockPos prev = null;
         boolean anyLethal = false;
@@ -415,12 +416,24 @@ public final class NavigatorGeometry {
         }
         return String.format(
                 java.util.Locale.ROOT,
-                "drive %.0f° (camera %.0f°, difference %.0f°); landing columns %s ⇒ landing rule: %s",
+                "drive %.0f° (camera %.0f°, difference %.0f°); landing columns %s, lethal past %d at health %.1f of"
+                        + " %.1f ⇒ landing rule: %s",
                 Mth.wrapDegrees(driveYaw),
                 Mth.wrapDegrees(p.getYRot()),
                 Math.abs(Mth.wrapDegrees(driveYaw - p.getYRot())),
                 cells,
+                threshold,
+                health,
+                p.getHealth(),
                 anyLethal ? "suppress" : "allow");
+    }
+
+    /**
+     * The deepest fall the body survives, by its health once the fall it is in, or has just landed from, is paid: a
+     * drop judged by the health before that landing was taken as survivable by a body about to lose half of it.
+     */
+    private static int survivableFall(WorldView world, LivingEntity p) {
+        return SurvivalMath.survivableFall(world.landing().health(p));
     }
 
     /**

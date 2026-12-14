@@ -271,10 +271,12 @@ public final class BotBrain {
      * Phase two: the always-on water-bucket clutch (survival first). It arms reactively on any unplanned damaging fall,
      * or on the fall the navigator signalled last tick, and once armed OWNS the descent before any process runs. True
      * while it drives the fall: the caller ends the tick there, so an active goto/mine/build is suspended for those
-     * airborne ticks instead of fighting it. Clears the movement signals for this tick either way.
+     * airborne ticks instead of fighting it. Clears the movement signals for this tick either way, and first reads the
+     * fall the body is in into {@link WorldView#landing}, for everything this tick that judges a drop by health.
      */
     public boolean clutch(Body body) {
         WorldView world = this.world.get();
+        world.landing().observe(body.entity(), world);
         boolean clutching = clutch.tick(body, world);
         // The clutch has taken last tick's plan; everything else in the signals is this tick's to say.
         world.signals().clear();

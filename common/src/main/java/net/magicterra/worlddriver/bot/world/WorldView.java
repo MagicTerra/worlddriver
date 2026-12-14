@@ -25,6 +25,14 @@ public interface WorldView {
         return new MoveSignals();
     }
 
+    /**
+     * This bot's fall damage that its health does not show yet. A view that is not a bot's own hands out a fresh one
+     * each call, which counts nothing: the health read is the body's own.
+     */
+    default LandingDamage landing() {
+        return new LandingDamage();
+    }
+
     /** True if the block at {@code pos} is solid (can be stood on, blocks movement). */
     boolean isSolid(BlockPos pos);
 

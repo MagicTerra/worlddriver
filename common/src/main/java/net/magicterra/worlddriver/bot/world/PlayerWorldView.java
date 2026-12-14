@@ -149,6 +149,8 @@ public final class PlayerWorldView implements StateWorldView {
 
     private final MoveSignals signals = new MoveSignals();
 
+    private final LandingDamage landing = new LandingDamage();
+
     /**
      * Survivable fall depth (blocks) for the controlled entity's CURRENT health, snapshotted per search. The ledge
      * penalty fires only for drops DEEPER than this (a genuinely lethal lip) — a healthy bot descends hillsides freely;
@@ -253,6 +255,11 @@ public final class PlayerWorldView implements StateWorldView {
     @Override
     public MoveSignals signals() {
         return signals;
+    }
+
+    @Override
+    public LandingDamage landing() {
+        return landing;
     }
 
     public void setWorldModel(WorldModel wm) {
@@ -815,10 +822,11 @@ public final class PlayerWorldView implements StateWorldView {
         snapshotMovementCaps();
         // Flee-context flag, snapshotted consistent for the whole A* run.
         fleeSearch = signals.fleeing;
-        // Survivable-fall depth for the ledge penalty (HP-aware lethal-lip detection).
+        // Survivable-fall depth for the ledge penalty (HP-aware lethal-lip detection), by the health the body has once
+        // a fall it is in, or has just landed from, is paid: a search can start mid-fall.
         {
             Player lp = player.get();
-            ledgeSafeDepth = lp != null ? SurvivalMath.survivableFall(lp.getHealth()) : 22;
+            ledgeSafeDepth = lp != null ? SurvivalMath.survivableFall(landing.health(lp)) : 22;
         }
         // Snapshot the HazardField from WorldModel so dangerCost can apply the
         // lethal-cell penalty. Done AFTER the mob snapshot so both are consistent

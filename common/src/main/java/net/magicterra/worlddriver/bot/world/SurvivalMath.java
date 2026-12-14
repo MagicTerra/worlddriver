@@ -17,4 +17,13 @@ public final class SurvivalMath {
         int d = (int) Math.floor(health) + 3 - 1;
         return Math.max(0, d);
     }
+
+    /**
+     * Vanilla's damage for landing from {@code distance} blocks on an ordinary floor: the distance past
+     * {@code safeDistance}, times {@code multiplier}, rounded up. Both come from the body's attributes (3 and 1 unless
+     * something changed them); armour and enchantments are left out, so this is never less than the damage taken.
+     */
+    public static float fallDamage(float distance, double safeDistance, double multiplier) {
+        return (float) Math.max(0.0, Math.ceil((distance - safeDistance) * multiplier));
+    }
 }

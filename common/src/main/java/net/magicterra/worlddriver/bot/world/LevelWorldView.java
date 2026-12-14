@@ -32,6 +32,8 @@ public final class LevelWorldView implements StateWorldView {
 
     private final MoveSignals signals = new MoveSignals();
 
+    private final LandingDamage landing = new LandingDamage();
+
     private final Level level;
 
     /** The entity this view plans for; its step height is the planner's. */
@@ -61,6 +63,11 @@ public final class LevelWorldView implements StateWorldView {
     @Override
     public MoveSignals signals() {
         return signals;
+    }
+
+    @Override
+    public LandingDamage landing() {
+        return landing;
     }
 
     @Override

@@ -681,8 +681,11 @@ public final class Safety {
         // 23, the vanilla lethal line). Small unplanned falls are normal navigator dynamics —
         // pinning them (first cut used maxDryFall+1=5) perturbed legitimate steep descents into
         // NEW failures (the chord-cuts down a steep diagonal descent are 5-6 block hops). The planner-unplannable
-        // floor (maxDryFall+1) is kept as the minimum so a dying bot never out-shrinks it.
-        int lethalDepth = Math.max(RulesConfig.pathfinderMaxDryFall + 1, (int) Math.ceil(p.getHealth()) + 3);
+        // floor (maxDryFall+1) is kept as the minimum so a dying bot never out-shrinks it. HP is the health once a fall
+        // the bot is in, or has just landed from, is paid.
+        int lethalDepth = Math.max(
+                RulesConfig.pathfinderMaxDryFall + 1,
+                (int) Math.ceil(world.landing().health(p)) + 3);
         if (landsOnFloorOrWater(world, strideCell, lethalDepth)) {
             return skipStride(7); // a floor or a water landing → safe
         }
