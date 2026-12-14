@@ -17,6 +17,9 @@ import net.minecraft.core.BlockPos;
  * checkpoints and the glass that tints their beams) are in it. The test placing it names where the file's minimum
  * corner stood in the Lab world, the corner of the course file's {@code terrain.box}; {@link #place} answers how far
  * that moves the course, for {@link RouteCourse#shifted}.
+ *
+ * <p>A place a test reproduces, copied out of a save where something went wrong there, is the same kind of file under
+ * {@code stagewright/terrain/<name>.nbt}, placed by {@link #placeSaved}.
  */
 public final class CourseTerrain {
 
@@ -28,20 +31,29 @@ public final class CourseTerrain {
      * world, to the plot's cell.
      */
     public static BlockPos place(Plot plot, String course, BlockPos corner, int x, int y, int z) {
-        plot.structure(file(course), x, y, z);
+        plot.structure(file("courses", course), x, y, z);
         return plot.at(x, y, z).subtract(corner);
     }
 
     /**
-     * The structure file of {@code course}, copied out of the class path into the game's working directory: a plot
-     * reads a structure from a file, and in a packaged testmod the resource is not one.
+     * Place the saved terrain {@code name} as {@link #place} does a course, answering how far that moves it from
+     * {@code corner}, the box's minimum corner in the save it was copied from.
      */
-    private static Path file(String course) {
-        String resource = "/stagewright/courses/" + course + ".nbt";
-        Path out = Path.of("courses", course + ".nbt");
+    public static BlockPos placeSaved(Plot plot, String name, BlockPos corner, int x, int y, int z) {
+        plot.structure(file("terrain", name), x, y, z);
+        return plot.at(x, y, z).subtract(corner);
+    }
+
+    /**
+     * The structure file {@code name} under {@code directory}, copied out of the class path into the game's working
+     * directory: a plot reads a structure from a file, and in a packaged testmod the resource is not one.
+     */
+    private static Path file(String directory, String name) {
+        String resource = "/stagewright/" + directory + "/" + name + ".nbt";
+        Path out = Path.of(directory, name + ".nbt");
         try (InputStream in = CourseTerrain.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("the testmod has no course terrain " + resource);
+                throw new IllegalStateException("the testmod has no terrain " + resource);
             }
             Files.createDirectories(out.getParent());
             Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);

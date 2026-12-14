@@ -22,6 +22,7 @@ import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.lethalDro
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.hasPendingEdge;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
+import java.util.List;
 import java.util.Locale;
 import net.magicterra.worlddriver.bot.control.AscendMovement;
 import net.magicterra.worlddriver.bot.control.BodyForecast;
@@ -1383,7 +1384,12 @@ public final class DrivePhase {
         // 6-7 blocks away, so its bearing is STABLE (no collapse). Drive straight at the centre to
         // close the last fraction INTO the disk, where the goal.reached check at the top of step()
         // fires for real. radius>0 only (exact-cell / radius-0 water arrivals unchanged).
-        if (nav.route.step() + 1 >= nav.route.path().size() && !nav.goal.reached(foot)) {
+        // Only on a path that ends in the goal: a partial path ends where the search stopped, and the centre lies past
+        // whatever stopped it. Driving at it walked a body off a ledge into a ravine instead of down its planned drop.
+        List<BlockPos> route = nav.route.path();
+        if (nav.route.step() + 1 >= route.size()
+                && !nav.goal.reached(foot)
+                && nav.goal.reached(route.get(route.size() - 1))) {
             int gcx = Integer.MIN_VALUE;
             int gcz = 0;
             if (nav.goal instanceof Goal.XZ xz && xz.radius() > 0) {

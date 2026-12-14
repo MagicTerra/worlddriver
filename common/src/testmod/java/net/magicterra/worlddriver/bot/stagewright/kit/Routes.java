@@ -145,6 +145,28 @@ public final class Routes {
                 b.footing()));
     }
 
+    /** The preset for mobs: {@code risk}. */
+    public Routes risk(Risk level) {
+        Route b = current();
+        return with(new Route(
+                b.via(),
+                b.mode(),
+                b.breakPolicy(),
+                b.place(),
+                b.parkour(),
+                level,
+                b.yRange(),
+                b.hug(),
+                b.leash(),
+                b.regions(),
+                b.mobs(),
+                b.sight(),
+                b.corridor(),
+                b.ledge(),
+                b.requireTool(),
+                b.footing()));
+    }
+
     /**
      * Stay within {@code radius} of the nearest {@code entity} (a player name, type id or entity id), followed as it
      * moves.

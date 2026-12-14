@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A goto whose search ran out short of a disk goal walks its route's last drop instead of heading for the centre.**
+  On the last node of a path, a goal with a radius had the walk drive straight at its centre, meant for a body stuck
+  just outside the disk at the end of a route into it. A search that ran out on a ravine's ledges ends its path where
+  it stopped, sixteen blocks above the goal, and the walk drove off the ledge toward the centre instead of down the
+  three-block drop it had planned: a bot going down to the bottom on 8 health fell into a shaft and died. The centre
+  is now driven at only when the route's last node is in the goal.
 - **A goto that digs past short grass on the client's own player breaks the grass first.** A client breaks only the
   block under its crosshair, and grass over the block a route digs holds the crosshair: the dig was refused tick after
   tick and the goto replanned the same route until it was cancelled, three and a half minutes on its way down to an
