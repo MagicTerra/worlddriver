@@ -414,12 +414,12 @@ public final class ClientBot implements BotApi {
         // Death detection must run BEFORE autoRespawn, which dismisses the DeathScreen:
         // for a player that joined dead, that screen is the only sign of the death.
         // Emit player.death + cancel active processes, THEN let autoRespawn skip past.
-        eventDetector.detectDeath(mc, () -> brain.onDeath(body()));
+        boolean deathHeld = eventDetector.detectDeath(mc, () -> brain.onDeath(body()));
         // autoRespawn fires even when level/player is in the dying transition —
         // DeathScreen shows briefly with mc.player still alive but at 0 HP, and
         // we want to skip past it ASAP. Done first so the rest of the tick sees
         // the post-respawn world state.
-        if (BotConfig.autoRespawn) {
+        if (BotConfig.autoRespawn && !deathHeld) {
             AutoRespawn.tick(mc);
         }
         if (mc.level == null || mc.player == null || brain.paused()) {

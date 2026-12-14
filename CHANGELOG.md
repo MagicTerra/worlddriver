@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **`player.death` on a client hosting its own server lists the death's drops every time.** The server tells the
+  client of a death before it drops the loot, and an integrated server runs on its own thread, so the client could read
+  the death before the server had recorded the drops and report none. The client now waits for the server's record of
+  the death, up to five seconds, before it reports the death, cancels the bot's tasks, and lets the player respawn.
 - **The lava and contact escapes no longer step into a fall they would not survive.** With no side floored right under
   it, the lava escape took the first side open, and on the tread of a stair cut beside a Nether lava fall that was the
   shaft the lava fell down: a bot on its way through the Nether died at the foot of it. A side whose drop lands in a

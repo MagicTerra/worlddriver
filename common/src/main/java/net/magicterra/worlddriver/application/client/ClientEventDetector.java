@@ -108,6 +108,19 @@ final class ClientEventDetector {
     /** The effect ledger's mark when player.death was last emitted; the deaths up to it have been reported. */
     private long deathsReportedTo = Long.MIN_VALUE;
 
+    /**
+     * How long a death the integrated server told of waits for its record before it is reported without drops. The
+     * server records every death by the end of the tick that killed the player, so only a server lagging this long
+     * loses them.
+     */
+    private static final int DEATH_RECORD_WAIT_TICKS = 100;
+
+    /** A death the server told of and this client hosts the server of, held until the server has recorded it. */
+    private DeathNotice heldDeath;
+
+    /** Client ticks {@link #heldDeath} has waited. */
+    private int heldTicks;
+
     // Only the TITLE is edge-tracked. The subtitle rides along in the payload when the title
     // changes and is never compared, so a subtitle that changes under a steady title emits
     // nothing — there was a field here suggesting otherwise that nothing ever read or wrote.
@@ -122,45 +135,66 @@ final class ClientEventDetector {
      * can't resume the lethal action into a death loop. The death comes from the server's {@link DeathNotice}, which
      * every death has; a death screen without one is a player that was already dead when it joined. Runs before
      * autoRespawn, which dismisses that screen.
+     *
+     * @return true while a death is held for the integrated server's record of it, when autoRespawn must wait so the
+     *     processes are cancelled before the player comes back
      */
-    void detectDeath(Minecraft mc, Runnable onDeathCancel) {
+    boolean detectDeath(Minecraft mc, Runnable onDeathCancel) {
         var screen = mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen ds ? ds : null;
         DeathNotice notice = DeathNotice.take();
-        if (notice != null || (screen != null && !evtDeathScreenSeen)) {
-            String cause = notice != null
-                    ? notice.message().getString()
-                    : net.magicterra.worlddriver.game.ui.DeathCause.of(screen);
-            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.ZERO;
-            if (notice != null) {
-                at = notice.at();
-            } else if (mc.player != null) {
-                at = mc.player.blockPosition();
+        if (notice != null) {
+            if (heldDeath != null) {
+                reportDeath(heldDeath, onDeathCancel);
             }
-            // The integrated server recorded the drops in the tick that killed the player, before this tick read the
-            // notice; a remote server's deaths are not recorded here, and leave the list empty. The player keeps its
-            // entity id through a respawn, so a death recorded before the last one reported is an earlier death's.
-            EffectLedger.Died died = notice != null ? EffectLedger.death(notice.entity(), deathsReportedTo) : null;
-            deathsReportedTo = EffectLedger.mark();
-            // Not the player's health: by now it may be a new, respawned player.
-            brain.emit(
-                    EventCatalog.PLAYER_DEATH,
-                    at,
-                    new EventCatalog.PlayerDeath(
-                            0.0,
-                            cause != null && !cause.isEmpty()
-                                    ? java.util.Optional.of(cause)
-                                    : java.util.Optional.empty(),
-                            died != null
-                                    ? died.drops()
-                                            .subList(
-                                                    0,
-                                                    Math.min(
-                                                            MAX_DEATH_DROPS,
-                                                            died.drops().size()))
-                                    : java.util.List.of()));
-            onDeathCancel.run();
+            heldDeath = notice;
+            heldTicks = 0;
+        } else if (screen != null && !evtDeathScreenSeen && heldDeath == null) {
+            emitDeath(
+                    mc.player != null ? mc.player.blockPosition() : net.minecraft.core.BlockPos.ZERO,
+                    net.magicterra.worlddriver.game.ui.DeathCause.of(screen),
+                    java.util.List.of(),
+                    onDeathCancel);
         }
         evtDeathScreenSeen = screen != null;
+        if (heldDeath == null) {
+            return false;
+        }
+        // The server tells the client of a death before it drops the loot, and an integrated server runs on its own
+        // thread, so the notice can come before the record of the drops. A remote server's deaths are not recorded.
+        if (EffectLedger.death(heldDeath.entity(), deathsReportedTo) != null
+                || mc.getSingleplayerServer() == null
+                || ++heldTicks > DEATH_RECORD_WAIT_TICKS) {
+            reportDeath(heldDeath, onDeathCancel);
+            heldDeath = null;
+            return false;
+        }
+        return true;
+    }
+
+    /** Emits player.death for {@code notice} with the drops the server recorded for it, none if it recorded none. */
+    private void reportDeath(DeathNotice notice, Runnable onDeathCancel) {
+        // The player keeps its entity id through a respawn, so a death recorded before the last one reported is an
+        // earlier death's.
+        EffectLedger.Died died = EffectLedger.death(notice.entity(), deathsReportedTo);
+        emitDeath(
+                notice.at(),
+                notice.message().getString(),
+                died != null ? died.drops() : java.util.List.of(),
+                onDeathCancel);
+    }
+
+    private void emitDeath(
+            net.minecraft.core.BlockPos at, String cause, java.util.List<Integer> drops, Runnable onDeathCancel) {
+        deathsReportedTo = EffectLedger.mark();
+        // Not the player's health: by now it may be a new, respawned player.
+        brain.emit(
+                EventCatalog.PLAYER_DEATH,
+                at,
+                new EventCatalog.PlayerDeath(
+                        0.0,
+                        cause != null && !cause.isEmpty() ? java.util.Optional.of(cause) : java.util.Optional.empty(),
+                        drops.subList(0, Math.min(MAX_DEATH_DROPS, drops.size()))));
+        onDeathCancel.run();
     }
 
     /**
