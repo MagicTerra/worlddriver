@@ -11,6 +11,7 @@ import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Requires;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.bot.GotoContracts;
+import net.magicterra.worlddriver.api.methods.bot.MoveContracts;
 import net.magicterra.worlddriver.api.methods.bot.RouteContracts.Risk;
 import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Baseline;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
@@ -20,15 +21,14 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A ravine whose west side steps down in ledges a block wide, each beside a shaft fifteen or more deep, copied out of a
- * long run's save where the client's bot fell to its death going down to the bottom on 8 health. Its searches ran out
- * on the ledges, and on a partial path's last node the walk drove at the goal's centre instead of down the planned
- * drop, off the ledge into a shaft.
+ * long run's save where the client's bot died in it twice.
  */
 @Scene("wd.clientScenes")
 @Requires(Requires.Capability.CLIENT)
@@ -61,6 +61,25 @@ class StaircasePitTest {
     /** The deepest drop a route plans, four blocks, with a jump's rise on top. */
     private static final double DEEPEST_PLANNED_FALL = 5.5;
 
+    /** The minimum corner, in the save, of the box around the pit's floor and the slope up out of it. */
+    private static final BlockPos PIT_FLOOR_CORNER = new BlockPos(-110, 10, -110);
+
+    /** Where the bot stood, on a step in the pit, in the save, when it ran from a skeleton. */
+    private static final BlockPos CORNERED = new BlockPos(-91, 33, -88);
+
+    /** The cell it ran from, in the save. */
+    private static final BlockPos SKELETON = new BlockPos(-90, 31, -89);
+
+    /** How far it was asked to run. */
+    private static final int RUN_DISTANCE = 24;
+
+    /** Twice what the walk past the shafts takes; a route digging two blocks bare-handed stands still for 300. */
+    private static final int GET_AWAY_TICKS = 500;
+
+    /**
+     * Going down to the bottom on 8 health, the search ran out on the ledges, and on the partial path's last node the
+     * walk drove at the goal's centre instead of down the planned drop, off the ledge into a shaft.
+     */
     @Test
     void clientGotoDownTheRavineKeepsToItsPlannedDrops(
             Game game,
@@ -100,5 +119,62 @@ class StaircasePitTest {
                 deepest[0] <= DEEPEST_PLANNED_FALL,
                 "the bot fell " + String.format("%.1f", deepest[0]) + " blocks, more than a planned drop, ending at "
                         + rig.where() + " on " + health + " health: " + end.status());
+    }
+
+    /**
+     * Cornered on a step in the pit by a skeleton, bare-handed and on 7 health, the bot ran: it walked the stub a quick
+     * search had handed it down to the pit's floor, though the full search had a way out, and was shot digging stone by
+     * hand there. Walking past the pit's shafts gets far enough in a quarter of a minute; any route that digs stands
+     * still for seven seconds a block.
+     */
+    @Test
+    void clientRunAwayInThePitWalksInsteadOfDigging(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Size(x = 41 + 2 * MARGIN, y = 51, z = 51 + 2 * MARGIN) Plot plot,
+            TestReporter reporter) {
+        BlockPos shift = CourseTerrain.placeSaved(plot, "pit-runaway", PIT_FLOOR_CORNER, MARGIN, 0, MARGIN);
+        BlockPos skeleton = SKELETON.offset(shift);
+        BlockPos start = CORNERED.offset(shift);
+        ClientRig rig = ClientRig.adopt(game, client, player, Level.OVERWORLD, start, 0f, Baseline.COMPILED);
+        // A first slice too short to finish the search, so the walk takes the quick search's stub as the run's did.
+        rig.settings().set("pathfinder.idleSliceMs", 10);
+        rig.onServer(p -> {
+            p.setHealth(7f);
+            return null;
+        });
+        rig.sync(20);
+        int solidBefore = solidCells(rig, plot);
+        MoveContracts.RunAwayParams away = new MoveContracts.RunAwayParams(
+                SELF, Optional.of(Targets.pos(skeleton)), Optional.empty(), RUN_DISTANCE, false, 0);
+        Calls.started("run from the skeleton", rig.tasks().runAway(away));
+        ClientRig.End end = rig.awaitIdle(GET_AWAY_TICKS, null);
+        int dug = solidBefore - solidCells(rig, plot);
+        boolean away24 = rig.onServer(p -> p.blockPosition().distSqr(skeleton) >= RUN_DISTANCE * RUN_DISTANCE);
+        reporter.publishEntry("pit.runaway.ticks", String.valueOf(end.ticks()));
+        reporter.publishEntry("pit.runaway.dug", String.valueOf(dug));
+        reporter.publishEntry("pit.runaway.end", rig.where());
+        game.check(dug == 0, "the bot dug " + dug + " blocks running away, ending " + rig.where());
+        game.check(
+                end.ended() && away24,
+                "the bot was not " + RUN_DISTANCE + " blocks away in " + GET_AWAY_TICKS + " ticks, ending "
+                        + rig.where() + ": " + end.status());
+    }
+
+    /** Solid cells in the copied box; a dig turns one into air, or into water flowing in. */
+    private static int solidCells(ClientRig rig, Plot plot) {
+        BlockPos low = plot.at(MARGIN, 0, MARGIN);
+        BlockPos high = plot.at(MARGIN + 40, 50, MARGIN + 50);
+        return rig.onServer(p -> {
+            int solid = 0;
+            for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
+                BlockState state = p.level().getBlockState(cell);
+                if (!state.isAir() && state.getFluidState().isEmpty()) {
+                    solid++;
+                }
+            }
+            return solid;
+        });
     }
 }
