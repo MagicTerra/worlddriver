@@ -129,6 +129,9 @@ public final class ProgressPhase {
 
     private static final double LEG_HALF_WIDTH = 0.8;
 
+    /** How far short of the face between two cells a body's side may be and still count as past it. */
+    private static final double CORNER_CLEAR_EPS = 1.0e-3;
+
     /**
      * A player using an item walks at a fifth of its pace, so while a caller's hand order holds the use key the stall
      * clocks count one tick in five: the slow walk reads as the progress it is, not as a wedge.
@@ -1010,6 +1013,41 @@ public final class ProgressPhase {
                 && (losWalkable(world, foot, nx) || onLeg(nav, w, nx, p));
     }
 
+    /**
+     * Whether the walk turns at the step node {@code w}, entered from the node before it, round a solid inside corner
+     * the body is not clear of yet. The reach gate holds {@code w} reached 0.67 from its centre, with the body still
+     * overlapping the incoming row; driven at the next node from there, it rams the corner's block. In a tunnel one
+     * block wide a recorded run stood forty seconds on the corner's wall, a raised shield slowing every slide off it to
+     * nothing, and planned the same early turn again each time the ram was read as falling off the path. An open corner
+     * is cut as before. The incoming row is the node's, not the feet's: the feet are in {@code w}'s cell once the
+     * body's centre is, 0.3 before its side.
+     */
+    private static boolean turnShortOfCorner(
+            Navigator nav, WorldView world, LivingEntity p, BlockPos foot, BlockPos w) {
+        int step = nav.route.step();
+        if (step + 1 >= nav.route.path().size()) {
+            return false;
+        }
+        BlockPos before = step > 0 ? nav.route.path().get(step - 1) : foot;
+        BlockPos next = nav.route.path().get(step + 1);
+        int inX = w.getX() - before.getX();
+        int inZ = w.getZ() - before.getZ();
+        if (w.getY() != before.getY() || Math.abs(inX) + Math.abs(inZ) != 1) {
+            return false;
+        }
+        int sideX = inX == 0 ? Integer.signum(next.getX() - w.getX()) : 0;
+        int sideZ = inZ == 0 ? Integer.signum(next.getZ() - w.getZ()) : 0;
+        BlockPos inside = before.offset(sideX, 0, sideZ);
+        if (sideX == 0 && sideZ == 0 || world.isPassable(inside) && world.isPassable(inside.above())) {
+            return false;
+        }
+        // Clear once the body's trailing side has crossed the face between the two cells.
+        double half = p.getBbWidth() / 2;
+        return inX == 0
+                ? inZ * (p.getZ() - inZ * half - (inZ > 0 ? w.getZ() : before.getZ())) < -CORNER_CLEAR_EPS
+                : inX * (p.getX() - inX * half - (inX > 0 ? w.getX() : before.getX())) < -CORNER_CLEAR_EPS;
+    }
+
     /** On a plain walk leg w → nx: within {@link #LEG_HALF_WIDTH} of its centre line, forward of w. */
     private boolean onLeg(Navigator nav, BlockPos w, BlockPos nx, LivingEntity p) {
         if (!plainFlatWalk(nav.route.edgeAt(nav.route.step() + 1))) {
@@ -1396,7 +1434,8 @@ public final class ProgressPhase {
             boolean within = (cur2 < REACH_DIST_SQ || levelAtClimb(nav, p, w, dyNode, cur2) || splashUnder)
                     && (Math.abs(dyNode) < 1.2 || floatOverSubmerged || cruiseUnder || splashUnder)
                     && !(p.isInWater() && dyNode > 0.5 && !cruiseUnder && !splashUnder)
-                    && !unclimbedUnderOverhead;
+                    && !unclimbedUnderOverhead
+                    && !turnShortOfCorner(nav, world, p, foot, w);
             // Pure-pursuit re-sync: also advance past a node we've already gone
             // by — the next node being closer than this one means the player is
             // beyond it. Without this, sprinting toward a far carrot (or a

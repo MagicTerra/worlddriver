@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **A turn round a solid corner is taken from inside the turn's cell.** The navigator held a node reached within 0.67
+  of its centre, so at a tunnel's corner it turned for the next node with the body still in the incoming row and drove
+  it into the corner's block. A bot with its shield raised walks at a fifth of its pace and never slid off that block:
+  in the nether it stood forty seconds in a tunnel's corner, each ram read as falling off the path and planned again
+  into the same early turn, and the hop meant to free it went backward, out of a hole at the blazes shooting it. Where
+  the inside corner of a turn is solid, the node now counts as reached only once the body is clear of the incoming row;
+  an open corner is cut as before.
 - **Nuggets on hand are crafted into ingots.** A recipe plan skipped every storage pair, nuggets and ingot or ingot
   and block, so that a raw material would not show up as craftable from its other form; but every crafting recipe for
   an ingot is one of them, so a bot with 56 gold nuggets was told it was missing the five ingots of a golden helmet.
