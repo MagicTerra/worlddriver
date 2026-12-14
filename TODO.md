@@ -237,6 +237,13 @@ The real client's `dig-ashore` run arrives in about 550 ticks or about 1295, and
 `BuiltCourseTest.digAshoreBeatsTheHumanBest`. The first split matches; a slow run spends 41 s in the water instead
 of 16, with 23 bumps. On 2026-12-14 four Fabric runs were slow and three fast, NeoForge's two fast.
 
+### The Fabric scene server holds about twenty thousand chunks
+
+Two of three Fabric full runs on 2026-12-14 ran the dedicated scene server out of its 2 GiB heap about 150 s in,
+with about 1.03 million `PalettedContainer`s live, some 20,000 chunks; no scene needs that many. Find what loads
+or holds them: `-XX:+HeapDumpOnOutOfMemoryError` on that server, and the loaded-chunk count every 10 s on the old
+and the new code side by side.
+
 ### A straightened edge under a leash or bias re-plans every tick
 
 Off-path measures to the edge only on a dry, level, action-free walk edge under an unconstrained
