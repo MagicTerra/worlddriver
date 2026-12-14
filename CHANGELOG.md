@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Cover with no collision that breaks at once or is replaceable (grass, flowers, a thin snow layer) is broken first
   when the crosshair meets it on the way to the cell. A bunker whose dig times out with the crosshair still off the
   block says so.
+- **The drowning escape swims for a lake whose surface is up to eight blocks above.** It looked four up for a surface,
+  so a lake one step from a pocket under two blocks of stone, its surface six above the feet, was no way out, and the
+  bot spent its breath digging the stone underwater.
 - **Each `player.death` lists that death's own drops.** A respawned player keeps its entity id, and the lookup returned
   the player's first recorded death, so every later death reported the first one's item entities: an agent timing
   how long its gear would lie there was told it was already gone. The event now takes the latest death recorded since

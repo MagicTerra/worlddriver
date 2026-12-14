@@ -255,6 +255,38 @@ class DrownEscapeChainTest {
     }
 
     /**
+     * A pocket under two blocks of stone with a lake one step north whose surface is six above the feet, transcribed
+     * from a live run's saved region (origin = the bot's cell -141,57,-101). Scanned only four up, the lake read as no
+     * surface, and the bot drowned digging the stone with a wooden pickaxe.
+     */
+    @Test
+    void aLakeOneStepAwaySurfacesHigherThanFourUp() {
+        Set<BlockPos> solid = new HashSet<>();
+        Set<BlockPos> water = new HashSet<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int y = 56; y <= 62; y++) {
+                    solid.add(new BlockPos(dx, y, dz));
+                }
+            }
+        }
+        BlockPos[] waterCells = {new BlockPos(0, 57, 0), new BlockPos(0, 58, 0)};
+        for (BlockPos c : waterCells) {
+            solid.remove(c);
+            water.add(c);
+        }
+        for (int y = 57; y <= 62; y++) {
+            BlockPos lake = new BlockPos(0, y, -1); // -141,57..62,-102: the lake, air at y63
+            solid.remove(lake);
+            water.add(lake);
+        }
+        int[] dir = DrownEscapeChain.lateralEscapeDir(gridWorld(solid, water), 0, 57, 0);
+        assertTrue(
+                dir != null && dir[0] == 0 && dir[1] == -1,
+                "the lake one step north is the way out (got " + (dir == null ? "null" : dir[0] + "," + dir[1]) + ")");
+    }
+
+    /**
      * A column that CAN surface with rock in between, transcribed from a live run's saved region (origin = the bot's
      * cell 81,59,82). The old ring scan steered at 81,59,80 — air, but behind the stone at 81,59,81 and under stone at
      * its head — and so withheld the lid-break, the one arm that always escapes.

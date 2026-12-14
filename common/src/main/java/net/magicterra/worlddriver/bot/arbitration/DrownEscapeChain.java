@@ -76,10 +76,11 @@ public final class DrownEscapeChain implements Chain {
     public static final String NAME = "drownEscape";
 
     /**
-     * How far UP a column is scanned to decide "solid cap vs open surface" and to find an air surface in a neighbour. A
-     * few blocks is enough — the overhang shelf that drowned the bot (live death #27) sat one block above its head.
+     * How far UP a column is scanned to decide "solid cap vs open surface" and to find an air surface in a neighbour:
+     * about one breath of rise at the ~0.175 per tick a held jump reaches. At four, a lake one step from a pocket under
+     * two blocks of stone, its surface six above the feet, read as no surface, and the bot dug the stone instead.
      */
-    private static final int SURFACE_SCAN_UP = 4;
+    private static final int SURFACE_SCAN_UP = 8;
 
     /**
      * Chebyshev-ring radius scanned for a neighbouring column the bot can surface in. Bounded by one breath of
