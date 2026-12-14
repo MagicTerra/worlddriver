@@ -3,9 +3,11 @@ package net.magicterra.worlddriver.bot.arbitration;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Queue;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import net.magicterra.worlddriver.bot.behavior.BotState;
@@ -22,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -89,6 +92,21 @@ public final class DrownEscapeChain implements Chain {
     private static final int LATERAL_SCAN_R = 5;
 
     /**
+     * How many levels a route may sink below or rise above the feet. A held sneak sinks a level in about six ticks, so
+     * two levels cost a small part of a breath.
+     */
+    private static final int LATERAL_SCAN_DY = 2;
+
+    /** Ticks a swim may go without closing {@link #ROUTE_PROGRESS} on its destination before it is given up. */
+    private static final int ROUTE_STALL_TICKS = 20;
+
+    /** The distance a swim that is getting somewhere closes within {@link #ROUTE_STALL_TICKS}. */
+    private static final double ROUTE_PROGRESS = 0.1;
+
+    /** How far under a low ceiling the head must be before the swim pushes on into the cell beneath it. */
+    private static final double CEILING_SLACK = 0.02;
+
+    /**
      * How far up the bot's own box is swept to ask "will this rise hit something". Half a block: far enough to see the
      * face a rising player is about to meet (terminal rise in water is ~0.175 per tick), short enough that it never
      * nominates something the player would have drifted clear of. A lid a whole block higher is not in the way YET, and
@@ -102,10 +120,10 @@ public final class DrownEscapeChain implements Chain {
      */
     private static final double LID_HOLD_ABOVE_EYE = 2.5;
 
-    private static final LateralEscape NO_LATERAL = new LateralEscape(null, null);
+    private static final LateralEscape NO_LATERAL = new LateralEscape(null, null, null);
 
-    /** Four-way steps. See {@link LateralEscape#step} for why no diagonals. */
-    private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    /** Four level steps, then up and down, as {dx, dy, dz}. See {@link LateralEscape#step} for why no diagonals. */
+    private static final int[][] STEPS = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
 
     /** The hysteresis latch — non-false IS the episode (see class doc). */
     private boolean latched;
@@ -136,6 +154,19 @@ public final class DrownEscapeChain implements Chain {
      * land on an arbitrary subset of ticks instead of every tenth of its own. Two arms, two clocks.
      */
     private int dbgV;
+
+    /** The destination the swim is heading for, the closest it has come, and the ticks since it last came closer. */
+    private BlockPos routeGoal;
+
+    private double routeBest;
+
+    private int routeIdle;
+
+    /**
+     * Destinations a swim stalled on in this episode, which the scan then routes past. The scan only knows cells, and a
+     * body can still be held back where every cell is open; pressing on regardless spends the breath for nothing.
+     */
+    private final Set<BlockPos> stalledGoals = new HashSet<>();
 
     /**
      * Headless-test sensor override ({@code null} in production): lets the dedicated-server arena feed the REAL
@@ -178,6 +209,11 @@ public final class DrownEscapeChain implements Chain {
                 ArbitrationConfig.drownEscapeReleaseAir,
                 ArbitrationConfig.autoDrownEscape);
         prevAir = air;
+        if (latched && !was) {
+            // A goal that stalled last episode may be open now: the water and the body have both moved since.
+            routeGoal = null;
+            stalledGoals.clear();
+        }
         if (latched != was) {
             LOG.info(
                     "[drownEscape] {} (air={} underwater={} enter<={} release>={})",
@@ -210,16 +246,26 @@ public final class DrownEscapeChain implements Chain {
         // class as PanicChain's sprint and AutoSwim's beach. Deep open water is NOT
         // capped (cappedColumn scans for a solid, not merely far water), so ordinary
         // dives still get the pure-vertical float below.
-        if (w != null && p.isUnderWater()) {
-            int bx = (int) Math.floor(p.getX());
-            int by = (int) Math.floor(p.getY());
-            int bz = (int) Math.floor(p.getZ());
-            LateralEscape lateral = lateralEscapeScan(w, bx, by, bz);
-            int[] dir = lateral.step();
-            if (dir == null && lateral.unreachable() != null && dbgV % 10 == 0) {
-                // Same %10 window as the vertical row below (read, never incremented here — the
-                // two are one arm and must land on the same ticks, unlike the lateral row's own
-                // clock). This is the row whose absence sent a reader to the region file.
+        //
+        // No route (deep/open water, or capped and boxed in) falls through to the vertical arm and
+        // its lid-break, best effort: MC is always escapable by breaking upward even if slow.
+        if (w != null && p.isUnderWater() && swimToAir(body, w, p, blocks)) {
+            return;
+        }
+        riseVertically(body, w, p, blocks);
+    }
+
+    /** The lateral arm of {@link #tick}: swim the scan's route toward air. False when there is no route to swim. */
+    private boolean swimToAir(Body body, WorldView w, LivingEntity p, BlockInteraction blocks) {
+        int bx = Mth.floor(p.getX());
+        int by = Mth.floor(p.getY());
+        int bz = Mth.floor(p.getZ());
+        LateralEscape lateral = lateralEscapeScan(w, bx, by, bz, stalledGoals);
+        int[] step = lateral.step();
+        if (step == null) {
+            routeGoal = null;
+            if (lateral.unreachable() != null && dbgV % 10 == 0) {
+                // Same %10 window as the vertical row, which runs on the same ticks.
                 LOG.info(
                         "[drownEscape] CAPPED lid — breathable column {} exists but cannot be reached "
                                 + "by swimming (no route within {}), falling back to breaking the lid pos={},{},{}",
@@ -229,65 +275,87 @@ public final class DrownEscapeChain implements Chain {
                         by,
                         bz);
             }
-            if (dir != null) {
-                // Negate as a double: -0.0 keeps due north at -180 instead of int negation's +180.
-                double east = dir[0];
-                float yaw = (float) Math.toDegrees(Math.atan2(-east, dir[1]));
-                p.setYRot(yaw);
-                p.yHeadRot = yaw;
-                p.yBodyRot = yaw;
-                p.setXRot(0f);
-                body.commandJump(true); // stay buoyant crossing under the lid
-                // Raw camera-frame forward: the yaw was just set at the open column, so "along
-                // the player" IS "toward open water". commandForward also forces leftImpulse to 0,
-                // which is what the keyDown/keyLeft/keyRight clears were for.
-                body.commandForward(1f); // swim toward open water
-                body.commandSprint(false);
-                body.commandSneak(false);
-                if (blocks != null) {
-                    blocks.breakHold(false);
-                }
-                keysHeld = true;
-                // UNCONDITIONAL, throttled — deliberately the same gate its vertical sibling
-                // (`dbgV++ % 10 == 0`, no flag) has always had. This row used to be behind
-                // `navigatorDebug`, and the asymmetry cost a run: the ladder of 2026-08-23 latched
-                // this chain at 00:56:21 and the bot drowned 15 s later at an unchanged
-                // 76,42,60 — 300 ticks in which the ONLY thing the log said was the PREEMPT
-                // line. Not one vertical row printed, which is itself how we know it was THIS
-                // arm (the only path that returns before the vertical one), and this arm said
-                // nothing at all. A reflex that outranks every process and holds the channel is
-                // the last thing that should go quiet while it holds it.
-                //
-                // The horizontal speed is on the row because it is the whole question here: this
-                // arm holds `forward` and claims to swim, and a bot that held forward for 300
-                // ticks without moving reads identically to one that was never asked. Bounded by
-                // the drowning episode itself, so the volume is ten rows per near-death.
-                if (dbg++ % 10 == 0) {
-                    // `firstStep` is the whole point of the field's name: a DESTINATION on this
-                    // row cannot be told apart from a reachable one — a row reading `dir=0,-2`
-                    // once named a column two cells away with stone in between. A first step is a
-                    // cell the scan has already asserted the bot fits in, so a stalled bot on this
-                    // row is a physics question, not a routing one.
-                    LOG.info(
-                            "[drownEscape] CAPPED lid — lateral swim to open water firstStep={},{} "
-                                    + "pos={},{},{} air={} horizontalSpeed={} y={}",
-                            dir[0],
-                            dir[1],
-                            bx,
-                            by,
-                            bz,
-                            p.getAirSupply(),
-                            String.format(
-                                    Locale.ROOT, "%.4f", Math.hypot(p.getDeltaMovement().x, p.getDeltaMovement().z)),
-                            String.format(Locale.ROOT, "%.3f", p.getY()));
-                }
-                return;
-            }
-            // dir == null: deep/open water (float vertically below) or capped-but-boxed-in
-            // (no open neighbour in range → fall through to vertical + lid-break, best
-            // effort — MC is always escapable by breaking upward even if slow).
+            return false;
         }
-        riseVertically(body, w, p, blocks);
+        if (routeStalled(p, lateral.goal())) {
+            LOG.info(
+                    "[drownEscape] CAPPED lid — the swim to {} closed less than {} in {} ticks, giving it up pos={},{},{}",
+                    lateral.goal().toShortString(),
+                    ROUTE_PROGRESS,
+                    ROUTE_STALL_TICKS,
+                    bx,
+                    by,
+                    bz);
+            stalledGoals.add(lateral.goal());
+            routeGoal = null;
+            return false;
+        }
+        boolean sink;
+        boolean rise;
+        if (step[1] == 0) {
+            // Negate as a double: -0.0 keeps due north at -180 instead of int negation's +180.
+            double east = step[0];
+            float yaw = (float) Math.toDegrees(Math.atan2(-east, step[2]));
+            p.setYRot(yaw);
+            p.yHeadRot = yaw;
+            p.yBodyRot = yaw;
+            p.setXRot(0f);
+            // commandForward also zeroes the sideways impulse.
+            body.commandForward(1f);
+            // The next column's cell two above the feet is solid: a standing body whose top reaches into that cell is
+            // stopped by it, so the body sinks under it first. Held up on a jump it presses forward at a speed of zero.
+            boolean lowCeiling = !cellOpen(w, new BlockPos(bx + step[0], by + 2, bz + step[2]));
+            double top = p.getY() + p.getDimensions(Pose.STANDING).height();
+            sink = lowCeiling && top > by + 2 - CEILING_SLACK;
+            rise = !lowCeiling;
+        } else {
+            body.commandMove(0f, 0f);
+            sink = step[1] < 0;
+            rise = step[1] > 0;
+        }
+        // A held sneak sinks a body in water; jump keeps it buoyant. Released, both leave it to drift down slowly,
+        // which is what a body already under a low ceiling wants: sneaking at the floor stops it at the edge.
+        body.commandJump(rise);
+        body.commandSneak(sink);
+        body.commandSprint(false);
+        if (blocks != null) {
+            blocks.breakHold(false);
+        }
+        keysHeld = true;
+        // Unconditional and throttled, like the vertical row: this arm holds the channel while the bot drowns, and
+        // the horizontal speed is what tells a swim from a body held forward against something.
+        if (dbg++ % 10 == 0) {
+            LOG.info(
+                    "[drownEscape] CAPPED lid — lateral swim to open water firstStep={},{},{} goal={} sink={} "
+                            + "pos={},{},{} air={} horizontalSpeed={} y={}",
+                    step[0],
+                    step[1],
+                    step[2],
+                    lateral.goal().toShortString(),
+                    sink,
+                    bx,
+                    by,
+                    bz,
+                    p.getAirSupply(),
+                    String.format(Locale.ROOT, "%.4f", Math.hypot(p.getDeltaMovement().x, p.getDeltaMovement().z)),
+                    String.format(Locale.ROOT, "%.3f", p.getY()));
+        }
+        return true;
+    }
+
+    /**
+     * Whether the swim toward {@code goal} has stopped getting closer: {@link #ROUTE_STALL_TICKS} ticks without closing
+     * {@link #ROUTE_PROGRESS} on the goal cell's floor centre. A new goal starts a new count.
+     */
+    private boolean routeStalled(LivingEntity p, BlockPos goal) {
+        double distance = Math.sqrt(p.distanceToSqr(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5));
+        if (!goal.equals(routeGoal) || distance < routeBest - ROUTE_PROGRESS) {
+            routeGoal = goal;
+            routeBest = distance;
+            routeIdle = 0;
+            return false;
+        }
+        return ++routeIdle >= ROUTE_STALL_TICKS;
     }
 
     /** The pure-vertical arm of {@link #tick}: float up, and break whatever lid stops the rise. */
@@ -344,8 +412,11 @@ public final class DrownEscapeChain implements Chain {
         } else {
             body.commandMove(0f, 0f);
         }
+        // Only while the eyes are under: a body breathing in an air gap under the lid holds water back with that lid,
+        // and breaking it floods the gap.
         if (WorldConfig.allowBreak
                 && lidBlocksRise
+                && p.isUnderWater()
                 && blocks != null
                 && p.level().getBlockState(lid).getDestroySpeed(p.level(), lid) >= 0f) {
             body.equipment().ifPresent(h -> h.selectTool(lid));
@@ -546,6 +617,8 @@ public final class DrownEscapeChain implements Chain {
         latched = false;
         prevAir = -1;
         heldLid = null;
+        routeGoal = null;
+        stalledGoals.clear();
     }
 
     /**
@@ -560,9 +633,9 @@ public final class DrownEscapeChain implements Chain {
     /**
      * Decision core for the overhang lateral escape (live death #27) — pure and {@link WorldView}-only, so the headless
      * matrix test drives the exact logic with no client (same seam philosophy as {@link DrownEscapeGate}). Returns
-     * {dx,dz} toward the nearest column the bot can surface in WHEN the current column is capped by a solid lid, else
-     * null: deep/open water (caller floats pure-vertical) or capped-but-boxed-in with no open neighbour in range
-     * (caller falls back to lid-break).
+     * {dx,dy,dz}, the first step toward the nearest cell the bot can surface from WHEN the current column is capped by
+     * a solid lid, else null: deep/open water (caller floats pure-vertical) or capped-but-boxed-in with no open
+     * neighbour in range (caller falls back to lid-break).
      */
     public static int[] lateralEscapeDir(WorldView w, int bx, int by, int bz) {
         return lateralEscapeScan(w, bx, by, bz).step();
@@ -571,15 +644,16 @@ public final class DrownEscapeChain implements Chain {
     /**
      * What the lateral scan found — {@link #lateralEscapeDir} is this, minus the half that only the log wants.
      *
-     * @param step {dx,dz} of the FIRST step of a route to open water, or null if there is none. Always one cell and
+     * @param step {dx,dy,dz} of the FIRST step of a route to open water, or null if there is none. Always one cell and
      *     always axis-aligned: a 0.6-wide player does not fit through the diagonal gap between two solid cells, so a
      *     diagonal "step" is a direction no player can travel.
+     * @param goal the cell the route ends in, the bot's feet there and its eyes able to reach air; null with no route.
      * @param unreachable a column that CAN surface, within range, that no route reaches — or null when the scan found
      *     nothing at all. Both fields null is "boxed in, nothing anywhere"; this one set is "open water is right there,
      *     behind rock". The caller falls back to the lid-break either way, but a human reading a death needs to tell
      *     them apart, and until 2026-08-26 could not: the answer had to be dug out of the saved region file.
      */
-    public record LateralEscape(int[] step, BlockPos unreachable) {}
+    public record LateralEscape(int[] step, BlockPos goal, BlockPos unreachable) {}
 
     /**
      * The capped-column lateral decision, in full.
@@ -596,52 +670,62 @@ public final class DrownEscapeChain implements Chain {
      * calls always-escapable. A false-positive lateral target does not merely fail to help — it withholds the fallback.
      * See {@code a-fix-that-cannot-reach-its-own-occasion}.
      *
-     * <p>So: breadth-first over the bot's own level, four-way, bounded to {@link #LATERAL_SCAN_R}, through cells the
-     * PLAYER fits in — foot AND head, water or passable, non-hazard. Asking only the foot is how a one-block-high crack
-     * reads as a corridor.
+     * <p>So: breadth-first, bounded to {@link #LATERAL_SCAN_R} across and {@link #LATERAL_SCAN_DY} up or down, through
+     * cells the PLAYER fits in — foot AND head, water or passable, non-hazard. Asking only the foot is how a one-block-
+     * high crack reads as a corridor.
      *
-     * <p>Deliberately 2-D. A route that needs the bot to change level is a swim this reflex does not steer (it holds
-     * jump the whole time), so admitting one would put a target behind a manoeuvre the arm cannot perform — the same
-     * class of promise this method was just fixed for.
+     * <p>Up and down, because the arm steers both: it sinks on a held sneak and rises on a held jump. An air gap one
+     * cell high over water is reached a level down, feet in the water and eyes in the gap; asked only at the bot's own
+     * level, the gap's head cell is the block over it and the gap reads as no way out.
      */
     public static LateralEscape lateralEscapeScan(WorldView w, int bx, int by, int bz) {
+        return lateralEscapeScan(w, bx, by, bz, Set.of());
+    }
+
+    /**
+     * {@link #lateralEscapeScan(WorldView, int, int, int)}, routing past {@code skipGoals}: breathable cells a swim
+     * already stalled on, still passed through but never chosen.
+     */
+    public static LateralEscape lateralEscapeScan(WorldView w, int bx, int by, int bz, Set<BlockPos> skipGoals) {
         if (!cappedColumn(w, bx, by, bz)) {
             return NO_LATERAL;
         }
-
         final int span = 2 * LATERAL_SCAN_R + 1;
         final int o = LATERAL_SCAN_R;
-        boolean[][] seen = new boolean[span][span];
-        int[][][] firstStep = new int[span][span][];
+        final int oy = LATERAL_SCAN_DY;
+        boolean[][][] seen = new boolean[span][2 * oy + 1][span];
+        int[][][][] firstStep = new int[span][2 * oy + 1][span][];
         Queue<int[]> queue = new ArrayDeque<>();
-        seen[o][o] = true;
-        queue.add(new int[] {0, 0});
+        seen[o][oy][o] = true;
+        queue.add(new int[] {0, 0, 0});
         while (!queue.isEmpty()) {
             int[] cur = queue.poll();
             for (int[] s : STEPS) {
                 int dx = cur[0] + s[0];
-                int dz = cur[1] + s[1];
-                if (Math.max(Math.abs(dx), Math.abs(dz)) > LATERAL_SCAN_R) {
+                int dy = cur[1] + s[1];
+                int dz = cur[2] + s[2];
+                if (Math.max(Math.abs(dx), Math.abs(dz)) > LATERAL_SCAN_R
+                        || Math.abs(dy) > LATERAL_SCAN_DY
+                        || seen[dx + o][dy + oy][dz + o]) {
                     continue;
                 }
-                if (seen[dx + o][dz + o]) {
+                seen[dx + o][dy + oy][dz + o] = true;
+                BlockPos cell = new BlockPos(bx + dx, by + dy, bz + dz);
+                if (!bodyFits(w, cell.getX(), cell.getY(), cell.getZ())) {
                     continue;
                 }
-                seen[dx + o][dz + o] = true;
-                if (!bodyFits(w, bx + dx, by, bz + dz)) {
-                    continue; // the cell the old scan never asked about
-                    // The first step of the route that reached here: our own step when we came
-                    // straight off the bot's cell, otherwise whatever got us to the cell we came from.
+                // The first step of the route that reached here: our own step straight off the bot's cell, otherwise
+                // whatever got us to the cell we came from.
+                boolean fromStart = cur[0] == 0 && cur[1] == 0 && cur[2] == 0;
+                int[] step = fromStart ? s : firstStep[cur[0] + o][cur[1] + oy][cur[2] + o];
+                firstStep[dx + o][dy + oy][dz + o] = step;
+                if (breathableColumn(w, cell.getX(), cell.getY(), cell.getZ()) && !skipGoals.contains(cell)) {
+                    return new LateralEscape(step, cell, null);
                 }
-                int[] step = cur[0] == 0 && cur[1] == 0 ? s : firstStep[cur[0] + o][cur[1] + o];
-                firstStep[dx + o][dz + o] = step;
-                if (breathableColumn(w, bx + dx, by, bz + dz)) {
-                    return new LateralEscape(step, null);
-                }
-                queue.add(new int[] {dx, dz});
+                queue.add(new int[] {dx, dy, dz});
             }
         }
-        return new LateralEscape(null, firstBreathableInRange(w, bx, by, bz));
+        return new LateralEscape(null, null, firstBreathableInRange(w, bx, by, bz));
     }
 
     /**

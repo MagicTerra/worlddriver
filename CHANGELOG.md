@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **The drowning escape sinks a level to reach an air gap under a low ceiling.** Its route to air stayed on the level
+  of the bot's feet, so an air gap one cell high over water, with a block over the gap, read as no way out: at the
+  feet's level the gap's head cell is that block. The route now also goes up to two levels up or down, and when the
+  next cell has a solid block two above the feet the bot sinks on a held sneak until its head clears that block,
+  instead of floating against it on a held jump at a speed of zero. A swim that closes less than 0.1 blocks on its goal
+  in 20 ticks gives that goal up for the rest of the episode and takes the next route, or the lid. A body whose eyes
+  are already in air no longer breaks the lid over it: that lid can be what holds water out of the gap it breathes in.
 - **A bunker or a stair down breaks the grass over its first cell.** Short grass in the cell over the block to dig
   holds a client player's crosshair, and a client digs only what the crosshair is on, so `mc.bot.bunker` swung at
   nothing until its timeout and blamed the block below, and a stair down from grassy ground timed out the same way.

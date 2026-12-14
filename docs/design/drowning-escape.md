@@ -81,6 +81,15 @@ cannot be told apart from a reachable one. A first step is a cell the scan has a
 the player fits in, so a bot stalled on that row is a physics question rather than a routing one.
 Deep open water is not capped, so an ordinary dive falls through to the vertical arm.
 
+The route may go up to two levels up or down as well as across, because the arm steers both ways:
+a held sneak sinks the bot and a held jump lifts it. An air gap one cell high over water, with a
+block over the gap, is reached a level down, feet in the water under the gap and eyes in the gap;
+asked only at the feet's level, the gap's head cell is the block over it and the gap reads as no
+way out. When the next cell has a solid block two above the feet, the bot sinks until its head
+clears that block before pressing on; floated against it on a held jump it makes no ground at all.
+A swim that closes less than 0.1 of a block on its goal in 20 ticks gives that goal up for the rest
+of the episode, and the scan takes the next route or leaves the bot to the lid.
+
 **Float straight up** otherwise: hold jump, and actively zero every horizontal and turning input
 the preempted process may have left pressed. The zeroing has to use `commandMove(0, 0)`, the
 channel that outranks the navigator's own per-tick command — clearing the direction keys, which is
@@ -105,7 +114,7 @@ Half a block is the probe depth because terminal rise in water is about 0.175 pe
 to see the face a rising player is about to meet, short enough never to nominate something the
 player would have drifted clear of. The arm re-asks every tick.
 
-## Two things the reflex does before reaching for a pickaxe
+## What the reflex settles before reaching for a pickaxe
 
 **Recentre.** When the rise is blocked but the bot's own column is clear all the way to air, the
 obstruction is in a neighbour and the fix is at most 0.3 of a block of drift, not a dig — a bot
@@ -129,6 +138,10 @@ still finds the lid and releasing the jump costs nothing. In a deeper pocket the
 away from the lid, `blockedAbove` would return null, the jump would go straight back on, and
 the two would oscillate with the break progress reset on every cycle — so the release is
 conditional on the cell under the feet being standable.
+
+**Only while the eyes are under water.** A body whose eyes are already in air is breathing, and
+the lid over it may be what holds water out of the gap it breathes in; the vertical arm keeps the
+body pinned up under the lid and does not dig it.
 
 ## Instrumentation is unconditional
 

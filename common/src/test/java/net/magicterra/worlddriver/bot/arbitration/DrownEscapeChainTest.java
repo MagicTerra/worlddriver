@@ -204,10 +204,14 @@ class DrownEscapeChainTest {
             }
         }
         int[] dir = DrownEscapeChain.lateralEscapeDir(gridWorld(solid, water), 0, 60, 0);
+        assertStep(dir, 1, 0, 0, "capped pocket, sole opening +x");
+    }
+
+    private static void assertStep(int[] dir, int dx, int dy, int dz, String what) {
         assertTrue(
-                dir != null && dir[0] == 1 && dir[1] == 0,
-                "capped pocket, sole opening +x → lateral {+1,0} (got " + (dir == null ? "null" : dir[0] + "," + dir[1])
-                        + ")");
+                dir != null && dir[0] == dx && dir[1] == dy && dir[2] == dz,
+                what + " → first step {" + dx + "," + dy + "," + dz + "} (got "
+                        + (dir == null ? "null" : dir[0] + "," + dir[1] + "," + dir[2]) + ")");
     }
 
     @Test
@@ -249,6 +253,7 @@ class DrownEscapeChainTest {
                 }
             }
         }
+        solid.add(new BlockPos(0, 58, 0)); // and underneath: the scan sinks, and air there would be a way out
         assertNull(
                 DrownEscapeChain.lateralEscapeDir(gridWorld(solid, water), 0, 60, 0),
                 "capped with no open neighbour in range → null (lid-break fallback)");
@@ -281,9 +286,7 @@ class DrownEscapeChainTest {
             water.add(lake);
         }
         int[] dir = DrownEscapeChain.lateralEscapeDir(gridWorld(solid, water), 0, 57, 0);
-        assertTrue(
-                dir != null && dir[0] == 0 && dir[1] == -1,
-                "the lake one step north is the way out (got " + (dir == null ? "null" : dir[0] + "," + dir[1]) + ")");
+        assertStep(dir, 0, 0, -1, "the lake one step north is the way out");
     }
 
     /**
@@ -322,13 +325,18 @@ class DrownEscapeChainTest {
             water.add(new BlockPos(-1, y, -1)); // 80,60..62,81 — lake
         }
         solid.add(new BlockPos(-1, 63, -1)); // 80,63,81 — grass_block caps it
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                solid.add(new BlockPos(dx, 58, dz)); // the floor under the pocket: the scan also sinks
+            }
+        }
         WorldView w = gridWorld(solid, water);
 
         int[] dir = DrownEscapeChain.lateralEscapeDir(w, 0, 59, 0);
         assertNull(
                 dir,
                 "breathable column behind solid rock → null, so the lid-break runs (got "
-                        + (dir == null ? "null" : dir[0] + "," + dir[1]) + ")");
+                        + (dir == null ? "null" : dir[0] + "," + dir[1] + "," + dir[2]) + ")");
 
         // The positive control: `unreachable` is the old ring scan. It must still name the dead end the live
         // run steered at, or the case above passes only because nothing is breathable anywhere.
@@ -337,5 +345,73 @@ class DrownEscapeChainTest {
         assertTrue(
                 scan.unreachable().getX() == 0 && scan.unreachable().getZ() == -2,
                 "the dead end is the column the live run steered at — expected x=0 z=-2, got " + scan.unreachable());
+    }
+
+    /**
+     * A water column under three blocks of stone, and beside it an air gap one cell high over water with an ore block
+     * over the gap, transcribed from a live run's saved region (origin = the bot's column -81,*,-184, levels as saved).
+     * At the bot's level the gap's head cell is the ore, so the gap read as no way out; a level down the feet are in
+     * the water under the gap and the eyes in the gap.
+     */
+    @Test
+    void anAirGapOverWaterBesideIsReachedALevelDown() {
+        WorldView w = airGapBesideThePocket();
+        DrownEscapeChain.LateralEscape fromTheFeet = DrownEscapeChain.lateralEscapeScan(w, 0, 10, 0);
+        assertStep(fromTheFeet.step(), 0, -1, 0, "floating at the gap's own level, sink first");
+        assertEquals(new BlockPos(-1, 9, 0), fromTheFeet.goal(), "the cell under the gap is the goal");
+        assertStep(DrownEscapeChain.lateralEscapeDir(w, 0, 9, 0), -1, 0, 0, "a level down, swim in under the gap");
+    }
+
+    /** A breathable cell a swim stalled on is passed through but never chosen again; the next one is. */
+    @Test
+    void aGoalTheSwimStalledOnIsPassedOver() {
+        WorldView w = airGapBesideThePocket();
+        BlockPos stalled = new BlockPos(-1, 9, 0);
+        DrownEscapeChain.LateralEscape scan = DrownEscapeChain.lateralEscapeScan(w, 0, 10, 0, Set.of(stalled));
+        assertNotNull(scan.step(), "the saved region has more air gaps than the one the swim stalled on");
+        assertFalse(stalled.equals(scan.goal()), "the stalled goal is not chosen again, got " + scan.goal());
+    }
+
+    /**
+     * The cells around -81,10,-184 as saved: x -83..-80 (dx -2..1), z -185..-183 (dz -1..1), y 7..15; solid outside.
+     * Flowing and source water are both water to the scan.
+     */
+    private static WorldView airGapBesideThePocket() {
+        // Per column, from y=7 upwards: '#' solid, '~' water, '.' air.
+        String[][] columns = {
+            {"-2,0", "#########"}, // -83,*,-184 andesite and granite
+            {"-1,0", "#~~.#~###"}, // -82,*,-184: the gap at y10 under redstone ore, water over the ore
+            {"0,0", "##~~~~###"}, // -81,*,-184: the bot's column, stone from y13
+            {"1,0", "##~#~~###"}, // -80,*,-184
+            {"-2,1", "##.######"}, // -83,*,-183: a dug cell at y9
+            {"-1,1", "~~..#~~##"}, // -82,*,-183: dug cells at y9 and y10 under redstone ore
+            {"0,1", "~~~~~~~##"}, // -81,*,-183
+            {"1,1", "~#~~~~###"}, // -80,*,-183
+        };
+        Set<BlockPos> solid = new HashSet<>();
+        Set<BlockPos> water = new HashSet<>();
+        for (int dx = -4; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int y = 5; y <= 17; y++) {
+                    solid.add(new BlockPos(dx, y, dz));
+                }
+            }
+        }
+        for (String[] column : columns) {
+            String[] at = column[0].split(",");
+            int dx = Integer.parseInt(at[0]);
+            int dz = Integer.parseInt(at[1]);
+            for (int i = 0; i < column[1].length(); i++) {
+                BlockPos c = new BlockPos(dx, 7 + i, dz);
+                char kind = column[1].charAt(i);
+                if (kind != '#') {
+                    solid.remove(c);
+                }
+                if (kind == '~') {
+                    water.add(c);
+                }
+            }
+        }
+        return gridWorld(solid, water);
     }
 }
