@@ -420,11 +420,11 @@ public final class PlayerWorldView implements StateWorldView {
             // it's gated to an ACTIVE flee (fleeSearch) + leaves only — normal,
             // demo-safe movement still never breaks anything.
             if (fleeSearch && WorldConfig.allowFleeBreak && state(p).is(BlockTags.LEAVES)) {
-                return rawBreakCost(p);
+                return fleeBreakCost(p);
             }
             return Double.POSITIVE_INFINITY;
         }
-        return rawBreakCost(p);
+        return fleeSearch ? fleeBreakCost(p) : rawBreakCost(p);
     }
 
     /**
@@ -448,6 +448,15 @@ public final class PlayerWorldView implements StateWorldView {
             return c * (WorldConfig.pathfinderFloatingBreakTax && isWater(from) ? 25 : 5);
         }
         return c;
+    }
+
+    /**
+     * A dig on a flee, boosted like the ledges and water the flee walks round: the body stands still within reach of
+     * what it runs from. Unboosted, a flee preferred two bare-hand stone digs to walking past six more ledges, and was
+     * shot by the skeleton it ran from.
+     */
+    private double fleeBreakCost(BlockPos p) {
+        return rawBreakCost(p) * WorldConfig.fleeDangerBoost;
     }
 
     @Override

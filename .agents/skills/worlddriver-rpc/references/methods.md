@@ -930,7 +930,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `pathfinder.ledgeDangerPenalty` | number 0–1000 | `200.0` | Cost of a stand position at the lip of a drop the bot would not survive, when avoidDanger is on. |
 | `pathfinder.waterDangerPenalty` | number 0–1000 | `3.0` | Cost added per node whose foot is in water, when avoidDanger is on; 0=off. |
 | `pathfinder.ledgeDangerMinDrop` | integer 1–64 | `4` | Least drop (blocks) ledgeDangerPenalty counts; the tax fires at the larger of this and the lethal fall height. |
-| `fleeDangerBoost` | number 1–20 | `8.0` | While actively fleeing (runAway/retreat), multiply water+ledge danger by this so the flee won't dive into water or off a cliff. |
+| `fleeDangerBoost` | number 1–20 | `8.0` | While actively fleeing (runAway/retreat), multiply water+ledge danger and the cost of digging by this, so the flee won't dive into water, go off a cliff, or stand still digging. |
 | `pathfinderCacheEnabled` | `boolean` | `true` | Per-search blockstate memoise (A/B knob for search throughput) |
 | `collisionAwarePathing` | `boolean` | `true` | Use real collision VoxelShapes (not coarse blocksMotion): cocoa/fences/partial blocks aren't full-cube walls or standable floors. |
 | `pathfinderSurfaceWaterNodes` | `boolean` | `true` |  |
@@ -3100,7 +3100,7 @@ interface SettingValues {
     'pathfinder.waterDangerPenalty'?: number;
     /** Least drop (blocks) ledgeDangerPenalty counts; the tax fires at the larger of this and the lethal fall height. @default 4 */
     'pathfinder.ledgeDangerMinDrop'?: number;
-    /** While actively fleeing (runAway/retreat), multiply water+ledge danger by this so the flee won't dive into water or off a cliff. @default 8.0 */
+    /** While actively fleeing (runAway/retreat), multiply water+ledge danger and the cost of digging by this, so the flee won't dive into water, go off a cliff, or stand still digging. @default 8.0 */
     fleeDangerBoost?: number;
     /** Per-search blockstate memoise (A/B knob for search throughput) @default true */
     pathfinderCacheEnabled?: boolean;

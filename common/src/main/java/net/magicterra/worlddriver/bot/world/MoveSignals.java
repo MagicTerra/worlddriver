@@ -12,8 +12,8 @@ package net.magicterra.worlddriver.bot.world;
 public final class MoveSignals {
 
     /**
-     * A flee process ticked: the search prices water and ledges higher, so a fleeing bot does not dive or jump off a
-     * cliff to get away.
+     * A flee process ticked: the search prices water, ledges and digging higher, so a fleeing bot does not dive, jump
+     * off a cliff, or stand still digging to get away.
      */
     public boolean fleeing;
 

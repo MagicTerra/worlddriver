@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stub, when the full route started off the other way. A bot running from a skeleton in a pit followed the stub down
   to the pit's floor, while the full route led up and out, and was shot there. A stub is now never kept over the search
   it stands in for.
+- **A flee prices digging like the ledges and water it walks round.** `fleeDangerBoost` multiplied ledge and water
+  danger while running away, but not the time spent digging, so in a pit with shafts on every side a flee preferred
+  two bare-hand stone digs (about 7.5 seconds each, standing still) to walking past six more ledges. A flee's digs are
+  now boosted by the same factor, which keeps their price relative to danger what it is on an ordinary walk.
 - **A goto whose search ran out short of a disk goal walks its route's last drop instead of heading for the centre.**
   On the last node of a path, a goal with a radius had the walk drive straight at its centre, meant for a body stuck
   just outside the disk at the end of a route into it. A search that ran out on a ravine's ledges ends its path where

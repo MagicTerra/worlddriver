@@ -116,8 +116,8 @@ public record WorldSettings(
         @Range(min = 1, max = 64)
         int ledgeDangerMinDrop,
 
-        @Doc("While actively fleeing (runAway/retreat), multiply water+ledge danger by this so the flee won't dive "
-                + "into water or off a cliff.")
+        @Doc("While actively fleeing (runAway/retreat), multiply water+ledge danger and the cost of digging by this, "
+                + "so the flee won't dive into water, go off a cliff, or stand still digging.")
         @Default("8.0")
         @Range(min = 1, max = 20)
         double fleeDangerBoost,

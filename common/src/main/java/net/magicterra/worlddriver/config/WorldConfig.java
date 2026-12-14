@@ -260,8 +260,8 @@ public final class WorldConfig {
     public static volatile double leafSnagPenalty = WorldSettings.DEFAULTS.leafSnagPenalty();
 
     public static volatile double fleeDangerBoost = WorldSettings.DEFAULTS
-            .fleeDangerBoost(); // during an active flee, water/ledge danger ×this so the flee won't dive into water or
-    // off a cliff (F2)
+            .fleeDangerBoost(); // during an active flee, water/ledge danger and digging ×this, so the flee neither
+    // dives, goes off a cliff, nor stands still digging
 
     /**
      * §91 steep-ascent chain tax (#15): extra cost on an ascending edge whose landing faces another 2-high wall
