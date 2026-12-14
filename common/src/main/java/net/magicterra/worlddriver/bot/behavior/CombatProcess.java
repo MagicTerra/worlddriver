@@ -576,7 +576,8 @@ public final class CombatProcess implements BotProcess, Navigating {
             shield(false);
             rangedTick(a, p, w, target, dist, st);
         } else if (BehaviorConfig.combatCreeperEscape && creeperEscape(a, p, w, target, dist, st)) {
-            why = "creeper escape";
+            // Which of the escape's moves: a brace holds the shield up, and a raised shield cannot swing.
+            why = "creeper escape, " + phase;
         } else {
             meleeTick(a, p, w, target, dist, st);
         }

@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behind a shield in the offhand itself when the fuse leaves too little time to clear the blast, by the rule the
   fight's escape uses, or when every way off is unsafe; it used to sprint off and take the blast in the back, or stand
   still facing away from it.
+- **The fight's line about twenty ticks in reach without a swing names the creeper escape's move.** It said
+  `creeper escape` for a brace as well, which read as a fight that neither swung nor blocked; it now says, for
+  example, `creeper escape, creeper-brace`. A player holding a shield up cannot swing.
 - **A goto walks the route it found after its search dropped `route.sight`.** When the sight rule's ray budget ran
   out, the search reran without the rule and reached the goal, but straightening that route still asked the dropped
   rule, whose budget was spent, and its exception ended the goto as failed: a bot under `risk: safe` stopped in the
