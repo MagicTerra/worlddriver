@@ -69,7 +69,19 @@ final class RouteStubs {
                     res.expanded(),
                     res.ms());
         }
-        return RouteAdoption.adopt(nav, res, world, null).adopted(); // stub starts at the foot — no fast-forward needed
+        return adoptStub(nav, res, world);
+    }
+
+    /**
+     * Adopt {@code stub} and mark it as one, so the search's result replaces it even where the two head opposite ways.
+     * It starts at the foot, so it needs no anchoring or fast-forward.
+     */
+    private static boolean adoptStub(Navigator nav, PathFinder.Result stub, WorldView world) {
+        if (!RouteAdoption.adopt(nav, stub, world, null).adopted()) {
+            return false;
+        }
+        nav.route.markStub();
+        return true;
     }
 
     /**
@@ -106,7 +118,7 @@ final class RouteStubs {
                     "[navigator] open-water bee-line stub adopted: len={} toward goal (big search still running)",
                     path.size());
         }
-        return RouteAdoption.adopt(nav, walkOnly(path), world, null).adopted();
+        return adoptStub(nav, walkOnly(path), world);
     }
 
     /**
@@ -137,7 +149,7 @@ final class RouteStubs {
                     "[navigator] land coarse-direction stub adopted: len={} toward goal (big search still running)",
                     path.size());
         }
-        return RouteAdoption.adopt(nav, walkOnly(path), world, null).adopted();
+        return adoptStub(nav, walkOnly(path), world);
     }
 
     /**

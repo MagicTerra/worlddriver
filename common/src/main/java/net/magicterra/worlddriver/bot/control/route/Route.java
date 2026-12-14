@@ -55,6 +55,12 @@ public final class Route {
      */
     private boolean divePastWall;
 
+    /**
+     * The plan is a stub walked only until the real search lands ({@link RouteStubs}): the search's result replaces it
+     * whichever way it heads. Every installation clears it; the stub sets it after its own.
+     */
+    private boolean stub;
+
     /** Following a fixed archived plan: nothing searches, and a drop ends the walk instead of replanning. */
     private boolean replay;
 
@@ -165,6 +171,11 @@ public final class Route {
         return divePastWall;
     }
 
+    /** True while the plan in use is a stub; see {@link #stub}. */
+    boolean stub() {
+        return stub;
+    }
+
     /** The edge into step {@code i} of the plan, or null when {@code i} is out of range. */
     public Move.Edge edgeAt(int i) {
         return edges != null && i >= 0 && i < edges.size() ? edges.get(i) : null;
@@ -183,12 +194,18 @@ public final class Route {
         seg.pathBestEffort = bestEffort;
         seg.commitEnd = bestEffort && !nodes.isEmpty() ? nodes.get(nodes.size() - 1) : null;
         seg.frontierWaitTicks = 0; // progress made → reset the frontier re-search budget
+        stub = false;
         watchFromNow();
     }
 
     /** Whether the plan just installed is walked as a dive; only an adoption calls this. */
     void markDivePastWall(boolean dives) {
         divePastWall = dives;
+    }
+
+    /** The plan just installed is a stub; only {@link RouteStubs} calls this. */
+    void markStub() {
+        stub = true;
     }
 
     /** The body reached the node it was heading for. */

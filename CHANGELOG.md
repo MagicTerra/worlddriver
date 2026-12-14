@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A walk drops a stub as soon as the search behind it lands, whichever way the search's route heads.** While the
+  full search runs, the walk follows a stub (a quick 600-node search's partial path, or a straight run toward the
+  goal). The route hysteresis that keeps a healthy walk from U-turning onto a near-equal alternative also kept the
+  stub, when the full route started off the other way. A bot running from a skeleton in a pit followed the stub down
+  to the pit's floor, while the full route led up and out, and was shot there. A stub is now never kept over the search
+  it stands in for.
 - **A goto whose search ran out short of a disk goal walks its route's last drop instead of heading for the centre.**
   On the last node of a path, a goal with a radius had the walk drive straight at its centre, meant for a body stuck
   just outside the disk at the end of a route into it. A search that ran out on a ravine's ledges ends its path where

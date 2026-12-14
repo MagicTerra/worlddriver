@@ -528,7 +528,9 @@ public final class SearchPhase {
             double caz = curAhead.getZ() + 0.5 - p.getZ();
             double nax = newAhead.getX() + 0.5 - p.getX();
             double naz = newAhead.getZ() + 0.5 - p.getZ();
-            reversedLeg = (cax * nax + caz * naz) < 0;
+            // A stub is walked only until this search lands, and is no route to keep: a quick search's partial
+            // stub led a bot fleeing a skeleton down into a pit while this search had found the way up and out.
+            reversedLeg = (cax * nax + caz * naz) < 0 && !nav.route.stub();
             // Not after a block change: the plan being kept is the one the change cut, and turning
             // back may be exactly what the new shape asks for.
             keepCurrent = ControlConfig.navigatorRouteHysteresis
