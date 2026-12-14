@@ -182,6 +182,16 @@ two governors on one loop race — and reuse the existing cap rather than adding
 the recorded corpus offline first: a new counting rule has to catch the two known cases without
 firing on an ordinary detour around a tree.
 
+### A fight closes on a creeper from above into its fuse range
+
+The approach to a creeper in a hole seven blocks down dropped the bot 1.9 blocks from it, which lit it before the
+first swing could knock it back: `CombatProcess` approaches a creeper to `Near` radius 3 from any level.
+
+### The creeper run and the sidestep take a server bot from its own fight
+
+`PanicChain` and `DodgeChain` stand aside only for the client player's combat chain. A bot other than self fights as
+its task, so with `autoDodge` on the run takes it from every creeper within `creeperKeepDistance`.
+
 ### Every reflex is off by default
 
 The reflexes default off by design. A survival driver wants them on; arming them needs a
