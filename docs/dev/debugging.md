@@ -67,7 +67,7 @@ The game is a real-time loop, so suspending it is never free.
 
 | Target | What happens when it stops |
 |---|---|
-| A dedicated server | **The hang watchdog kills it.** `server.properties` defaults `max-tick-time` to 60000 ms, and a tick that exceeds it terminates the server. Add `max-tick-time=-1` to that run directory's `server.properties` before setting a breakpoint. |
+| A dedicated server | **The hang watchdog kills it.** `server.properties` defaults `max-tick-time` to 60000 ms, and a tick that exceeds it terminates the server. Add `max-tick-time=-1` to that run directory's `server.properties` before setting a breakpoint. Under a scene run that is the topology's directory, such as `neoforge/run-stagewright/neoforge/dedicated-server/server.properties`: each scene's own `stagewright/runs/<scene>/` is made afresh from it when the scene starts, so a key written there lasts one run. Take it out again afterwards, or no run on that topology is stopped when it hangs. |
 | A client, or an integrated server inside one | No hang watchdog. The window freezes while suspended and resumes normally. |
 | Any game | Every client of the driver — a script over the socket, an MCP tool call, anything polling `mc.*` — times out while the game is suspended. That is expected, not a new defect. |
 | An in-game test suite | A test's tick budget stops with the game, but the suite's wall clock does not. Suspend for long enough and the scene times out. **Do not set a suspending breakpoint inside a full suite run.** To debug a test, reproduce it under an interactive client, or run its class alone with `--tests`. |
