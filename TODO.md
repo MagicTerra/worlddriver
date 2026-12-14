@@ -245,6 +245,13 @@ One NeoForge run of `DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` in n
 cell and make the same hops; the guard sends more routes along that ledge than along the line at x=9. The recovery
 hop there named the drop as its lethal cell and still drove within 35° of it.
 
+### A sight-avoiding search spends its ray budget where most cells are in view
+
+A goto under `risk: safe` in a wood with skeletons on 2026-12-14 spent its 4000 rays after 4097 expanded nodes; the
+rerun without `route.sight` reached the goal in 943. Where most cells are in view, the penalty of 120 per observer
+spreads the search wide looking for cover. Keep such a search from flooding: `SightExposure`,
+`RouteParams.SIGHT_PENALTY`.
+
 ### The Fabric scene server holds about twenty thousand chunks
 
 Two of three Fabric full runs on 2026-12-14 ran the dedicated scene server out of its 2 GiB heap about 150 s in,
