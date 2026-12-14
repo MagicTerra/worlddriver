@@ -140,9 +140,13 @@ public final class ClientInput {
      * Closes the open screen on the client thread. A server menu open under it, its own container screen or one a mod
      * opened over that, closes as Esc closes a container screen, telling the server: left open there, the server's menu
      * lives on, and the close the server sends once it goes stale shuts whatever screen the client has open by then.
+     * The player's own inventory is told too, though its menu never closes: the close is what puts the stack on the
+     * cursor back, and the server's inventory menu never goes stale to give it back on its own.
      */
     static void closeScreen(Minecraft mc) {
-        if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) {
+        if (mc.player != null
+                && (mc.player.containerMenu != mc.player.inventoryMenu
+                        || mc.screen instanceof AbstractContainerScreen<?>)) {
             mc.player.closeContainer();
         }
         if (mc.screen != null) {

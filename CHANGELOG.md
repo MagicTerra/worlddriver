@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   placed by the way its placer faces took the same stale facing: stairs, furnaces, chests, doors, pistons. The rotation
   now goes to the server ahead of the click, as vanilla's use of an item in the air sends it, and so does every
   placement a bot process makes on the client.
+- **`mc.client.screen.close` on the player's own inventory gives back what the cursor carries.** It told the server
+  of the close only when a server menu other than the player's inventory was open, so closing the inventory with a
+  stack picked up onto the cursor left that stack on the server's cursor: out of every slot, and never given back,
+  because the server never finds its inventory menu stale. A helmet taken off with `slotClick` vanished that way. The
+  close now reaches the server for any container screen, as Esc's does, and the stack goes back into the inventory.
 
 ## 2026-12-14
 

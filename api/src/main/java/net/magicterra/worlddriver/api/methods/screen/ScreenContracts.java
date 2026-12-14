@@ -78,8 +78,9 @@ public final class ScreenContracts {
                     ApiTypes.record(CloseParams.class),
                     ApiTypes.record(Closed.class),
                     "Close the open screen. A server menu open under it, a container's or one a mod's screen covers, "
-                            + "closes as Esc closes a container screen, so the server closes it too. Succeeds with "
-                            + "nothing open too.")
+                            + "closes as Esc closes a container screen, so the server closes it too; closing the "
+                            + "player's own inventory screen puts the stack on the cursor back as Esc does. Succeeds "
+                            + "with nothing open too.")
             .effects(MethodSpec.Effect.CLIENT_INPUT);
 
     public static final MethodSpec<ClickParams, ClientReply> CLICK = MethodSpec.of(
