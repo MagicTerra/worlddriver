@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **Each `player.death` lists that death's own drops.** A respawned player keeps its entity id, and the lookup returned
+  the player's first recorded death, so every later death reported the first one's item entities: an agent timing
+  how long its gear would lie there was told it was already gone. The event now takes the latest death recorded since
+  the last one it reported.
 - **A walk waits on a step before bridging back over the cell it stood in.** A route can step up beside a cell and
   bridge back over it. Still in that cell, the node over it is nearer than the step, so the walk counted the step as
   passed and clicked the bridge block into the cell the player stood in, which vanilla refuses: 85 times in five

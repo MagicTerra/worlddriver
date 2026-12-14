@@ -105,6 +105,9 @@ final class ClientEventDetector {
     /** The most drop ids player.death lists: a full inventory and armour come to some forty. */
     private static final int MAX_DEATH_DROPS = 256;
 
+    /** The effect ledger's mark when player.death was last emitted; the deaths up to it have been reported. */
+    private long deathsReportedTo = Long.MIN_VALUE;
+
     // Only the TITLE is edge-tracked. The subtitle rides along in the payload when the title
     // changes and is never compared, so a subtitle that changes under a steady title emits
     // nothing — there was a field here suggesting otherwise that nothing ever read or wrote.
@@ -134,8 +137,10 @@ final class ClientEventDetector {
                 at = mc.player.blockPosition();
             }
             // The integrated server recorded the drops in the tick that killed the player, before this tick read the
-            // notice; a remote server's deaths are not recorded here, and leave the list empty.
-            EffectLedger.Died died = notice != null ? EffectLedger.death(notice.entity(), Long.MIN_VALUE) : null;
+            // notice; a remote server's deaths are not recorded here, and leave the list empty. The player keeps its
+            // entity id through a respawn, so a death recorded before the last one reported is an earlier death's.
+            EffectLedger.Died died = notice != null ? EffectLedger.death(notice.entity(), deathsReportedTo) : null;
+            deathsReportedTo = EffectLedger.mark();
             // Not the player's health: by now it may be a new, respawned player.
             brain.emit(
                     EventCatalog.PLAYER_DEATH,

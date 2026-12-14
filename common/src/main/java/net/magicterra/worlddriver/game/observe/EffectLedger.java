@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -89,10 +90,14 @@ public final class EffectLedger {
                 .toList();
     }
 
-    /** {@code entity}'s death after {@code since}, or null. */
+    /** {@code entity}'s latest death after {@code since}, or null: a respawned player keeps its entity id. */
     public static synchronized Died death(int entity, long since) {
-        for (Died d : DIED) {
-            if (d.seq() > since && d.entity() == entity) {
+        for (Iterator<Died> it = DIED.descendingIterator(); it.hasNext(); ) {
+            Died d = it.next();
+            if (d.seq() <= since) {
+                return null;
+            }
+            if (d.entity() == entity) {
                 return d;
             }
         }
