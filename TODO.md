@@ -237,6 +237,14 @@ The real client's `dig-ashore` run arrives in about 550 ticks or about 1295, and
 `BuiltCourseTest.digAshoreBeatsTheHumanBest`. The first split matches; a slow run spends 41 s in the water instead
 of 16, with 23 bumps. On 2026-12-14 four Fabric runs were slow and three fast, NeoForge's two fast.
 
+### The deep descent sometimes falls to its death in a cave
+
+One NeoForge run of `DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` in nineteen on 2026-12-14 ended in
+`player-death` at 10,-33,-25: "fell from a high place" after the navigator stuck at 10,-26,-23, beside the drop at
+9,-26,-24, and made unstuck burst hops there. Routes on the code before that day's stair flood guard reach the same
+cell and make the same hops; the guard sends more routes along that ledge than along the line at x=9. The recovery
+hop there named the drop as its lethal cell and still drove within 35° of it.
+
 ### The Fabric scene server holds about twenty thousand chunks
 
 Two of three Fabric full runs on 2026-12-14 ran the dedicated scene server out of its 2 GiB heap about 150 s in,
