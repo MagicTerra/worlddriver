@@ -4710,7 +4710,7 @@ interface CraftPlan {
     count: number;
     /** In dependency order: do the first first. */
     steps: CraftStep[];
-    /** Leaves no recipe makes, to gather; raw materials never resolve to their storage blocks. */
+    /** Leaves no recipe makes, to gather. A storage pair (nuggets and ingot, ingot and block) converts only what is on hand, so a raw material is missing as itself, never as its other form. */
     missing: ItemNeed[];
     stationsNeeded: CraftingStation[];
 }

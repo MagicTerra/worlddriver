@@ -160,6 +160,9 @@ public final class RecipeResolver {
         ItemStack out = safeResult(r, x.ra());
         int yield = Math.max(1, out == null ? 1 : out.getCount());
         int crafts = (remaining + yield - 1) / yield;
+        if (isReversible(chosen, x.producers(), x.ra())) {
+            crafts = Math.min(crafts, onHandCrafts(r, have));
+        }
         Map<String, Integer> perCraft = chooseIngredients(r, have, x.originalHave(), x.producers());
 
         x.stack().push(itemId);
@@ -187,12 +190,15 @@ public final class RecipeResolver {
             }
         }
         x.jobs().add(new Job(itemId, crafts, yield, chosen, station, fromParts));
-        // What the job makes beyond this branch's need is on hand for the branches after it: a log makes four planks,
-        // and a sword's two planks left two for its stick, which without this crafted a second log, and a third for
-        // the table.
-        int surplus = crafts * yield - remaining;
-        if (surplus > 0) {
-            have.merge(itemId, surplus, Integer::sum);
+        int made = crafts * yield;
+        if (made < remaining) {
+            // Unpacking stopped where the stock did: the rest comes from another storage form on hand, or is missing.
+            expand(x, itemId, remaining - made, depth + 1);
+        } else if (made > remaining) {
+            // What the job makes beyond this branch's need is on hand for the branches after it: a log makes four
+            // planks, and a sword's two planks left two for its stick, which without this crafted a second log, and a
+            // third for the table.
+            have.merge(itemId, made - remaining, Integer::sum);
         }
     }
 
@@ -215,9 +221,10 @@ public final class RecipeResolver {
     }
 
     /**
-     * Pick the best recipe to make an item: skip reversible storage recipes (block↔item) so raw materials don't
-     * masquerade as craftable; then prefer the one with the most ingredients already in {@code have}, fewest distinct
-     * ingredients, deterministic id tiebreak.
+     * Pick the best recipe to make an item: a reversible storage recipe (nuggets↔ingot, ingot↔block) only when at least
+     * one craft's worth of its input is on hand, so a raw material is reported missing rather than as its storage form,
+     * yet nine gold nuggets in the bag make an ingot; then prefer the one with the most ingredients already in
+     * {@code have}, fewest distinct ingredients, deterministic id tiebreak.
      */
     private static RecipeHolder<?> pickRecipe(
             List<RecipeHolder<?>> candidates,
@@ -232,7 +239,7 @@ public final class RecipeResolver {
         int bestCount = Integer.MAX_VALUE;
         String bestId = null;
         for (RecipeHolder<?> h : candidates) {
-            if (isReversible(h, producers, ra)) {
+            if (isReversible(h, producers, ra) && onHandCrafts(h.value(), have) == 0) {
                 continue;
             }
             Map<String, Integer> ings = distinctIngredients(h.value());
@@ -262,9 +269,9 @@ public final class RecipeResolver {
     }
 
     /**
-     * A storage/decompression recipe: produces X from a single ingredient Y, and Y is itself produced from X. Skipping
-     * these keeps raw mats (diamond, iron) out of the "craftable" set so resolve reports them as missing, not as an
-     * endless diamond→diamond_block→diamond loop.
+     * A storage/decompression recipe: produces X from a single ingredient Y, and Y is itself produced from X. Used only
+     * on what is on hand, it keeps raw mats (diamond, iron) out of the "craftable" set so resolve reports them as
+     * missing, not as an endless diamond→diamond_block→diamond loop.
      */
     private static boolean isReversible(
             RecipeHolder<?> h, Map<String, List<RecipeHolder<?>>> producers, HolderLookup.Provider ra) {
@@ -289,6 +296,16 @@ public final class RecipeResolver {
             }
         }
         return false;
+    }
+
+    /** How many crafts of a one-ingredient recipe the stock in {@code have} covers. */
+    private static int onHandCrafts(Recipe<?> r, Map<String, Integer> have) {
+        Map<String, Integer> ings = distinctIngredients(r);
+        if (ings.size() != 1) {
+            return 0;
+        }
+        var only = ings.entrySet().iterator().next();
+        return have.getOrDefault(only.getKey(), 0) / only.getValue();
     }
 
     /**

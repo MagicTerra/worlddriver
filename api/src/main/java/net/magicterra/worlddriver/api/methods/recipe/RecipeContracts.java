@@ -193,7 +193,8 @@ public final class RecipeContracts {
             @Doc("In dependency order: do the first first.") @Length(max = 4096)
             List<CraftStep> steps,
 
-            @Doc("Leaves no recipe makes, to gather; raw materials never resolve to their storage blocks.")
+            @Doc("Leaves no recipe makes, to gather. A storage pair (nuggets and ingot, ingot and block) converts only"
+                    + " what is on hand, so a raw material is missing as itself, never as its other form.")
             @Length(max = 4096)
             List<ItemNeed> missing,
 

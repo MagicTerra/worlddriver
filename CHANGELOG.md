@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-14
 
+- **Nuggets on hand are crafted into ingots.** A recipe plan skipped every storage pair, nuggets and ingot or ingot
+  and block, so that a raw material would not show up as craftable from its other form; but every crafting recipe for
+  an ingot is one of them, so a bot with 56 gold nuggets was told it was missing the five ingots of a golden helmet.
+  A storage pair now converts what is on hand, as many crafts as the stock covers, and what it falls short of is
+  missing as the item itself. With nothing on hand, a gold ingot is still missing, never made from nuggets.
 - **A mine digs a block from on top only where the bot lands safely.** Mining netherrack in the nether, a bot took
   the block under its feet over and over and dropped thirty blocks into the cave under the last one. A block is now
   dug from on top only when the bot lands on a floor or in water within three blocks, never into lava; the same test
