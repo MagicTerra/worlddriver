@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stack picked up onto the cursor left that stack on the server's cursor: out of every slot, and never given back,
   because the server never finds its inventory menu stale. A helmet taken off with `slotClick` vanished that way. The
   close now reaches the server for any container screen, as Esc's does, and the stack goes back into the inventory.
+- **A key sent with `route: keybind` under an open screen no longer acts once the screen closes.** It clicked the
+  key's bindings, which vanilla never does under a screen, and vanilla reads its own bindings only with none open: the
+  click waited, and the moment the screen closed it acted. The inventory key sent at the open inventory reopened it
+  as soon as it was closed, so the next Esc seemed to do nothing. A click that no listener took by the key's release
+  is now dropped there.
 
 ## 2026-12-14
 

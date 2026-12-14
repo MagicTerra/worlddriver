@@ -900,7 +900,8 @@ public final class ClientInput {
      * own handling (ESC opens the pause menu, F3 debug, F5 perspective, Q drop, T chat) runs exactly as it does for a
      * player. That method is package-private in vanilla and opened by worlddriver.accesswidener. Forcing
      * {@code keybind} while a screen IS open cannot use it — vanilla would hand the raw event to that screen — so it
-     * sets the mapping directly, which is the same thing minus the screen's veto.
+     * sets the mapping directly, which is the same thing minus the screen's veto; a click no listener took by the
+     * release is dropped there, so it cannot fire once the screen closes.
      *
      * <p>{@code raw} always uses {@code KeyboardHandler.keyPress}, screen or not: the loaders' input and screen key
      * events fire there, which is the only place an overlay that is not a widget of the screen (JEI's) hears a key, and
@@ -939,8 +940,24 @@ public final class ClientInput {
         net.minecraft.client.KeyMapping.set(k, down);
         if (down) {
             net.minecraft.client.KeyMapping.click(k);
+        } else {
+            dropClicks(mc, code, scan);
         }
         return new Half(KeyVia.KEYBIND, true, null);
+    }
+
+    /**
+     * Drops the clicks still waiting on the bindings of this key. Vanilla never clicks a binding under a screen, and
+     * its own bindings read clicks only once none is open: a click nothing took by the release would fire when the
+     * screen closes, and the inventory key would reopen the inventory just closed.
+     */
+    private static void dropClicks(Minecraft mc, int code, int scan) {
+        for (net.minecraft.client.KeyMapping binding : mc.options.keyMappings) {
+            boolean waiting = binding.matches(code, scan);
+            while (waiting) {
+                waiting = binding.consumeClick();
+            }
+        }
     }
 
     /**

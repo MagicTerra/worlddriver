@@ -621,7 +621,10 @@ public final class ScreenContracts {
     public enum KeyRoute implements WireName {
         /** The open screen, else the key bindings: where a real keystroke goes. */
         AUTO,
-        /** The key bindings, even under an open screen. */
+        /**
+         * The key bindings, even under an open screen. There a click nothing took by its release is dropped: vanilla
+         * reads its own bindings only with no screen open, and a click kept until then would fire once it closes.
+         */
         KEYBIND,
         /** The open screen only. */
         SCREEN,
