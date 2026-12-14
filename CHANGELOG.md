@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **The lava and contact escapes no longer step into a fall they would not survive.** With no side floored right under
+  it, the lava escape took the first side open, and on the tread of a stair cut beside a Nether lava fall that was the
+  shaft the lava fell down: a bot on its way through the Nether died at the foot of it. A side whose drop lands in a
+  hazard or is deeper than the body's health survives is now refused, the shallowest of the rest is taken, and where
+  none is left both escapes sneak in place instead of pushing east. The lava escape chooses its step from the floor the
+  body stands on and keeps it until the body stands on another: past a ledge's edge the body's centre is over the air
+  cell, and the only floored side from there was back where it came from, so the body hung on the edge, turning.
 - **A bot with no task stops when a survival reflex hands back.** The lava and contact escapes and the suffocation
   guard hold the movement keys while they drive, and the keys were let go only if a task had driven too: a bot left
   idle walked on along the escape's last heading until something stopped it, a cliff's edge as readily as a wall.

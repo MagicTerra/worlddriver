@@ -194,11 +194,14 @@ public record BehaviorSettings(
         @Doc("Break the block choking the bot's head (falling sand in a dig pit); needs allowBreak.") @Default("false")
         boolean antiSuffocate,
 
-        @Doc("Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma).") @Default("false")
+        @Doc("Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma); where every side is "
+                + "blocked, a hazard, or a fall it would not survive, sneak in place instead.")
+        @Default("false")
         boolean contactDamageEscape,
 
         @Doc("Walk away from flowing lava close by, swim out of lava to the nearest dry cell, and into water when "
-                + "still burning.")
+                + "still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place "
+                + "instead.")
         @Default("false")
         boolean lavaProximityEscape,
 

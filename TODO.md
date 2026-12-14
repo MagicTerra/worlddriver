@@ -486,6 +486,8 @@ write, read the production code, and measure the file.
   is open — `DrivePhase` only records take-off samples.
 - Two of the climb guards cannot reach a cell that is fully submerged.
 - An executor leaves its own plan and cannot get back to it — a family, not one case.
+- A recovery hop's lethal-landing check (`NavigatorGeometry.hopLandingCells`) samples from one block out along the
+  drive, so it never checks the column the hop takes off over. Read off a Nether death's log, not reproduced.
 
 ### Documentation debt
 

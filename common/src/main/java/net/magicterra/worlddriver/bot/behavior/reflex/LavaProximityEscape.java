@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Queue;
+import net.magicterra.worlddriver.bot.world.SurvivalMath;
 import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.BotUtil;
@@ -66,6 +67,12 @@ public final class LavaProximityEscape {
 
     private BlockPos lastLava;
 
+    /** The side the fallback chose to step to, null before one is chosen or where none was safe. */
+    private Direction step;
+
+    /** The floor cell {@link #step} was chosen from, null when it was chosen off the ground. */
+    private BlockPos stepFrom;
+
     /** Clear of the lava, still burning, walking into water ({@link #quench}). */
     private boolean quenching;
 
@@ -103,6 +110,8 @@ public final class LavaProximityEscape {
             active = true;
             episodeTicks = 0;
             lastLava = null;
+            step = null;
+            stepFrom = null;
             // blockPosition(), NOT (int) casts. `(int)` truncates toward zero, so at x=-9.3 it
             // printed -9 while every decision below used foot.getX() == -10 — and on the rehearsal
             // burn of 2026-08-23 that one digit was the whole question: a bot standing ON TOP of
@@ -144,7 +153,10 @@ public final class LavaProximityEscape {
         return walkAway(body, level, p);
     }
 
-    /** Face directly away from the last sighted lava cell and hold forward; always drives, so always true. */
+    /**
+     * Face directly away from the last sighted lava cell and hold forward, or hold still where no side is safe to step
+     * to; always holds the keys, so always true.
+     */
     private boolean walkAway(Body body, Level level, LivingEntity p) {
         Vec3 me = p.position();
         if (p.isInLava()) {
@@ -170,7 +182,7 @@ public final class LavaProximityEscape {
         // Degenerate (standing in it / directly below), the away cell is
         // itself lava, or it has NO SOLID FLOOR (death #31: the escape run
         // walked off a ledge into the pool below — trading a front for a
-        // fall): fall back to the first clear cardinal, which prefers floors.
+        // fall): fall back to a clear cardinal, which prefers floors.
         BlockPos awayCell = BlockPos.containing(me.x + Math.signum(dx), me.y, me.z + Math.signum(dz));
         boolean badVector = Math.hypot(dx, dz) < 0.35
                 || isLava(level, awayCell)
@@ -181,17 +193,31 @@ public final class LavaProximityEscape {
             // LOOSER than the contact sibling's: `!blocksMotion()` steps over a carpet or a
             // pressure plate that `getCollisionShape().isEmpty()` refuses. The shared picker
             // takes the test as a parameter so merging the two moved neither.
-            Direction d = BotUtil.stepAwayCardinal(
-                    p.blockPosition(),
-                    c -> isLava(level, c),
-                    c -> !level.getBlockState(c).blocksMotion());
-            if (d != null) {
-                dx = d.getStepX();
-                dz = d.getStepZ();
-            } else {
-                dx = 1;
-                dz = 0;
-            } // fully ringed: any push beats standing still
+            // A step is chosen from the floor the body stands on and held until it stands on another: past a ledge's
+            // edge the centre is over the air cell while the edge still holds the body, and from the air cell the only
+            // floored side is back the way it came.
+            BlockPos stand =
+                    p.onGround() ? p.mainSupportingBlockPos.map(BlockPos::above).orElse(null) : null;
+            boolean onFloor = stand != null && !level.getBlockState(stand).blocksMotion();
+            if (step == null || onFloor && !stand.equals(stepFrom)) {
+                stepFrom = onFloor ? stand : null;
+                step = BotUtil.stepAwayCardinal(
+                        onFloor ? stand : p.blockPosition(),
+                        c -> isLava(level, c),
+                        c -> !level.getBlockState(c).blocksMotion(),
+                        SurvivalMath.survivableFall(p.getHealth()));
+            }
+            Direction d = step;
+            if (d == null) {
+                // Every side is wall, lava, or a drop the body does not survive. A push anyway walked a bot off the
+                // tread of a stair beside a lava fall into the shaft under it; holding on the floor it has does not.
+                body.commandMove(0f, 0f);
+                body.commandSneak(true);
+                body.commandJump(false);
+                return true;
+            }
+            dx = d.getStepX();
+            dz = d.getStepZ();
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         p.setYRot(yaw);
@@ -284,6 +310,8 @@ public final class LavaProximityEscape {
         linger = 0;
         episodeTicks = 0;
         lastLava = null;
+        step = null;
+        stepFrom = null;
         quenching = false;
         quenchTicks = 0;
     }

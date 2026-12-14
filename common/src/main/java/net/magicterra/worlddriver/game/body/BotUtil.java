@@ -275,8 +275,10 @@ public final class BotUtil {
     /**
      * First horizontal direction a bot at {@code foot} can be shoved into: both cells the player would occupy
      * {@code open}, no {@code hazard} in the foot, head OR floor cell, preferring a direction that also has a floor (a
-     * cell whose {@code open} test FAILS one below the feet) so an escape does not trade a hazard for a ledge. Null
-     * when every cardinal is refused — the caller decides what a fully ringed bot does.
+     * cell whose {@code open} test FAILS one below the feet) so an escape does not trade a hazard for a ledge. Without
+     * a floored one, the shallowest drop no deeper than {@code maxDrop} that lands clear of every hazard; a deeper or
+     * hazardous drop is refused, since the first open side of a stair beside a lava fall was the shaft down into it.
+     * Null when every cardinal is refused — the caller decides what a fully ringed bot does.
      *
      * <p>Both escape reflexes ask this, each from its own copy until now. The copies had already drifted once, in the
      * clause that matters most: {@code hazard(f.below())} was in {@code LavaProximityEscape}'s copy from the day it was
@@ -297,8 +299,10 @@ public final class BotUtil {
      * neither copy could ever be exercised off a client: any scene that would cover them SKIPS on a dedicated server,
      * so the drift above went unnoticed by every gate.
      */
-    public static Direction stepAwayCardinal(BlockPos foot, Predicate<BlockPos> hazard, Predicate<BlockPos> open) {
-        Direction firstClear = null;
+    public static Direction stepAwayCardinal(
+            BlockPos foot, Predicate<BlockPos> hazard, Predicate<BlockPos> open, int maxDrop) {
+        Direction shallowest = null;
+        int shallowestDrop = Integer.MAX_VALUE;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos f = foot.relative(d);
             if (hazard.test(f) || hazard.test(f.above()) || hazard.test(f.below())) {
@@ -307,14 +311,32 @@ public final class BotUtil {
             if (!open.test(f) || !open.test(f.above())) {
                 continue;
             }
-            if (firstClear == null) {
-                firstClear = d;
-            }
-            if (!open.test(f.below())) {
+            int drop = dropBelow(f, hazard, open, maxDrop);
+            if (drop == 0) {
                 return d; // solid floor → best
             }
+            if (drop > 0 && drop < shallowestDrop) {
+                shallowest = d;
+                shallowestDrop = drop;
+            }
         }
-        return firstClear;
+        return shallowest;
+    }
+
+    /**
+     * How far a body stepping into {@code f} falls before it lands, 0 onto a floor right under it; -1 when the fall
+     * passes or lands on a {@code hazard}, or is deeper than {@code maxDrop}.
+     */
+    private static int dropBelow(BlockPos f, Predicate<BlockPos> hazard, Predicate<BlockPos> open, int maxDrop) {
+        int drop = 0;
+        BlockPos c = f.below();
+        while (open.test(c) && !hazard.test(c)) {
+            if (++drop > maxDrop) {
+                return -1;
+            }
+            c = c.below();
+        }
+        return hazard.test(c) ? -1 : drop;
     }
 
     /** A block that falls when unsupported: sand, gravel and the like. */

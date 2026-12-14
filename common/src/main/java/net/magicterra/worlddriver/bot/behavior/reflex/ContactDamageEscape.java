@@ -2,6 +2,7 @@ package net.magicterra.worlddriver.bot.behavior.reflex;
 
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
+import net.magicterra.worlddriver.bot.world.SurvivalMath;
 import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.BotUtil;
@@ -114,14 +115,20 @@ public final class ContactDamageEscape {
             // Standing IN the hazard (berry bush / fire) or it is directly BELOW
             // (magma floor): away-vector is degenerate — pick a clear cardinal.
             Direction d = BotUtil.stepAwayCardinal(
-                    p.blockPosition(), c -> isContactHazard(level, c), c -> passable(level, c));
-            if (d != null) {
-                dx = d.getStepX();
-                dz = d.getStepZ();
-            } else {
-                dx = 1;
-                dz = 0;
-            } // fully ringed: any push beats standing still
+                    p.blockPosition(),
+                    c -> isContactHazard(level, c),
+                    c -> passable(level, c),
+                    SurvivalMath.survivableFall(p.getHealth()));
+            if (d == null) {
+                // Every side is wall, hazard, or a drop the body does not survive, and a push anyway takes whichever
+                // lies east. Sneaking in place is safe on magma, and a berry bush hurts only a body that moves.
+                body.commandMove(0f, 0f);
+                body.commandSneak(true);
+                body.commandJump(false);
+                return true;
+            }
+            dx = d.getStepX();
+            dz = d.getStepZ();
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         p.setYRot(yaw);
