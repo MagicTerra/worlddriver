@@ -111,6 +111,19 @@ On an LDLib TextField (seen on a guild settings colour box), the tree's `value` 
 `typeText`, and Ctrl+A does not select all, so the only way to clear it is backspace. `replaceText` reaches vanilla
 text boxes only; replacing a walker's element needs a value hook on `ScreenTrees.Walker`.
 
+### A diagonal gap jump across a ravine's shaft falls short
+
+In a long run's ravine (`stagewright/terrain/staircase-pit.nbt`) a goto jumped from `-108,46,-100` to `-106,46,-102`
+over a gap six deep and dropped into it, losing 10 health on the ledges below. Not reproduced: a second run took
+another branch after its recovery hops.
+
+### A goto hanging in the air searches twice a tick and never moves
+
+Dropped into the same ravine's chimney at save `-107,48,-102` with a goto to `-86,64,-77`, the client's bot drifted
+east, came to rest at save `-92,46.8,-85` not on the ground, and searched from there every half tick, each search
+expanding one node and failing, until the goto was cancelled. Find why the start node is refused and what keeps the
+body up: `SearchPhase`, the search's start cell.
+
 ### A navigator dig refused for good is retried until the goto is cancelled
 
 On the client's own player a dig whose crosshair stays on something else (an armour stand or item frame in the way)
