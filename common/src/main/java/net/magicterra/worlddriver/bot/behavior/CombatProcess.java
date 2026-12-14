@@ -1533,21 +1533,15 @@ public final class CombatProcess implements BotProcess, Navigating {
      * started that it stays braced, since a sprint begun late is caught in the open.
      */
     private boolean creeperEscape(Body a, Player p, WorldView w, Entity target, double targetDist, BotState st) {
-        Creeper fusing = null;
-        double d = Double.MAX_VALUE;
-        for (ThreatScanner.Threat t : scanFor(p).threats()) {
-            boolean inFuseRange = t.distance() < Math.min(d, CREEPER_DEFUSE_RANGE);
-            if (t.entity() instanceof Creeper c && t.creeperSwell() > 0f && inFuseRange) {
-                fusing = c;
-                d = t.distance();
-            }
-        }
-        if (fusing == null) {
+        ThreatScanner.Threat lit = nearestFusing(scanFor(p));
+        if (lit == null) {
             bracing = false;
             crowdBraceFor = -1;
             creeperLogged = -1;
             return false;
         }
+        Creeper fusing = (Creeper) lit.entity();
+        double d = lit.distance();
         logFusing(p, fusing, d);
         // The escape is not the swing the hold waited for; the sprint back to the archer arrives anew.
         heldForSprintStop = false;
@@ -1585,18 +1579,48 @@ public final class CombatProcess implements BotProcess, Navigating {
             }
             return true;
         }
-        int fuseLeft = (int) Math.ceil((1.0 - fusing.getSwelling(1f)) * (CREEPER_FUSE_TICKS - 2)) + 2;
-        double ticksToClear = Math.max(0.0, BLAST_CLEAR - d) / SPRINT_PER_TICK;
         boolean bracingInCrowd = crowdBrace(p, fusing, d);
-        double spare = fuseLeft - SHIELD_RAISE_TICKS - 1;
-        double[] h = bracing || bracingInCrowd ? null : fleeHeading(p, w, fusing, d, target, spare);
-        boolean outrun = h != null && (spare > ticksToClear || !hasShield(p));
+        double[] h = bracing || bracingInCrowd ? null : fleeHeading(p, w, fusing, d, target, spareTicks(fusing));
+        boolean outrun = h != null && (outrunsBlast(fusing, d) || !hasShield(p));
         if (outrun) {
             runFromBlast(a, p, w, h, fusing, d);
             return true;
         }
         brace(a, p, w, fusing, d, bracingInCrowd);
         return true;
+    }
+
+    /** The nearest creeper in {@code scan} swelling within {@link #CREEPER_DEFUSE_RANGE}, or null: the escape's. */
+    private static ThreatScanner.Threat nearestFusing(ThreatScanner.Scan scan) {
+        ThreatScanner.Threat nearest = null;
+        double d = CREEPER_DEFUSE_RANGE;
+        for (ThreatScanner.Threat t : scan.threats()) {
+            if (t.entity() instanceof Creeper && t.creeperSwell() > 0f && t.distance() < d) {
+                nearest = t;
+                d = t.distance();
+            }
+        }
+        return nearest;
+    }
+
+    /** Whether {@code scan} has a creeper swelling near enough for a fight's creeper escape to deal with it. */
+    public static boolean litCreeperNear(ThreatScanner.Scan scan) {
+        return nearestFusing(scan) != null;
+    }
+
+    /**
+     * Whether a sprint from {@code d} blocks off clears {@code fusing}'s blast and still leaves a shield time to rise
+     * before it, should the run fail. Past that point a run is caught in the open with its back to the blast, so the
+     * fight braces behind the shield instead, and the run from a creeper ({@code autoDodge}) does the same.
+     */
+    public static boolean outrunsBlast(Creeper fusing, double d) {
+        return spareTicks(fusing) > Math.max(0.0, BLAST_CLEAR - d) / SPRINT_PER_TICK;
+    }
+
+    /** Ticks of {@code fusing}'s fuse a run may take and still leave a shield time to rise before the blast. */
+    private static double spareTicks(Creeper fusing) {
+        int fuseLeft = (int) Math.ceil((1.0 - fusing.getSwelling(1f)) * (CREEPER_FUSE_TICKS - 2)) + 2;
+        return fuseLeft - SHIELD_RAISE_TICKS - 1;
     }
 
     /** Faces {@code fusing}, {@code d} blocks off, behind the shield; a crowd brace also closes on it. */

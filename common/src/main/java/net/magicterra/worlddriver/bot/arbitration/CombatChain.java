@@ -180,6 +180,15 @@ public final class CombatChain implements Chain {
         return fight != null && fight.hasTarget() && BehaviorConfig.combatCreeperEscape;
     }
 
+    /**
+     * Whether the running fight is escaping a lit creeper now: it {@link #handlesCreepers}, and one is swelling within
+     * its escape's reach, so it is braced behind its shield or running from the blast. A chain that took the body then
+     * would drop the fight, and the run from the creeper that followed would start too late. Client thread only.
+     */
+    public boolean escapesLitCreeper() {
+        return handlesCreepers() && CombatProcess.litCreeperNear(state.threats.current());
+    }
+
     @Override
     public float priority(Body body, WorldView w, BotState st) {
         float bid = bid(body);

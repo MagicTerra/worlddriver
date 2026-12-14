@@ -65,6 +65,9 @@ class UseKeyOwnershipTest {
             "RangedFight.java",
             "the bow draw and the crossbow's load and shot, through the fight's own hands: "
                     + "CombatProcess marks the fight drawing and lets go as it does for the shield",
+            "PanicChain.java",
+            "the shield braced against a lit creeper, lowered once the brace ends and on every "
+                    + "onInterrupt, which the scheduler calls whenever the channel leaves the chain",
             "ClientPlayerBody.java",
             "commandUseItem(hold): the client body's own latch, which every "
                     + "acquirer above reaches through the Equipment seam",

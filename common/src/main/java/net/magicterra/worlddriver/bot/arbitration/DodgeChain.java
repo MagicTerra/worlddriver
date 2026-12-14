@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.arbitration;
 
+import java.util.function.BooleanSupplier;
 import net.magicterra.worlddriver.bot.behavior.BotState;
 import net.magicterra.worlddriver.bot.world.ThreatScanner;
 import net.magicterra.worlddriver.bot.world.WorldView;
@@ -13,8 +14,20 @@ import net.minecraft.world.phys.Vec3;
  * the line. Outranked only by PanicChain (a creeper blast is the bigger threat) and the clutch. Gated on
  * {@link ArbitrationConfig#autoDodge}. (Dragon-breath cloud avoidance reuses this lane in Phase G; ThreatScanner
  * doesn't track AreaEffectClouds yet.)
+ *
+ * <p>Stands aside while a fight escapes a lit creeper, for the reason PanicChain outranks it: the blast is the bigger
+ * threat. Taking the body from a fight braced behind its shield dropped the fight, and the run from the creeper that
+ * took over turned the body's back to the blast with too little fuse left to clear it.
  */
 public final class DodgeChain implements Chain {
+
+    /** Whether a fight is braced against a lit creeper or running from it now. */
+    private final BooleanSupplier fightEscapesLitCreeper;
+
+    /** Creates the chain; {@code fightEscapesLitCreeper} says when a fight is escaping a lit creeper. */
+    public DodgeChain(BooleanSupplier fightEscapesLitCreeper) {
+        this.fightEscapesLitCreeper = fightEscapesLitCreeper;
+    }
 
     @Override
     public String name() {
@@ -24,7 +37,7 @@ public final class DodgeChain implements Chain {
     @Override
     public float priority(Body body, WorldView w, BotState st) {
         LivingEntity p = body == null ? null : body.entity();
-        if (!ArbitrationConfig.autoDodge || p == null) {
+        if (!ArbitrationConfig.autoDodge || p == null || fightEscapesLitCreeper.getAsBoolean()) {
             return 0f;
         }
         return imminent(p, st) != null ? Priorities.DODGE : 0f;

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import net.magicterra.worlddriver.bot.behavior.BotState;
+import net.magicterra.worlddriver.bot.behavior.CombatProcess;
 import net.magicterra.worlddriver.bot.behavior.RetreatRoute;
 import net.magicterra.worlddriver.bot.behavior.StepAway;
 import net.magicterra.worlddriver.bot.world.SurvivalMath;
@@ -16,6 +17,8 @@ import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -27,11 +30,18 @@ import net.minecraft.world.phys.Vec3;
  * <p>Stands aside while a fight on a target deals with creepers itself: its footwork lets an unlit creeper into reach
  * and runs from a lit one, so a run from every creeper within the keep-distance would take the body from it every few
  * ticks while the creeper follows, and neither would finish.
+ *
+ * <p>With a shield in the offhand, a lit creeper whose fuse leaves too little to clear the blast, or one met cornered,
+ * is braced against instead, as the fight's own escape does ({@link CombatProcess#outrunsBlast}): a shield raised
+ * toward the blast blocks all of it, and a run begun too late takes it in the back.
  */
 public final class PanicChain implements Chain {
 
     /** Whether a fight now deals with creepers on its own. */
     private final BooleanSupplier fightHandlesCreepers;
+
+    /** The creeper this run braces against behind the shield, or -1; once begun, the brace is held to the blast. */
+    private int bracingFor = -1;
 
     /** Every this many ticks of a run, one line saying where it heads and whether it moves. */
     private static final int LOG_EVERY = 4;
@@ -81,6 +91,12 @@ public final class PanicChain implements Chain {
         if (creeper == null || p == null) {
             return;
         }
+        Creeper lit = braceable(p, creeper);
+        if (lit != null && (lit.getId() == bracingFor || !CombatProcess.outrunsBlast(lit, p.distanceTo(lit)))) {
+            brace(body, p, lit);
+            return;
+        }
+        lowerShield(body);
         Vec3 away = p.position().subtract(creeper.position()); // creeper → me
         if (away.x * away.x + away.z * away.z <= 1.0e-6) {
             body.releaseControls();
@@ -97,6 +113,10 @@ public final class PanicChain implements Chain {
         // straight away whose next cells are walkable and not lethal, never more than square to the creeper,
         // since a run back at it is the one way sure to end in the blast.
         double[] heading = StepAway.heading(w, p, creeper.position(), 2, 90.0);
+        if (heading == null && lit != null) {
+            brace(body, p, lit);
+            return;
+        }
         if (heading == null) {
             // Cornered: every heading steps into a lethal cell. Holding still and
             // eating the blast (a full-HP bot often survives a single creeper) beats
@@ -177,10 +197,46 @@ public final class PanicChain implements Chain {
         }
     }
 
+    /** {@code creeper} when it is lit and {@code p} has a shield in the offhand to brace with; null otherwise. */
+    private static Creeper braceable(LivingEntity p, Entity creeper) {
+        return creeper instanceof Creeper c
+                        && c.getSwelling(1f) > 0f
+                        && p.getOffhandItem().is(Items.SHIELD)
+                ? c
+                : null;
+    }
+
+    /** Stands facing {@code creeper} with the shield up; the head's yaw is the one a shield blocks by. */
+    private void brace(Body body, LivingEntity p, Creeper creeper) {
+        if (bracingFor != creeper.getId()) {
+            bracingFor = creeper.getId();
+            LOG.info(
+                    "[panic] bracing behind the shield, creeper at {} swollen {}",
+                    hundredths(p.distanceTo(creeper)),
+                    hundredths(creeper.getSwelling(1f)));
+        }
+        body.releaseControls();
+        float yaw = StepAway.yawOf(new double[] {creeper.getX() - p.getX(), creeper.getZ() - p.getZ()});
+        p.setYRot(yaw);
+        p.yHeadRot = yaw;
+        p.yBodyRot = yaw;
+        p.setXRot(0f);
+        body.equipment().ifPresent(h -> h.commandUseItem(true));
+    }
+
+    /** Lowers the shield a brace raised; the use key is not among the controls a release lets go of. */
+    private void lowerShield(Body body) {
+        if (bracingFor >= 0) {
+            bracingFor = -1;
+            body.equipment().ifPresent(h -> h.commandUseItem(false));
+        }
+    }
+
     @Override
     public void onInterrupt(Body body, Chain by) {
         if (body != null) {
             body.releaseControls();
+            lowerShield(body);
         }
         retreat = List.of();
     }
