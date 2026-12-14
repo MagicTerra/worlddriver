@@ -111,6 +111,12 @@ On an LDLib TextField (seen on a guild settings colour box), the tree's `value` 
 `typeText`, and Ctrl+A does not select all, so the only way to clear it is backspace. `replaceText` reaches vanilla
 text boxes only; replacing a walker's element needs a value hook on `ScreenTrees.Walker`.
 
+### A navigator dig refused for good is retried until the goto is cancelled
+
+On the client's own player a dig whose crosshair stays on something else (an armour stand or item frame in the way)
+is refused every tick; the claim stalls, `[expect] DIG-slow` fires, and the replan proposes the same dig. Count refused
+ticks on the claimed cell and, past a few seconds, poison it and repath: `Digging.avatarDig`, `PreludePhase`.
+
 ### `mc.bot.equip` cannot put a chosen piece of armour on
 
 Its `slots` takes only `offhand`, and `profile: best` picks the strongest armour, so a gold helmet worn against

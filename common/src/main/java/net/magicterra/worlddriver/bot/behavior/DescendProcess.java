@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.magicterra.worlddriver.bot.behavior.reflex.EyeBlockResync;
+import net.magicterra.worlddriver.bot.control.controller.InTheWay;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;

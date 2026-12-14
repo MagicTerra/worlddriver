@@ -16,6 +16,8 @@ import net.magicterra.worlddriver.api.methods.wait.WaitBlockingApi;
 import net.magicterra.worlddriver.api.methods.wait.WaitContracts;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.ClientRig;
+import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -34,6 +36,12 @@ class ClientDigPastGrassTest {
 
     /** A stair four steps down through dirt, bare-handed, with room to spare. */
     private static final int DESCENT_TICKS = 1200;
+
+    /** A goto four down through dirt, bare-handed, with room to spare. */
+    private static final int GOTO_TICKS = 800;
+
+    /** How near the goto's goal block the player has to stand, as a caller asks to reach an ore it will mine. */
+    private static final int GOTO_NEAR = 2;
 
     /** A bunker ordered while standing in short grass, as at a world's spawn, seals. */
     @Test
@@ -76,6 +84,30 @@ class ClientDigPastGrassTest {
         game.check(
                 Math.floor(rig.feetY()) <= bottom,
                 "the descent stopped at " + rig.where() + ", above y=" + bottom + ": " + end.status());
+    }
+
+    /**
+     * A goto to a block four below and beside the player, from grassy ground: each dig its route starts beside the
+     * player has short grass over it, which holds the crosshair, and a refused dig was retried until the goto was
+     * cancelled.
+     */
+    @Test
+    void clientGotoDigsDownThroughTheGrass(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(16) Plot plot) {
+        grassyGround(plot);
+        BlockPos goal = plot.at(1, -4, 1);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        rig.settings().set(Map.of("allowBreak", true, "allowPlace", false));
+        rig.sync(20);
+        ClientRig.End end = rig.goTo(Targets.near(goal, GOTO_NEAR), GOTO_TICKS, null);
+        double rise = rig.feetY() - goal.getY();
+        double off = Math.sqrt(rig.flatDistance(goal) * rig.flatDistance(goal) + rise * rise);
+        game.check(end.ended(), "the goto did not end within " + GOTO_TICKS + " ticks: " + end.status());
+        // A block of slack over the goal's reach: the feet stand anywhere in the cell the goal counts.
+        game.check(
+                off <= GOTO_NEAR + 1,
+                "the goto ended at " + rig.where() + ", " + String.format("%.1f", off) + " from " + goal.toShortString()
+                        + ": " + end.status());
     }
 
     /** Dirt under a layer of grass blocks, with short grass on every one. */

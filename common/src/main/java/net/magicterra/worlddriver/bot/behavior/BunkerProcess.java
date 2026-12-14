@@ -6,6 +6,7 @@ import static net.magicterra.worlddriver.game.body.BotUtil.yawFor;
 
 import java.util.List;
 import java.util.Locale;
+import net.magicterra.worlddriver.bot.control.controller.InTheWay;
 import net.magicterra.worlddriver.bot.world.CellRules;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;

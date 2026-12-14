@@ -115,12 +115,17 @@ public final class Digging {
                 target = nav.prelude.stickyDig.pos;
             }
         }
-        // Tool and crosshair go on the cell actually being driven, never on the cell that was merely
-        // requested: vanilla's sameDestroyTarget compares the HELD ITEM as well as the position, so
-        // swapping the tool mid-dig throws the progress away exactly the way switching cells does.
-        if (selectTool) {
+        // Grass over the cell holds the crosshair, and a client refuses a dig the crosshair is not on:
+        // left there, the same refused dig was retried until the goto was cancelled. The claim stays on
+        // the cell; the cover goes at the first swing, with whatever is in hand.
+        BlockPos cover = InTheWay.digFirst(a, target);
+        if (cover.equals(target) && selectTool) {
+            // Tool and crosshair go on the cell actually being driven, never on the cell that was merely
+            // requested: vanilla's sameDestroyTarget compares the HELD ITEM as well as the position, so
+            // swapping the tool mid-dig throws the progress away exactly the way switching cells does.
             nav.equipment.selectTool(target);
         }
+        target = cover;
         a.aimAtBlock(target);
         nav.blocks.breakHold(true);
         nav.blocks.continueDestroy(target);

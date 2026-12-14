@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A goto that digs past short grass on the client's own player breaks the grass first.** A client breaks only the
+  block under its crosshair, and grass over the block a route digs holds the crosshair: the dig was refused tick after
+  tick and the goto replanned the same route until it was cancelled, three and a half minutes on its way down to an
+  ore. The navigator now breaks the plant, flower or thin snow the crosshair meets on the way to the block, as a
+  downward `mc.bot.escape` and `mc.bot.bunker` already did, and then digs the block.
 - **`player.death` on a client hosting its own server lists the death's drops every time.** The server tells the
   client of a death before it drops the loot, and an integrated server runs on its own thread, so the client could read
   the death before the server had recorded the drops and report none. The client now waits for the server's record of
