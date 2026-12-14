@@ -428,19 +428,24 @@ public final class BotBrain {
         // can't be suffocated to death mid-dig. Unconditional like autoSwim's lift —
         // runs after the scheduler so it overrides a digging process's aim ONLY while
         // the head is actually choking, then hands control straight back.
-        antiSuffocate.tick(body);
+        boolean reflexDrove = antiSuffocate.tick(body);
         // Contact-damage backstop (death #14, cactus): while a damaging BLOCK is
         // grinding the hull (cactus/berry bush/fire/magma), face away and step out
         // of contact. LLM latency can never beat a 2 Hz contact tick, and the
         // entity-attribution reflexes never fire for block damage. Same
         // idle-passivity carve-out as drowningSentinel/hurt-entry: reacting to
         // taking damage is a survival reflex, not uncommanded movement.
-        contactEscape.tick(body);
+        reflexDrove |= contactEscape.tick(body);
         // Lava-front backstop (deaths #27/#29/#30): a FLOWING lava cell beside
         // the feet means the front arrives within ~1.5s — walk away NOW. The
         // path brakes prevent walking/falling INTO the flow; this one prevents
         // dying in place while the planner deliberates.
-        lavaEscape.tick(body);
+        reflexDrove |= lavaEscape.tick(body);
+        // A body holds its last press until released, and the idle release clears only presses the gate heard of:
+        // without this a bot with no task walked on along the escape's last heading after the escape handed back.
+        if (reflexDrove) {
+            releaseGate.markDirtied();
+        }
         // Keep the combat status slot's liveness in sync with the chain, so a status poll reads the
         // fight's end the moment it comes. Counters/goal/lastError persist for post-mortem.
         state.combat.active = combatChain.engaged();

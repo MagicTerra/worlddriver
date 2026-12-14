@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A bot with no task stops when a survival reflex hands back.** The lava and contact escapes and the suffocation
+  guard hold the movement keys while they drive, and the keys were let go only if a task had driven too: a bot left
+  idle walked on along the escape's last heading until something stopped it, a cliff's edge as readily as a wall.
 - **A walk beside lava or fire keeps to a push it can still stop from.** The deep descent's body was falling into a
   pit beside a lava fall, drifting toward it at a twelfth of a block a tick; a push in the air takes off only a
   fiftieth a tick, so steering away once within a fixed distance came too late, and its box crossed into the column. Each
