@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **`mc.wait.ticks` waits ticks at the game's tick rate.** It waited fifty milliseconds a tick whatever the rate,
+  so on a server running five times faster a script's twenty-tick pause let a hundred ticks pass. A tick now lasts
+  as long as the server ticks, or the joined world's server for a client with none of its own, and fifty
+  milliseconds only with no world to ask. Server lag is still not made up.
 - **A goto under a hard entity leash waits at the leash's edge for the entity to move.** A goal past the leash
   ended the goto once the walk stopped short at the edge, though the leash follows an entity whose next move can
   open the way. The goto now stands at the nearest point it reached and starts the walk again as soon as the entity

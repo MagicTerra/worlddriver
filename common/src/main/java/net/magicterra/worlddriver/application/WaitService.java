@@ -49,6 +49,9 @@ import net.magicterra.worlddriver.api.schema.ApiException;
 import net.magicterra.worlddriver.api.schema.ApiIssue;
 import net.magicterra.worlddriver.api.schema.JsonValue;
 import net.magicterra.worlddriver.api.schema.MethodSpec;
+import net.magicterra.worlddriver.application.client.ClientDriverApi;
+import net.magicterra.worlddriver.application.client.ClientHooks;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * {@code mc.wait.event}, {@code mc.wait.condition}, {@code mc.wait.ticks} and the wait half of {@code mc.wait.result}.
@@ -71,6 +74,9 @@ public final class WaitService implements WaitApi {
 
     /** One read of a condition; a target that takes longer has failed this poll, and the wait with it. */
     private static final long POLL_BUDGET_MS = 10_000;
+
+    /** A tick at twenty a second, the length a wait in ticks has with no game to ask. */
+    private static final double VANILLA_TICK_MS = 50.0;
 
     private static final WaitPermits BACKGROUND = WaitPermits.bounded(MAX_BACKGROUND);
 
@@ -272,8 +278,8 @@ public final class WaitService implements WaitApi {
     }
 
     /**
-     * Completes on the timer thread after {@code ticks} × 50 ms, holding no thread meanwhile. A request that is
-     * cancelled or whose budget runs out first answers with the ticks that did pass, marked interrupted.
+     * Completes on the timer thread after {@code ticks} game ticks of wall time, holding no thread meanwhile. A request
+     * that is cancelled or whose budget runs out first answers with the ticks that did pass, marked interrupted.
      */
     @Override
     @SuppressWarnings("PMD.CloseResource") // the lease and cancel hook are closed when the wait completes
@@ -288,14 +294,17 @@ public final class WaitService implements WaitApi {
             throw ApiException.of(ApiError.Code.SERVER_BUSY, "server busy: every wait slot is in use; retry");
         }
         long t0 = System.nanoTime();
-        long fullMs = ticks * 50L;
+        double tickMs = millisPerTick();
+        long fullMs = Math.round(ticks * tickMs);
         // Only a JVM that runs the server has tick times to report.
         TickClock clock = TickClock.server();
         long fromTick = api.server() != null ? clock.tickCount() : -1;
         CompletableFuture<Waited> out = new CompletableFuture<>();
         Supplier<Optional<TickTimes>> times = () -> fromTick < 0 ? Optional.empty() : clock.since(fromTick);
         Runnable cut = () -> out.complete(new Waited(
-                (int) Math.min(ticks, (System.nanoTime() - t0) / 50_000_000L), Optional.of(true), times.get()));
+                (int) Math.min(ticks, (System.nanoTime() - t0) / (tickMs * 1_000_000L)),
+                Optional.of(true),
+                times.get()));
         ScheduledFuture<?> full =
                 ApiTimers.schedule(() -> out.complete(new Waited(ticks, Optional.empty(), times.get())), fullMs);
         ScheduledFuture<?> deadline =
@@ -313,6 +322,26 @@ public final class WaitService implements WaitApi {
             }
             lease.close();
         });
+    }
+
+    /**
+     * How long a game tick lasts now: the server's where this JVM runs it, else the joined world's, which its server
+     * keeps in step; vanilla's 50 ms with neither. A script that waits 20 ticks means a second of the game's time.
+     */
+    private double millisPerTick() {
+        MinecraftServer server = api.server();
+        if (server != null) {
+            return server.tickRateManager().millisecondsPerTick();
+        }
+        ClientDriverApi client = ClientHooks.impl();
+        if (client != null) {
+            try {
+                return client.level().tickRateManager().millisecondsPerTick();
+            } catch (ApiException noWorld) {
+                // no world joined, so no rate but vanilla's
+            }
+        }
+        return VANILLA_TICK_MS;
     }
 
     private static long msSince(long t0) {

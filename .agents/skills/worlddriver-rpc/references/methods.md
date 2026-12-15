@@ -582,7 +582,7 @@ Read an action ({kind:'action', actionId}) or a background wait ({kind:'wait', w
 
 ### `mc.wait.ticks`
 
-Answer after ticks × 50 ms of wall time; server lag is not made up. Refused on a game thread. To wait for something to happen rather than for time to pass, use mc.wait.condition or mc.wait.event. The reply times the server ticks that ran meanwhile (work per tick, not counting the wait for the next).
+Answer after ticks of wall time at the game's tick rate, 50 ms each at the usual twenty a second; server lag is not made up. Refused on a game thread. To wait for something to happen rather than for time to pass, use mc.wait.condition or mc.wait.event. The reply times the server ticks that ran meanwhile (work per tick, not counting the wait for the next).
 
 - Params: `WaitTicksParams`; reply: `Waited`
 - Effects: wait; may wait
@@ -4769,7 +4769,7 @@ type WaitResultReply =
     | { kind: 'action'; action: AnyAction; }
     | { kind: 'wait'; waitId: string; pending: boolean; result?: { [key: string]: Json }; error?: { [key: string]: Json }; };
 interface WaitTicksParams {
-    /** Nominal ticks of 50 ms each. */
+    /** Ticks at the game's tick rate, 50 ms each at twenty a second. */
     ticks: number;
 }
 interface TickTimes {

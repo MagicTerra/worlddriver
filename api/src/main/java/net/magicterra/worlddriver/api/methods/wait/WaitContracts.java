@@ -71,7 +71,8 @@ public final class WaitContracts {
                     "mc.wait.ticks",
                     TICKS_PARAMS,
                     WAITED,
-                    "Answer after ticks × 50 ms of wall time; server lag is not made up. Refused on a game thread. To "
+                    "Answer after ticks of wall time at the game's tick rate, 50 ms each at the usual twenty a second; "
+                            + "server lag is not made up. Refused on a game thread. To "
                             + "wait for something to happen rather than for time to pass, use mc.wait.condition or "
                             + "mc.wait.event. The reply times the server ticks that ran meanwhile (work per tick, not "
                             + "counting the wait for the next).")
@@ -192,10 +193,10 @@ public final class WaitContracts {
 
     // ------------------------------------------------------------------ mc.wait.ticks
 
-    /** How many nominal ticks {@code mc.wait.ticks} waits, at most 200. */
+    /** How many ticks {@code mc.wait.ticks} waits, at most 200. */
     @Named("WaitTicksParams")
     public record TicksParams(
-            @Doc("Nominal ticks of 50 ms each.") @Range(min = 0, max = 200)
+            @Doc("Ticks at the game's tick rate, 50 ms each at twenty a second.") @Range(min = 0, max = 200)
             int ticks) {}
 
     /** {@code interrupted}: the call was cancelled or ran out of budget first, so fewer ticks passed. */
