@@ -91,9 +91,10 @@ public final class PathProjection {
         int aheadEnd = scanEnd;
         // A segment starting two rows above the foot is not where the foot is, however close it runs in XZ: a
         // path that climbs back over its own column (cross-country course 1390,82..84,-520) otherwise projected a bot
-        // still on y81 onto it and spent two climb nodes at once. Only the projection stops there; the heading scan
-        // goes on.
-        boolean aboveReach = false;
+        // still on y81 onto it and spent two climb nodes at once. Two rows below is no nearer: a nether path down a
+        // staircase and back west under it projected a bot on the top step onto the leg six rows down, and the
+        // pursuit drove it back into the riser it stood on. Only the projection stops there; the heading scan goes on.
+        boolean outOfReach = false;
         // The bot walks the leg INTO path[step]; scanning from step alone left that leg out, harmless when nodes
         // are a block apart but not on a string-pulled leg: cross-country course 1426,64,-399 → 1411,64,-414 →
         // 1411,64,-416 projected 15.7 off onto the 2-block stub past the node, and the pursuit cut the corner at the
@@ -102,7 +103,7 @@ public final class PathProjection {
         for (int i = from; i < scanEnd; i++) {
             BlockPos a = path.get(i);
             BlockPos b = path.get(i + 1);
-            aboveReach |= i > step && a.getY() - footY >= 2; // the step's own segment always projects
+            outOfReach |= i > step && Math.abs(a.getY() - footY) >= 2; // the step's own segment always projects
             double ax = a.getX() + 0.5;
             double az = a.getZ() + 0.5;
             double vx = b.getX() + 0.5 - ax;
@@ -117,7 +118,7 @@ public final class PathProjection {
             double cx = ax + t * vx;
             double cz = az + t * vz;
             double d2 = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
-            if (d2 < bestD2 && !aboveReach) {
+            if (d2 < bestD2 && !outOfReach) {
                 bestD2 = d2;
                 bestSeg = i;
                 bestT = t;

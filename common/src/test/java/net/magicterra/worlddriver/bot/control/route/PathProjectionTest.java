@@ -21,6 +21,20 @@ class PathProjectionTest {
     private static final List<BlockPos> PATH =
             List.of(new BlockPos(15, 64, 0), new BlockPos(0, 64, 15), new BlockPos(0, 64, 17));
 
+    // A nether path at 149..154,79..71,-278, moved to the origin: down a staircase east, then back west along the row
+    // six blocks under it.
+    private static final List<BlockPos> STAIRS_AND_BACK = List.of(
+            new BlockPos(0, 79, 0),
+            new BlockPos(1, 78, 0),
+            new BlockPos(2, 77, 0),
+            new BlockPos(3, 76, 0),
+            new BlockPos(4, 75, 0),
+            new BlockPos(4, 74, -1),
+            new BlockPos(5, 73, -1),
+            new BlockPos(5, 72, 0),
+            new BlockPos(4, 71, 0),
+            new BlockPos(-1, 71, 0));
+
     private static PathProjection projectMidLeg() {
         PathProjection proj = new PathProjection();
         // Walking to node 1, a third of the way down the diagonal and 0.1 off it.
@@ -57,5 +71,14 @@ class PathProjectionTest {
         } finally {
             ControlConfig.navigatorProjectCurrentLeg = was;
         }
+    }
+
+    @Test
+    void aBotOnTheStairsIsNotProjectedOntoTheLegUnderThem() {
+        PathProjection proj = new PathProjection();
+        // On the third step, walking to the fourth, right above the leg back west.
+        proj.compute(STAIRS_AND_BACK, null, new GridWorldView(-4, 68, -4, 12, 14, 8), 3, 77, 2.47, 0.49, 16, 2.5);
+        assertTrue(proj.segIdx < 4, "the bot is on the stairs, got segment " + proj.segIdx);
+        assertTrue(proj.aheadX > 3, "the pursuit goes on down the stairs, east, got aheadX=" + proj.aheadX);
     }
 }

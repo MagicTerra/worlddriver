@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   such a crossing had nothing solid under the body: a bot crossing from a weeping vine to a nether ledge drifted a
   tenth of a block toward the open corner and fell eight blocks. The crossing is now refused. A diagonal step down
   from the vine is still planned, since it has a block of height in which to reach the ledge.
+- **The walk's place on its path ignores legs two rows below the feet.** It already ignored legs two rows above.
+  A nether path down a staircase and back west underneath it placed a bot on the third step on the leg six rows down,
+  spent the steps between, and drove the bot back into the riser it stood on; the repaths and recovery hops beside the
+  holes that followed ended in falls.
 - **A walk drops a stub as soon as the search behind it lands, whichever way the search's route heads.** While the
   full search runs, the walk follows a stub (a quick 600-node search's partial path, or a straight run toward the
   goal). The route hysteresis that keeps a healthy walk from U-turning onto a near-equal alternative also kept the
