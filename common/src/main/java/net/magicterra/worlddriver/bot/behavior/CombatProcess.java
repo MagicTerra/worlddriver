@@ -1128,7 +1128,10 @@ public final class CombatProcess implements BotProcess, Navigating {
         // A ready swing waits for the fall only while the body is rising off a jump: a swing on the ground, in
         // water or on a ladder can never crit, so it is not held.
         boolean rising = !p.onGround() && !falling && !p.isInWater() && !p.onClimbable();
-        boolean holdForFall = critOnFall && rising;
+        // Not on a creeper: it lights at three blocks, and the rise off a sprint jump from the chase closed the last
+        // two
+        // while the ready swing waited, where a hit now would have knocked it back out of its fuse range.
+        boolean holdForFall = critOnFall && rising && !(target instanceof Creeper);
         // The lowered shield lands a tick after the intent drops, so the swing waits for the body to agree. Only for
         // a shield this fight lowered: another holder of the use intent (the ambient autoShield) is not waited on.
         boolean shieldDown = !shieldUp && (!p.isUsingItem() || ticks - shieldLoweredAt > SHIELD_LOWER_LEAD);

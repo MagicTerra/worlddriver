@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A ready swing at a creeper is not held for a critical hit.** Rising off a jump, the fight holds a ready swing
+  until the body falls, when it lands as a critical hit. The chase sprint-jumps while its target is more than four and a
+  half blocks off, and a creeper walking in met it on the rise: the two closed two blocks while the swing waited, the
+  creeper lit at three, and the bot ran from it without a hit, until it blew up. A hit straight away knocks a creeper
+  back out of the range it lights at, so the bot now swings at one as soon as the cooldown allows.
 - **A search's share of each tick is measured against the game's tick length.** The navigator gives a search in
   flight a slice of each tick, cut down when ticks come closer together than a tick so that a burst of them does not
   stall a frame. It took a tick to be fifty milliseconds whatever the rate, so in a game ticking a hundred times a
