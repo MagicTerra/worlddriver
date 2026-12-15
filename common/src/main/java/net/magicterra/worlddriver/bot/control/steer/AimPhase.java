@@ -280,21 +280,44 @@ public final class AimPhase {
     }
 
     /**
-     * Last node the trend centroid averages: under {@code navigatorCarrotStopAtRise}, the first node above the feet or
-     * behind a pending break/place. A flat walk into a stair flight averaged the flight's far nodes and drove 40° off
-     * the first riser (live 1543,64,-151, the twin of {@code Navigator.carrotPoint}'s stop); a wade averaged the leg
-     * past an undug bank exit and waded 8 blocks along it (1431,62,-355).
+     * Last node the trend centroid averages: the one before the path comes back over a column it left within the
+     * trend's own reach behind the step, and under {@code navigatorCarrotStopAtRise} the first node above the feet or
+     * behind a pending break/place. A nether path down a staircase east and back west under it averaged the way back,
+     * and its centroid drove the bot into the riser it stood on (149..154,79..71,-278). A flat walk into a stair flight
+     * averaged the flight's far nodes and drove 40° off the first riser (live 1543,64,-151, the twin of
+     * {@code Navigator.carrotPoint}'s stop); a wade averaged the leg past an undug bank exit and waded 8 blocks along
+     * it (1431,62,-355).
      */
     private int centroidEnd(Navigator nav, WorldView world, BlockPos foot, int lastNode) {
-        if (!ControlConfig.navigatorCarrotStopAtRise) {
-            return lastNode;
-        }
-        for (int k = nav.route.step(); k < lastNode; k++) {
-            if (nav.route.path().get(k).getY() > foot.getY() || hasPendingEdge(world, nav.route.edgeAt(k))) {
+        List<BlockPos> path = nav.route.path();
+        int step = nav.route.step();
+        for (int k = step; k <= lastNode; k++) {
+            if (k > step && comesBackOver(path, Math.max(step - DESCENT_CAM_LOOKAHEAD, 0), k)) {
+                return k - 1;
+            }
+            if (k < lastNode
+                    && ControlConfig.navigatorCarrotStopAtRise
+                    && (path.get(k).getY() > foot.getY() || hasPendingEdge(world, nav.route.edgeAt(k)))) {
                 return k;
             }
         }
         return lastNode;
+    }
+
+    /**
+     * Whether {@code path[k]} stands in a column the path left between {@code from} and the node before it: there the
+     * path folds back over or under itself.
+     */
+    private static boolean comesBackOver(List<BlockPos> path, int from, int k) {
+        BlockPos node = path.get(k);
+        for (int j = from; j < k - 1; j++) {
+            BlockPos seen = path.get(j);
+            if (seen.getX() == node.getX() && seen.getZ() == node.getZ()) {
+                BlockPos prev = path.get(k - 1);
+                return prev.getX() != node.getX() || prev.getZ() != node.getZ();
+            }
+        }
+        return false;
     }
 
     /**
@@ -589,6 +612,18 @@ public final class AimPhase {
         return offPathPursuit(nav, p, launch, foot)
                 ? nav.progress.arc.proj.pursuitYaw
                 : nav.progress.arc.proj.tangentYaw;
+    }
+
+    /**
+     * Whether the tangent points more than a right angle away from the node the body, still standing above it, has to
+     * step down to first: the path turns back under the lip after that node. Up there the node cannot be overshot, so
+     * the tangent's one advantage over the node bearing is gone. A nether staircase turning in a two-by-two spiral
+     * (153,75,-278 down to 153,74,-279, then east and south) held a bot pressing south-east into the pocket's corner
+     * for seconds of recovery hops beside a lethal hole.
+     */
+    private static boolean turnsBackUnderTheLip(
+            LivingEntity p, BlockPos foot, BlockPos wp, float tangent, float nodeYaw) {
+        return p.onGround() && !p.isInWater() && foot.getY() > wp.getY() && Math.abs(angleDiff(tangent, nodeYaw)) > 90f;
     }
 
     /**
@@ -1000,7 +1035,11 @@ public final class AimPhase {
                 && nav.route.step() < nav.route.path().size()
                 && nav.route.path().get(nav.route.step()).getY() <= foot.getY()) {
             float tangent = tangentOrPursuit(nav, p, launch, foot);
-            walkedRound = (targetYaw = aroundWall(nav, world, p, foot, tangent)) != tangent;
+            if (turnsBackUnderTheLip(p, foot, wp, tangent, targetYaw)) {
+                walkedRound = true;
+            } else {
+                walkedRound = (targetYaw = aroundWall(nav, world, p, foot, tangent)) != tangent;
+            }
         }
         // navigatorRamNodeAimRelease (§80): dry wall-pin with the drive heading >60° off the
         // current-node bearing — the deadzone hold-heading band (A: aim2 inside the deadzone
