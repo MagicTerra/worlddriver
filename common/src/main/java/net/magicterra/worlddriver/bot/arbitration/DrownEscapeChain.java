@@ -20,6 +20,7 @@ import net.magicterra.worlddriver.game.body.BlockInteraction;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.BodyGeometry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -163,10 +164,13 @@ public final class DrownEscapeChain implements Chain {
     private int routeIdle;
 
     /**
-     * Destinations a swim stalled on in this episode, which the scan then routes past. The scan only knows cells, and a
-     * body can still be held back where every cell is open; pressing on regardless spends the breath for nothing.
+     * First steps a swim stalled on in this episode, each with the cell it left from. The scan only knows cells, and a
+     * body can still be held back where every cell is open; every destination behind the same first step asks for the
+     * same push, so the scan takes another way out of that cell or, with none left, the bot breaks the lid.
      */
-    private final Set<BlockPos> stalledGoals = new HashSet<>();
+    private final Set<StalledStep> stalledSteps = new HashSet<>();
+
+    private record StalledStep(BlockPos from, Direction step) {}
 
     /**
      * Headless-test sensor override ({@code null} in production): lets the dedicated-server arena feed the REAL
@@ -210,9 +214,9 @@ public final class DrownEscapeChain implements Chain {
                 ArbitrationConfig.autoDrownEscape);
         prevAir = air;
         if (latched && !was) {
-            // A goal that stalled last episode may be open now: the water and the body have both moved since.
+            // A way that stalled last episode may be open now: the water and the body have both moved since.
             routeGoal = null;
-            stalledGoals.clear();
+            stalledSteps.clear();
         }
         if (latched != was) {
             LOG.info(
@@ -260,7 +264,14 @@ public final class DrownEscapeChain implements Chain {
         int bx = Mth.floor(p.getX());
         int by = Mth.floor(p.getY());
         int bz = Mth.floor(p.getZ());
-        LateralEscape lateral = lateralEscapeScan(w, bx, by, bz, stalledGoals);
+        BlockPos here = new BlockPos(bx, by, bz);
+        Set<Direction> stalledHere = new HashSet<>();
+        for (StalledStep s : stalledSteps) {
+            if (s.from().equals(here)) {
+                stalledHere.add(s.step());
+            }
+        }
+        LateralEscape lateral = lateralEscapeScan(w, bx, by, bz, stalledHere);
         int[] step = lateral.step();
         if (step == null) {
             routeGoal = null;
@@ -286,7 +297,7 @@ public final class DrownEscapeChain implements Chain {
                     bx,
                     by,
                     bz);
-            stalledGoals.add(lateral.goal());
+            stalledSteps.add(new StalledStep(here, Direction.fromDelta(step[0], step[1], step[2])));
             routeGoal = null;
             return false;
         }
@@ -306,8 +317,16 @@ public final class DrownEscapeChain implements Chain {
             // stopped by it, so the body sinks under it first. Held up on a jump it presses forward at a speed of zero.
             boolean lowCeiling = !cellOpen(w, new BlockPos(bx + step[0], by + 2, bz + step[2]));
             double top = p.getY() + p.getDimensions(Pose.STANDING).height();
-            sink = lowCeiling && top > by + 2 - CEILING_SLACK;
-            rise = !lowCeiling;
+            // Held up against its own ceiling with no room to stand, the body is crouched by the game, and a crouch
+            // swims at three tenths of the push: less than a current running back through the gap. It sinks clear.
+            boolean cramped = !p.level()
+                    .noCollision(
+                            p,
+                            p.getDimensions(Pose.STANDING)
+                                    .makeBoundingBox(p.position())
+                                    .deflate(1.0E-7));
+            sink = cramped || (lowCeiling && top > by + 2 - CEILING_SLACK);
+            rise = !cramped && !lowCeiling;
         } else {
             body.commandMove(0f, 0f);
             sink = step[1] < 0;
@@ -618,7 +637,7 @@ public final class DrownEscapeChain implements Chain {
         prevAir = -1;
         heldLid = null;
         routeGoal = null;
-        stalledGoals.clear();
+        stalledSteps.clear();
     }
 
     /**
@@ -683,10 +702,10 @@ public final class DrownEscapeChain implements Chain {
     }
 
     /**
-     * {@link #lateralEscapeScan(WorldView, int, int, int)}, routing past {@code skipGoals}: breathable cells a swim
-     * already stalled on, still passed through but never chosen.
+     * {@link #lateralEscapeScan(WorldView, int, int, int)} with no route leaving the bot's cell by {@code skipSteps},
+     * the first steps a swim already stalled on; the cells past them stay reachable by another way.
      */
-    public static LateralEscape lateralEscapeScan(WorldView w, int bx, int by, int bz, Set<BlockPos> skipGoals) {
+    public static LateralEscape lateralEscapeScan(WorldView w, int bx, int by, int bz, Set<Direction> skipSteps) {
         if (!cappedColumn(w, bx, by, bz)) {
             return NO_LATERAL;
         }
@@ -704,9 +723,11 @@ public final class DrownEscapeChain implements Chain {
                 int dx = cur[0] + s[0];
                 int dy = cur[1] + s[1];
                 int dz = cur[2] + s[2];
+                boolean fromStart = cur[0] == 0 && cur[1] == 0 && cur[2] == 0;
                 if (Math.max(Math.abs(dx), Math.abs(dz)) > LATERAL_SCAN_R
                         || Math.abs(dy) > LATERAL_SCAN_DY
-                        || seen[dx + o][dy + oy][dz + o]) {
+                        || seen[dx + o][dy + oy][dz + o]
+                        || (fromStart && skipSteps.contains(Direction.fromDelta(s[0], s[1], s[2])))) {
                     continue;
                 }
                 seen[dx + o][dy + oy][dz + o] = true;
@@ -716,10 +737,9 @@ public final class DrownEscapeChain implements Chain {
                 }
                 // The first step of the route that reached here: our own step straight off the bot's cell, otherwise
                 // whatever got us to the cell we came from.
-                boolean fromStart = cur[0] == 0 && cur[1] == 0 && cur[2] == 0;
                 int[] step = fromStart ? s : firstStep[cur[0] + o][cur[1] + oy][cur[2] + o];
                 firstStep[dx + o][dy + oy][dz + o] = step;
-                if (breathableColumn(w, cell.getX(), cell.getY(), cell.getZ()) && !skipGoals.contains(cell)) {
+                if (breathableColumn(w, cell.getX(), cell.getY(), cell.getZ())) {
                     return new LateralEscape(step, cell, null);
                 }
                 queue.add(new int[] {dx, dy, dz});

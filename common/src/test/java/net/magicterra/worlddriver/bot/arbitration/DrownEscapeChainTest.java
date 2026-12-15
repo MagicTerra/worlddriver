@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import net.magicterra.worlddriver.config.ArbitrationConfig;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -362,14 +364,21 @@ class DrownEscapeChainTest {
         assertStep(DrownEscapeChain.lateralEscapeDir(w, 0, 9, 0), -1, 0, 0, "a level down, swim in under the gap");
     }
 
-    /** A breathable cell a swim stalled on is passed through but never chosen again; the next one is. */
+    /**
+     * Every destination behind a first step a swim stalled on asks the body for the same push, so the scan leaves the
+     * cell another way; with every way out stalled it finds none, and the lid-break runs.
+     */
     @Test
-    void aGoalTheSwimStalledOnIsPassedOver() {
+    void aFirstStepTheSwimStalledOnIsNotTakenAgain() {
         WorldView w = airGapBesideThePocket();
-        BlockPos stalled = new BlockPos(-1, 9, 0);
-        DrownEscapeChain.LateralEscape scan = DrownEscapeChain.lateralEscapeScan(w, 0, 10, 0, Set.of(stalled));
-        assertNotNull(scan.step(), "the saved region has more air gaps than the one the swim stalled on");
-        assertFalse(stalled.equals(scan.goal()), "the stalled goal is not chosen again, got " + scan.goal());
+        DrownEscapeChain.LateralEscape scan = DrownEscapeChain.lateralEscapeScan(w, 0, 10, 0, Set.of(Direction.DOWN));
+        assertNotNull(scan.step(), "the saved region has another way out than sinking");
+        assertFalse(
+                Direction.fromDelta(scan.step()[0], scan.step()[1], scan.step()[2]) == Direction.DOWN,
+                "the stalled first step is not taken again, got a route to " + scan.goal());
+        DrownEscapeChain.LateralEscape none =
+                DrownEscapeChain.lateralEscapeScan(w, 0, 10, 0, EnumSet.allOf(Direction.class));
+        assertNull(none.step(), "every way out of the cell stalled, got a route to " + none.goal());
     }
 
     /**

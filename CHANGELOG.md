@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A drowning bot under a lid sinks clear of it before it swims for open water.** The drowning escape swims a bot
+  sideways out of a column with a solid lid over the water, and held jump while it swam. A body held up against a lid
+  with no room to stand is crouched by the game, and a crouch swims at three tenths of the push; at the foot of a
+  staircase dug into a river bank, the river running back into the staircase pushed harder than that, and the bot
+  swam in place under a grass block one column from open water until it drowned. With no room to stand, the swim now
+  sinks until there is, and only then holds jump. A swim that still makes no headway gives up its first step out of
+  that cell rather than only its destination, so the escape leaves the cell some other way, or breaks the lid when
+  there is no other way, instead of trying one destination after another behind the same blocked step.
 - **A mine does not dig below its band to reach a drop.** A mine picks its blocks and drops inside the band
   `mine.searchVerticalRadius` sets below where it began, but its walks were not held to it. The pickup offers stands
   under a drop, and at the bottom of the band, with a drop a level up beside it, the cheapest stand could be one below
