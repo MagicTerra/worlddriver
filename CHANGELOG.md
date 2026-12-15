@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A `kill` of an entity the bot has not seen waits for it, then fails naming it.** The fight looked its target up
+  once and, finding nothing, ended at once and reported success with nothing killed. A client given the order in the
+  tick a creeper spawned had not received the creeper yet, so the order did nothing and the creeper went on to blow.
+  The fight now stands for twenty ticks while the entity may still be on its way, fights it once it appears, and fails
+  with `no entity <id> in the bot's world` if it never does.
 - **`mc.wait.ticks` waits ticks at the game's tick rate.** It waited fifty milliseconds a tick whatever the rate,
   so on a server running five times faster a script's twenty-tick pause let a hundred ticks pass. A tick now lasts
   as long as the server ticks, or the joined world's server for a client with none of its own, and fifty

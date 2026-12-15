@@ -548,8 +548,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         }
         Entity target = acquireTarget(p, st);
         if (target == null) {
-            why = "no target";
-            return wrapUp(a, p, w, st);
+            return !engaged && mode == Mode.KILL && targetId != null ? awaitTarget(a) : wrapUp(a, p, w, st);
         }
         homeGoal = null;
         homeTicks = 0;
@@ -586,9 +585,26 @@ public final class CombatProcess implements BotProcess, Navigating {
     }
 
     /**
+     * A kill order whose target the bot has not seen yet: it stands for {@link #LOCK_GRACE} ticks while the entity may
+     * still be on its way to a client, then fails naming it. Ended at once, an order given the tick a creeper spawned
+     * reported a kill made with nothing killed. True when the fight is over.
+     */
+    private boolean awaitTarget(Body a) {
+        if (ticks < LOCK_GRACE) {
+            why = "waiting for entity " + targetId;
+            a.releaseInputs();
+            return false;
+        }
+        failure = "no entity " + targetId + " in the bot's world";
+        cleanup(a);
+        return true;
+    }
+
+    /**
      * A tick with nothing to fight: the drops, then the way back to the leash's anchor. True when the fight is over.
      */
     private boolean wrapUp(Body a, Player p, WorldView w, BotState st) {
+        why = "no target";
         shield(false);
         if (drawing) {
             equipment.commandUseItem(false); // a drawn bow slows the walk to a crawl
