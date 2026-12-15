@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   end of a netherrack tunnel, with digging off, walked sixty blocks down a slope and fell. Such a search now takes an
   escape only if it ends nearer the goal than the start, as the lip of a sealed deck is; otherwise the goto fails
   where the body stands, saying every reachable cell was tried.
+- **The planner no longer plans a flat diagonal into or out of a hanging vine or ladder when both corners drop.**
+  A climbable cell with no floor counts as somewhere to stand, and a diagonal needs only its corners clear, so half of
+  such a crossing had nothing solid under the body: a bot crossing from a weeping vine to a nether ledge drifted a
+  tenth of a block toward the open corner and fell eight blocks. The crossing is now refused. A diagonal step down
+  from the vine is still planned, since it has a block of height in which to reach the ledge.
 - **A walk drops a stub as soon as the search behind it lands, whichever way the search's route heads.** While the
   full search runs, the walk follows a stub (a quick 600-node search's partial path, or a straight run toward the
   goal). The route hysteresis that keeps a healthy walk from U-turning onto a near-equal alternative also kept the

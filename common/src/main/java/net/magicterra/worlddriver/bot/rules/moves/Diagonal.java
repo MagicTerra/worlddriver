@@ -59,7 +59,19 @@ public final class Diagonal extends Move {
         if (RulesConfig.pathfinderForbidParkourOverTheVoid && bottomless(w, sideA) && bottomless(w, sideB)) {
             return false;
         }
+        if ((hanging(w, from) || hanging(w, to)) && dropCorner(w, sideA) && dropCorner(w, sideB)) {
+            return false;
+        }
         return clearColumn(w, sideA) && clearColumn(w, sideB);
+    }
+
+    /**
+     * A vine or ladder cell with no floor: the body slides down it, so as an end of a crossing whose corners both drop
+     * it leaves half the crossing over nothing. Out of a weeping vine at 148,71,-278 the bot fell eight blocks in the
+     * nether every time it drifted a tenth toward the open corner on its way to 147,71,-277.
+     */
+    private static boolean hanging(WorldView w, BlockPos c) {
+        return w.isClimbable(c) && !w.canStandOn(c.below()) && !w.isWater(c);
     }
 
     @Override
