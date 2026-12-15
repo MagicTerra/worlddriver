@@ -437,11 +437,6 @@ reads `minecraft:nether/obtain_blaze_rod` progress.
 Two causes seen: a Fabric `wd.scenes` run where 85 plots' chunks did not load within 1200 ticks, and a NeoForge
 joining client that crashed in the early-display overlay (`FileSystemNotFoundException` in `RenderElement.memoryInfo`).
 
-### The cross-country suites spend a minute each before the clock
-
-`wd.crossCountryRace` and `wd.crossCountryCourse` each generate the course and settle 17,861 fluid ticks in about
-58 s, CPU-bound at any tick rate: two of the full Fabric suite's fourteen minutes at 200 ticks a second.
-
 ### Two validation scripts fail at 400 ticks a second
 
 `69_tick_times.js` in `wd.validation` and `44_craft.js` in `wd.validationIntegrated`, in the one full run at that

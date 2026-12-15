@@ -6,8 +6,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 
 /**
  * The terrain of a built benchmark course: the course as {@code bench.py setup} built it in the Lab world, saved as a
@@ -20,6 +22,10 @@ import net.minecraft.core.BlockPos;
  *
  * <p>A place a test reproduces, copied out of a save where something went wrong there, is the same kind of file under
  * {@code stagewright/terrain/<name>.nbt}, placed by {@link #placeSaved}.
+ *
+ * <p>A course on natural terrain is too large for a plot and for a structure file: its box is saved as a
+ * {@link Schematic} under {@code stagewright/courses/<course>.schem} and placed at its own positions, or shifted, in a
+ * scene's own world by {@link #placeSchematic}.
  */
 public final class CourseTerrain {
 
@@ -42,6 +48,16 @@ public final class CourseTerrain {
     public static BlockPos placeSaved(Plot plot, String name, BlockPos corner, int x, int y, int z) {
         plot.structure(file("terrain", name), x, y, z);
         return plot.at(x, y, z).subtract(corner);
+    }
+
+    /**
+     * Place {@code course}'s schematic in the overworld with its minimum corner at {@code corner}, and answer the size
+     * of the box it fills.
+     */
+    public static Vec3i placeSchematic(Game game, String course, BlockPos corner) {
+        Schematic s = Schematic.read("courses", course);
+        s.place(game, corner);
+        return s.size();
     }
 
     /**

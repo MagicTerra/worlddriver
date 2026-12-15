@@ -9,11 +9,6 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseRecorder.BlockEvent;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.world.scores.Team;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -53,57 +48,19 @@ public record CourseRace(String course, OptionalInt errorsAtMost) {
 
     private static final Logger LOG = LogManager.getLogger("worlddriver.course");
 
-    private static final String TEAM = "course_race";
-
     /** The block events inside {@code plot}: those of the body racing on the copy of the course placed there. */
     public static Predicate<BlockEvent> inPlot(Plot plot) {
-        BlockPos a = plot.at(plot.min().getX(), plot.min().getY(), plot.min().getZ());
-        BlockPos b = plot.at(plot.max().getX(), plot.max().getY(), plot.max().getZ());
+        return inBox(
+                plot.at(plot.min().getX(), plot.min().getY(), plot.min().getZ()),
+                plot.at(plot.max().getX(), plot.max().getY(), plot.max().getZ()));
+    }
+
+    /**
+     * The block events in the box from {@code a} to {@code b}: those of the body racing on the copy of the course
+     * placed there.
+     */
+    public static Predicate<BlockEvent> inBox(BlockPos a, BlockPos b) {
         return e -> CourseTask.in(e.pos(), a, b);
-    }
-
-    /**
-     * The block events nearer {@code self} than {@code other} when they are read: two bodies racing on one terrain
-     * share the server's event ring, which names no player, and each breaks and places only within its reach. An event
-     * as near one as the other, as at the shared start, goes to {@code self} only with {@code selfTakesTies}, so the
-     * two predicates of a race never both claim it.
-     */
-    public static Predicate<BlockEvent> nearer(CourseBody self, CourseBody other, boolean selfTakesTies) {
-        return e -> {
-            Vec3 at = Vec3.atCenterOf(e.pos());
-            double mine = self.position().distanceToSqr(at);
-            double theirs = other.position().distanceToSqr(at);
-            return mine < theirs || (selfTakesTies && mine == theirs);
-        };
-    }
-
-    /**
-     * Put both bodies' players in one team that does not push, for the rest of the test: two bots on one terrain at
-     * once would otherwise shove each other off their lines.
-     */
-    public static void noPushing(Game game, CourseBody... bodies) {
-        List<String> names = new ArrayList<>();
-        for (CourseBody b : bodies) {
-            names.add(b.onServer(ServerPlayer::getScoreboardName));
-        }
-        game.afterTest(s -> {
-            Scoreboard board = s.getScoreboard();
-            PlayerTeam team = board.getPlayerTeam(TEAM);
-            if (team != null) {
-                board.removePlayerTeam(team);
-            }
-        });
-        game.runOnServer(s -> {
-            Scoreboard board = s.getScoreboard();
-            PlayerTeam team = board.getPlayerTeam(TEAM);
-            if (team == null) {
-                team = board.addPlayerTeam(TEAM);
-            }
-            team.setCollisionRule(Team.CollisionRule.NEVER);
-            for (String n : names) {
-                board.addPlayerToTeam(n, team);
-            }
-        });
     }
 
     /** Check one race: the server's run against the client's. Each part fails on its own. */

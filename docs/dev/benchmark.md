@@ -634,9 +634,11 @@ ever leaves blocks that a reset does not put back, restore that copy.
 
 Every course also runs as a StageWright test on the real client's player (`docs/dev/testing.md`), so a change that
 loses to the human shows up in the suite rather than in the next session at the keyboard. A built course's terrain,
-saved from the Lab world as a structure file under the testmod's `stagewright/courses/`, is placed in a plot; a course
-on natural terrain runs at its own positions in a scene that makes a new world from the course's seed
-(`wd.crossCountryCourse`, and `wd.combatCourses`, seed 5471 as the Lab world, for the caves).
+saved from the Lab world as a structure file under the testmod's `stagewright/courses/`, is placed in a plot.
+Cross-country's terrain is too large for a plot or a structure file: its box, from a world made from the course's seed
+with its water settled, is saved as a Sponge schematic (`stagewright/courses/cross-country.schem`, which WorldEdit
+opens) and placed at its own positions in the flat world of the scene `wd.crossCountry`. The cave courses run in a
+new world from the Lab world's seed, 5471 (`wd.combatCourses`).
 
 | Test class | Courses |
 |---|---|
@@ -652,14 +654,14 @@ cave waves of seeds 1 to 5, as `draw_wave` draws them) and judges their median.
 
 The race tests (`BuiltCourseRaceTest`, `CombatCourseRaceTest`, `TerrainCourseRaceTest`) run every course on two bodies
 at once: the client's bot, and a server bot driving a joined server player (`kit/CourseBody`). A built course is
-placed twice, in a plot for each bot; on cross-country both bots run the same terrain in a team that does not push.
+placed twice, in a plot for each bot; cross-country is placed twice too, a copy for each bot east of the one the
+client's own run uses.
 The cave cannot be copied, so there the two take turns: for each wave the cave is restored, the client runs, then the
 cave is restored and the server bot runs the same wave. The server bot passes when it finishes in no more than 1.15
 times the client's ticks with no more than two errors more (medians on the combat courses), both scored by
-`kit/CourseErrors`. Cross-country races in the scene `wd.crossCountryRace`, a copy of `wd.crossCountryCourse`.
-There the server bot's errors are held to the human's fewest instead of the client's: the two bots plan their own
-lines through the trees, and most of their bumps are scrapes along a trunk or a block face that one line takes and the
-other misses.
+`kit/CourseErrors`. On cross-country the server bot's errors are held to the human's fewest instead of the client's:
+the two bots plan their own lines through the trees, and most of their bumps are scrapes along a trunk or a block face
+that one line takes and the other misses.
 
 - **Settings**: this build's shipped defaults with the course's `botSettings` on top, not the test baseline.
 - **Clock**: server ticks from the order to the sample that sees the goal; the human's best seconds are counted at 20
