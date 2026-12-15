@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class SurvivalTest {
      * is room for the trigger, which reads the damage the wall deals.
      */
     private static final int SUFFOCATE_BUDGET = 60;
+
+    /** Ticks for water to run a dozen cells, at five a cell, down a staircase opened beside it. */
+    private static final int RIVER_FLOW_TICKS = 60;
 
     /** Real EscapeProcess climbs out of a 1-wide stone pit. */
     @Test
@@ -94,6 +98,48 @@ class SurvivalTest {
                     fp.getBlockY() <= target,
                     "the descent stopped at " + fp.blockPosition().toShortString() + ", above " + target);
             assertTrue(fp.getHealth() >= fp.getMaxHealth() - 1f, "the descent fell: health " + fp.getHealth());
+        });
+    }
+
+    /**
+     * A downward escape whose staircase heads for a river turns aside before it opens a cell beside the water, so the
+     * river does not pour down the staircase after it.
+     */
+    @Test
+    void serverDescentKeepsOutOfARiverBeside(Game game, @Plot.Centered @Plot.Size(24) Plot plot) {
+        Settings.pinUntimed(game).set("allowBreak", true).set(NAVIGATOR_DEBUG, false);
+        // Stone from -10 to 2, standing on 2; a river north of z=-4, its bed at -3 and its surface at 1.
+        plot.fill(-8, -10, -8, 8, 2, 8, Blocks.STONE);
+        plot.fill(-8, -2, -8, 8, 1, -4, Blocks.WATER);
+        plot.fill(-8, 2, -8, 8, 2, -4, Blocks.AIR);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 3, 0);
+        bot.give(Items.IRON_PICKAXE, 1);
+        int target = plot.at(0, -6, 0).getY();
+        game.runOnServer(s -> {
+            bot.escape(target);
+            bot.tickUntilIdle(3000);
+            ServerPlayer fp = bot.player();
+            assertFalse(bot.busy(), "the descent did not finish: y=" + fp.getY());
+            assertTrue(
+                    fp.getBlockY() <= target,
+                    "the descent stopped at " + fp.blockPosition().toShortString() + ", above " + target);
+        });
+        // The bot was stepped on its own; the world has to tick for an opened cell to fill.
+        game.ticks(RIVER_FLOW_TICKS);
+        game.runOnServer(s -> {
+            BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+            int flooded = 0;
+            for (int x = -8; x <= 8; x++) {
+                for (int y = -10; y <= 2; y++) {
+                    for (int z = -3; z <= 8; z++) {
+                        cell.set(plot.at(x, y, z));
+                        if (s.getLevel(plot.dimension()).getFluidState(cell).is(FluidTags.WATER)) {
+                            flooded++;
+                        }
+                    }
+                }
+            }
+            assertTrue(flooded == 0, "the river poured into " + flooded + " cells of the staircase");
         });
     }
 
