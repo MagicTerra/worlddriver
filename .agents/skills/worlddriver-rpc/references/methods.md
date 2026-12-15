@@ -142,7 +142,7 @@ Put on the best armour in every slot and, unless armour only, the best weapon in
 
 ### `mc.bot.escape`
 
-Carve a staircase up the dry walls of a pit or well and climb out, without pathfinding: the way out of a shaft goto cannot solve. A targetY below the feet carves a staircase down instead. Needs the allowBreak setting on and a solid wall that does not fall; fails when no direction can be carved.
+Carve a staircase up the dry walls of a pit or well and climb out, without pathfinding: the way out of a shaft goto cannot solve. A targetY below the feet carves a staircase down instead, never opening a cell with water above or beside it. Needs the allowBreak setting on and a solid wall that does not fall; fails when no direction can be carved.
 
 - Params: `EscapeParams` (may be omitted); reply: `EscapeResponse`
 - Effects: body_task, world_write; may wait

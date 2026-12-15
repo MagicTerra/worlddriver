@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sinks until there is, and only then holds jump. A swim that still makes no headway gives up its first step out of
   that cell rather than only its destination, so the escape leaves the cell some other way, or breaks the lid when
   there is no other way, instead of trying one destination after another behind the same blocked step.
+- **A staircase dug down does not open a cell against water.** The downward escape refused cells that were water, but
+  opened cells beside a river or under a lake bed, and the water ran down the staircase after the bot. A cell with
+  water above or beside it now counts as unsafe like a wet cell: the staircase turns another way, and fails naming the
+  water when no way down is dry.
 - **A mine does not dig below its band to reach a drop.** A mine picks its blocks and drops inside the band
   `mine.searchVerticalRadius` sets below where it began, but its walks were not held to it. The pickup offers stands
   under a drop, and at the bottom of the band, with a drop a level up beside it, the cheapest stand could be one below

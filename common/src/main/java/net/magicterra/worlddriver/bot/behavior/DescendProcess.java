@@ -32,12 +32,13 @@ import net.minecraft.world.level.Level;
  * notch ahead (transit head, transit feet, landing feet), verify the landing floor is solid and dry, step down one
  * block, repeat.
  *
- * <p>Safety per stride: every cell to be opened must be non-fluid, non-hazard and finitely breakable; the landing floor
- * must be solid, non-falling and non-hazard — otherwise the direction is rejected and another cardinal tried (rotating
- * keeps the shaft compact instead of walking off). When no sideways stride is safe, it falls back to digging its OWN
- * floor cell one block down (safe because the cell two below is verified solid first). A futility watchdog and a
- * cumulative-damage abort bound the worst case; every exit is reported through {@link BotState#escape} (the shared
- * vertical-move slot, so {@code await_process('escape')} works unchanged for both directions).
+ * <p>Safety per stride: every cell to be opened must be non-fluid, non-hazard, finitely breakable and with no water
+ * above or beside it, which would pour in and follow the bot down; the landing floor must be solid, non-falling and
+ * non-hazard — otherwise the direction is rejected and another cardinal tried (rotating keeps the shaft compact instead
+ * of walking off). When no sideways stride is safe, it falls back to digging its OWN floor cell one block down (safe
+ * because the cell two below is verified solid first). A futility watchdog and a cumulative-damage abort bound the
+ * worst case; every exit is reported through {@link BotState#escape} (the shared vertical-move slot, so
+ * {@code await_process('escape')} works unchanged for both directions).
  */
 public final class DescendProcess implements BotProcess {
 
@@ -200,7 +201,7 @@ public final class DescendProcess implements BotProcess {
     /**
      * A stair notch in direction d from foot F opens three cells — A = F+d+1 (transit head), B = F+d (transit feet /
      * standing head), C = F+d-1 (landing feet) — and lands on D = F+d-2 which must be a solid, non-falling, non-hazard
-     * floor. All opened cells must be dry, non-hazard and finitely breakable.
+     * floor. All opened cells must be dry with no water against them, non-hazard and finitely breakable.
      */
     private boolean strideSafe(WorldView w, Level lvl, BlockPos foot, Direction d) {
         return strideRefusal(w, lvl, foot, d) == null;
@@ -211,6 +212,9 @@ public final class DescendProcess implements BotProcess {
         BlockPos b = foot.relative(d);
         for (BlockPos cell : new BlockPos[] {b.above(), b, b.below()}) {
             String wet = wetOrHazard(w, cell, " at ");
+            if (wet == null) {
+                wet = waterAgainst(w, cell);
+            }
             if (wet != null) {
                 return wet;
             }
@@ -229,6 +233,21 @@ public final class DescendProcess implements BotProcess {
         return w.isHazard(cell) ? "a hazard" + where + cell.toShortString() : null;
     }
 
+    /**
+     * Water above or beside {@code cell}, named, or null: a cell opened against water fills the moment it is open, and
+     * the water then runs down the staircase after the bot.
+     */
+    private static String waterAgainst(WorldView w, BlockPos cell) {
+        for (Direction d :
+                new Direction[] {Direction.UP, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+            BlockPos next = cell.relative(d);
+            if (w.isWater(next)) {
+                return "water against " + cell.toShortString() + " from " + next.toShortString();
+            }
+        }
+        return null;
+    }
+
     /** The failure text naming what refused each way down from {@code foot}. */
     private static String noWayDown(WorldView w, Level lvl, BlockPos foot, String ownRefusal) {
         StringBuilder why = new StringBuilder();
@@ -245,6 +264,9 @@ public final class DescendProcess implements BotProcess {
     private static String ownColumnRefusal(WorldView w, Level lvl, BlockPos foot) {
         BlockPos below = foot.below();
         String wet = wetOrHazard(w, below, " at ");
+        if (wet == null) {
+            wet = waterAgainst(w, below);
+        }
         if (wet != null) {
             return wet;
         }
@@ -279,8 +301,8 @@ public final class DescendProcess implements BotProcess {
 
     /**
      * A cardinal to move one cell along the same level, keeping the current heading when it can, or null when none is
-     * safe: the two cells to open must be dry, harmless and breakable, the floor beside solid, and the cell not one
-     * this descent already stood on.
+     * safe: the two cells to open must be dry with no water against them, harmless and breakable, the floor beside
+     * solid, and the cell not one this descent already stood on.
      */
     private Direction levelMove(WorldView w, Level lvl, BlockPos foot) {
         List<Direction> order =
@@ -294,7 +316,10 @@ public final class DescendProcess implements BotProcess {
             BlockPos floor = b.below();
             boolean open = true;
             for (BlockPos cell : new BlockPos[] {b, b.above()}) {
-                if (w.isHazard(cell) || w.isWater(cell) || w.isSolid(cell) && Double.isInfinite(w.breakCost(cell))) {
+                if (w.isHazard(cell)
+                        || w.isWater(cell)
+                        || waterAgainst(w, cell) != null
+                        || w.isSolid(cell) && Double.isInfinite(w.breakCost(cell))) {
                     open = false;
                 }
             }
