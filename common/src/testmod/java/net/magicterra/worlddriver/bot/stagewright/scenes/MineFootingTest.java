@@ -12,7 +12,9 @@ import net.magicterra.worlddriver.api.methods.test.TestHarnessContracts.Baseline
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
@@ -20,8 +22,9 @@ import org.junit.jupiter.api.TestReporter;
 
 /**
  * A mine in bulk rock keeps its footing: it does not dig the block it stands on over a long drop or over lava, does not
- * follow the rock down past the band of where it began, and does not walk after a drop that fell below that band. Each
- * scene runs under the shipped settings, which a mine from a caller runs under.
+ * follow the rock down past the band of where it began, does not walk after a drop that fell below that band, and does
+ * not dig down below the band to reach a drop inside it. Each scene runs under the shipped settings, which a mine from
+ * a caller runs under.
  */
 @Scene("wd.scenes")
 class MineFootingTest {
@@ -130,6 +133,52 @@ class MineFootingTest {
         assertTrue(
                 watch.lowestFeet() >= startY - 3,
                 "the bot went " + (startY - watch.lowestFeet()) + " down after the drop: " + watch.ended());
+    }
+
+    /**
+     * A band of one, and a stick in a cell walled and roofed with bedrock three blocks from the mine's one block: the
+     * stands that reach the stick are under it, and the way to them runs below the band, so the sweep leaves the stick.
+     */
+    @Test
+    void mineDoesNotDigBelowItsBandToReachADrop(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 16, z = 8) Plot plot, TestReporter reporter) {
+        Settings.pin(game, Baseline.COMPILED, false).set("mine.searchVerticalRadius", 1);
+        plot.fill(-3, -6, -3, 7, -1, 3, Blocks.STONE);
+        plot.fill(3, 0, -1, 5, 1, 1, Blocks.BEDROCK);
+        plot.place(4, 0, 0, Blocks.AIR);
+        plot.place(1, 0, 0, Blocks.NETHERRACK);
+        SceneBot bot = SceneBot.spawn(game, plot, 0, 0, 0);
+        bot.give(Items.IRON_PICKAXE, 1);
+        BlockPos pocket = plot.at(4, 0, 0);
+        game.onServer(s -> bot.level()
+                .addFreshEntity(new ItemEntity(
+                        bot.level(),
+                        pocket.getX() + 0.5,
+                        pocket.getY(),
+                        pocket.getZ() + 0.5,
+                        new ItemStack(Items.STICK),
+                        0,
+                        0,
+                        0)));
+        int startY = plot.at(0, 0, 0).getY();
+        String id = game.onServer(s -> bot.mine(List.of(NETHERRACK), 1, 4).actionId());
+        Watch watch = watchMine(game, bot, id, 1200);
+        int dugBelowBand = game.onServer(s -> {
+            int dug = 0;
+            for (BlockPos cell : BlockPos.betweenClosed(plot.at(-3, -6, -3), plot.at(7, -2, 3))) {
+                if (!bot.level().getBlockState(cell).is(Blocks.STONE)) {
+                    dug++;
+                }
+            }
+            return dug;
+        });
+        reporter.publishEntry("lowestFeet", String.valueOf(watch.lowestFeet() - startY));
+        reporter.publishEntry("dugBelowBand", String.valueOf(dugBelowBand));
+        reporter.publishEntry("ending", String.valueOf(watch.ended()));
+        assertTrue(
+                watch.lowestFeet() >= startY - 1 && dugBelowBand == 0,
+                "the bot went " + (startY - watch.lowestFeet()) + " down and dug " + dugBelowBand
+                        + " block(s) below its band of one after the stick: " + watch.ended());
     }
 
     private static void assertKeepsFooting(Game game, Plot plot, TestReporter reporter, boolean lava) {
