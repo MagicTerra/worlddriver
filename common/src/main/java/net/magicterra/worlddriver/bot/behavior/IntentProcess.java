@@ -83,6 +83,12 @@ public final class IntentProcess implements BotProcess, Navigating {
 
     private int ticksSinceAnchorSolve; // rate limiter
 
+    /**
+     * The walk ended with no way past a hard entity leash, and the goto stands where it stopped until
+     * {@link #trackAnchor} sees the anchor move and starts the walk again.
+     */
+    private boolean waitingForAnchor;
+
     private String failure;
 
     /**
@@ -177,10 +183,24 @@ public final class IntentProcess implements BotProcess, Navigating {
         if (el != null) {
             trackAnchor(a, el);
         }
+        if (waitingForAnchor) {
+            return false;
+        }
         final Locomotor.Status s = navigator.tick(a, w);
         judgeSearch(body == null ? null : body.blockPosition());
         publishProgress(st, w, body);
         if (s == Locomotor.Status.MOVING) {
+            return false;
+        }
+        // An entity anchor is followed as it moves: a goal its leash keeps out of reach is out of reach only for now.
+        if (s != Locomotor.Status.REACHED && el != null && leashRefusedTheWay()) {
+            waitingForAnchor = true;
+            a.releaseControls();
+            LOG.info(
+                    "[IntentProcess] no way past the leash on {} at {}: waiting for it to move ({})",
+                    el.entity(),
+                    lastAnchor == null ? "?" : lastAnchor.toShortString(),
+                    navigator.result().reason());
             return false;
         }
         // A waypoint reached: on to the next goal. start resets the navigator's path and every
@@ -216,6 +236,15 @@ public final class IntentProcess implements BotProcess, Navigating {
         return true;
     }
 
+    /**
+     * Whether the hard leash refused cells to the search the walk last landed, and that search fell short: then a moved
+     * anchor can open a way the terrain alone did not close.
+     */
+    private boolean leashRefusedTheWay() {
+        PathFinder.Result res = navigator.inspect().tallies().lastResult;
+        return res != null && !res.goalReached() && res.prunedBy().containsKey(LeashHardRadius.class.getSimpleName());
+    }
+
     /** Re-solves the dynamic anchor of an entity leash, at most once per {@link #ANCHOR_RESOLVE_MIN_TICKS}. */
     private void trackAnchor(Body a, EntityLeash el) {
         ticksSinceAnchorSolve++;
@@ -236,6 +265,11 @@ public final class IntentProcess implements BotProcess, Navigating {
                             lastAnchor == null ? "first" : lastAnchor.toShortString());
                     lastAnchor = ab;
                     navigator.replan(profileWith(el, ab));
+                    if (waitingForAnchor) {
+                        waitingForAnchor = false;
+                        navigator.start(intent.targets().get(leg));
+                        navigator.passThrough = leg < intent.targets().size() - 1;
+                    }
                 }
             }
             // anchor==null → stale lastAnchor keeps governing; tolerated, not fatal.

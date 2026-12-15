@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A goto under a hard entity leash waits at the leash's edge for the entity to move.** A goal past the leash
+  ended the goto once the walk stopped short at the edge, though the leash follows an entity whose next move can
+  open the way. The goto now stands at the nearest point it reached and starts the walk again as soon as the entity
+  moves; a goal out of reach for any other reason still ends it.
 - **The short plans walked while a search runs keep to the route's hard conditions.** The straight runs over flat
   ground or open water that a goto walks until its search lands checked only the terrain: one walked a bot fifteen
   blocks out of an eight-block entity leash and onto the goal it was leashed away from. Each step of such a run now

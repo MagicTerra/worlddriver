@@ -301,7 +301,7 @@ Every condition about *how* to travel lives in one `route` object, which `goto` 
 | `parkour` | `false` removes gap-jumping moves. |
 | `risk` | A preset: `safe` keeps a berth around hostiles, prunes cells with three or more mobs nearby and charges extra for standing in a ranged mob's line of sight; `normal` is terrain danger only plus the mob berth when that setting is on; `bold` is terrain danger only. |
 | `yRange` | Stay within a height band, softly by weight or hard by pruning. |
-| `leash` | Stay near an `anchor`: `{kind: 'point', pos}`, `{kind: 'column', x, z}` measured horizontally, or `{kind: 'entity', entity}` followed as it moves. A column anchor with a radius of one or two pins a straight vertical shaft, which is the reliable way to dig to a depth; a bare `level` target drowns in sideways branches. |
+| `leash` | Stay near an `anchor`: `{kind: 'point', pos}`, `{kind: 'column', x, z}` measured horizontally, or `{kind: 'entity', entity}` followed as it moves; a goal a hard entity leash keeps out of reach does not end the goto, which waits at the nearest point it can reach until the entity moves. A column anchor with a radius of one or two pins a straight vertical shaft, which is the reliable way to dig to a depth; a bare `level` target drowns in sideways branches. |
 | `regions` | Boxes (`shape: 'box'`, `min`, `max`) or spheres (`shape: 'sphere'`, `center`, `radius`) to keep out of, either forbidden outright or charged a penalty. |
 | `mobs` | The berth around hostiles: radius, penalty, and a cluster rule. |
 | `sight` | Stay out of lines of sight, by observer kind (`of`) or by explicit ids, names or types (`observers`). Geometry only — no light or aggro rules. |
