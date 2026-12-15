@@ -228,13 +228,6 @@ debugger.
 `ClientThreatReflexTest.clientSkeletonHitsAPlayerWithoutAShield` saw fewer than half the arrows hit a player standing
 still in two of four runs at 20 ticks a second, and in none of eight at 200.
 
-### The netherrack mine sometimes digs below its band
-
-`MineFootingTest.mineInNetherrackStaysAboveTheCaveUnderIt` failed once at 20 ticks a second (the mine went nine down
-and dug three blocks below its eight-block band) and has passed forty runs since. The one way found to dig below the
-band is the drop pickup: `MineProcess.pickupGoal` offers feet cells down to two below the drop, and none of the mine's
-walks is held to the band.
-
 ### The pit run-away sometimes ends with two more solid cells than it started with
 
 **Unverified:** `StaircasePitTest.clientRunAwayInThePitWalksInsteadOfDigging` reported `dug -2` in full runs at 100 and

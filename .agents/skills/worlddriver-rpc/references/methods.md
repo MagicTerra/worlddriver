@@ -647,7 +647,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `autoDrownEscape` | `boolean` | `false` | ACTIVE-process drowning reflex (DrownEscapeChain, priority 500): underwater with air <= drownEscapeAirThreshold PREEMPTS the running process (mine/goto/...) and floats straight up — pure vertical, breaks a solid lid overhead when allowBreak is on — until air >= drownEscapeReleaseAir or the head surfaces and air recovers. Complements the idle-only autoFloatWhenDrowning (gap#76) |
 | `drownEscapeReleaseAir` | `number` | `280` | Air ticks at/above which DrownEscapeChain hands the channel back (wide hysteresis; values >300 clamp to vanilla max) |
 | `combatFrailThreshold` | `number` | `6.0` |  |
-| `mine.searchVerticalRadius` | integer 1–32 | `8` | Vertical band of mine scan. |
+| `mine.searchVerticalRadius` | integer 1–32 | `8` | How far up and down of where a mine began it looks for blocks; it never digs, walks or fetches a drop below that band. |
 | `healHpThreshold` | number 0–20 | `12.0` | HP at/below which autoHeal uses a healing item. |
 | `combatReach` | number 1–6 | `3.0` | Melee engage distance (blocks, centre-to-centre) |
 | `kiteDistance` | number 3–32 | `8.0` | Range a bow/crossbow fight keeps from its target. |
@@ -2534,7 +2534,7 @@ interface SettingValues {
     drownEscapeReleaseAir?: number;
     /** @default 6.0 */
     combatFrailThreshold?: number;
-    /** Vertical band of mine scan. @default 8 */
+    /** How far up and down of where a mine began it looks for blocks; it never digs, walks or fetches a drop below that band. @default 8 */
     'mine.searchVerticalRadius'?: number;
     /** HP at/below which autoHeal uses a healing item. @default 12.0 */
     healHpThreshold?: number;

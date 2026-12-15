@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A mine does not dig below its band to reach a drop.** A mine picks its blocks and drops inside the band
+  `mine.searchVerticalRadius` sets below where it began, but its walks were not held to it. The pickup offers stands
+  under a drop, and at the bottom of the band, with a drop a level up beside it, the cheapest stand could be one below
+  the band: the walk dug down to it, the drop fell into the hole, and the bot dug on after it, nine down in a band of
+  eight over a Nether cave. No walk of a mine now takes the feet below the band; a drop reachable only from below it is
+  left on the ground. A body that is already below the band still walks level or up.
 - **Lava a level below the feet does not set off the lava escape.** Flowing lava beside the floor the bot stands on
   counted as a front advancing on it, so the escape set off at the edge of every lava fall and at every shore above a
   lower lava lake, where a player would stand still. Lava never flows up, so it cannot reach a body standing over it;

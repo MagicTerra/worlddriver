@@ -13,7 +13,12 @@ import net.magicterra.worlddriver.api.schema.annotation.Wire;
  * starts from it; a key with no field of its own is optional and has none.
  */
 public record BehaviorSettings(
-        @Doc("Vertical band of mine scan.") @Wire("mine.searchVerticalRadius") @Default("8") @Range(min = 1, max = 32)
+        @Doc(
+                "How far up and down of where a mine began it looks for blocks; it never digs, walks or fetches a drop below"
+                        + " that band.")
+        @Wire("mine.searchVerticalRadius")
+        @Default("8")
+        @Range(min = 1, max = 32)
         int mineSearchVerticalRadius,
 
         @Doc("HP at/below which autoHeal uses a healing item.") @Default("12.0") @Range(min = 0, max = 20)

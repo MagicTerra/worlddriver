@@ -22,6 +22,7 @@ import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorSettings;
 import net.magicterra.worlddriver.bot.rules.Constraint;
 import net.magicterra.worlddriver.bot.rules.Goal;
+import net.magicterra.worlddriver.bot.rules.Move;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.rules.constraints.NoPlace;
 import net.magicterra.worlddriver.bot.world.LogWaiver;
@@ -452,12 +453,15 @@ public final class MineProcess implements BotProcess, Navigating {
      * under {@code walk}.
      */
     public MineProcess(List<String> ids, int qty, int radius, SearchProfile walk) {
+        List<Constraint> inBand = new ArrayList<>(walk.constraints());
+        inBand.add(new BandFloor());
+        SearchProfile walkInBand = new SearchProfile(walk.bias(), walk.capability(), inBand);
         this.navigator = new Navigator(
-                NavigatorSettings.named("mine").withSearchBudget(8_000, 400).withProfile(walk));
+                NavigatorSettings.named("mine").withSearchBudget(8_000, 400).withProfile(walkInBand));
         this.collectNavigator = new Navigator(NavigatorSettings.named("mine.collect")
                 .withSearchBudget(8_000, 400)
-                .withProfile(walk));
-        List<Constraint> noPlace = new ArrayList<>(walk.constraints());
+                .withProfile(walkInBand));
+        List<Constraint> noPlace = new ArrayList<>(inBand);
         noPlace.add(new NoPlace());
         SearchProfile walkNoPlace = new SearchProfile(walk.bias(), walk.capability(), noPlace);
         this.noPlaceNavigator = new Navigator(
@@ -2338,6 +2342,18 @@ public final class MineProcess implements BotProcess, Navigating {
     /** Whether {@code cell} lies below the band of where the mine began, where it neither digs nor fetches a drop. */
     private boolean belowBand(BlockPos cell) {
         return startAnchor != null && cell.getY() < startAnchor.getY() - BehaviorConfig.mineSearchVerticalRadius;
+    }
+
+    /**
+     * Keeps the mine's walks inside its band: no step lands the feet below it, though the pickup offers stands under a
+     * drop and one below the band can be the cheapest to dig to. A body already below the band may still walk level or
+     * up, so the walks never strand it there.
+     */
+    private final class BandFloor implements Constraint {
+        @Override
+        public boolean allows(BlockPos from, BlockPos to, Move.Edge edge, Goal goal, WorldView world) {
+            return !belowBand(to) || to.getY() >= from.getY();
+        }
     }
 
     private boolean besideMined(BlockPos bp) {
