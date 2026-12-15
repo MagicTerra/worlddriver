@@ -75,7 +75,7 @@ class NetherSlopeTest {
             Player player,
             @Plot.Size(x = BOX_X + 2, y = BOX_Y + 2, z = BOX_Z + 2) @Plot.In("minecraft:the_nether") Plot plot,
             TestReporter reporter) {
-        BlockPos shift = placeSealed(plot);
+        BlockPos shift = placeSealed(game, plot);
         BlockPos start = TUNNEL_END.offset(shift);
         ClientRig rig = ClientRig.adopt(game, client, player, Level.NETHER, start, 90f, Baseline.COMPILED);
         rig.sync(20);
@@ -107,7 +107,7 @@ class NetherSlopeTest {
             Player player,
             @Plot.Size(x = BOX_X + 2, y = BOX_Y + 2, z = BOX_Z + 2) @Plot.In("minecraft:the_nether") Plot plot,
             TestReporter reporter) {
-        BlockPos shift = placeSealed(plot);
+        BlockPos shift = placeSealed(game, plot);
         ClientRig rig =
                 ClientRig.adopt(game, client, player, Level.NETHER, STAIRS_TOP.offset(shift), 90f, Baseline.COMPILED);
         rig.sync(20);
@@ -132,8 +132,8 @@ class NetherSlopeTest {
     }
 
     /** Place the box one block in from every side of {@code plot}, wall it in netherrack, and answer the shift. */
-    private static BlockPos placeSealed(Plot plot) {
-        BlockPos shift = CourseTerrain.placeSaved(plot, "nether-slope", CORNER, 1, 1, 1);
+    private static BlockPos placeSealed(Game game, Plot plot) {
+        BlockPos shift = CourseTerrain.placeSaved(game, plot, "nether-slope", CORNER, 1, 1, 1);
         int top = BOX_Y + 1;
         plot.fill(0, 0, 0, BOX_X + 1, 0, BOX_Z + 1, Blocks.NETHERRACK);
         plot.fill(0, top, 0, BOX_X + 1, top, BOX_Z + 1, Blocks.NETHERRACK);

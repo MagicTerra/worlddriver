@@ -2,6 +2,8 @@ package net.magicterra.worlddriver.bot.stagewright.scenes;
 
 import static net.magicterra.worlddriver.api.methods.shared.Responses.SELF;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.magicterra.stagewright.test.Client;
@@ -20,6 +22,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.CourseTerrain;
 import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
@@ -87,7 +90,7 @@ class StaircasePitTest {
             Player player,
             @Plot.Size(x = 32 + 2 * MARGIN, y = 51, z = 38 + 2 * MARGIN) Plot plot,
             TestReporter reporter) {
-        BlockPos shift = CourseTerrain.placeSaved(plot, "staircase-pit", CORNER, MARGIN, 0, MARGIN);
+        BlockPos shift = CourseTerrain.placeSaved(game, plot, "staircase-pit", CORNER, MARGIN, 0, MARGIN);
         ClientRig rig =
                 ClientRig.adopt(game, client, player, Level.OVERWORLD, START.offset(shift), 90f, Baseline.COMPILED);
         rig.settings().set(Map.of("pathfinder.maxNodes", SEARCH_NODES, "pathfinder.maxMs", 30_000));
@@ -134,7 +137,7 @@ class StaircasePitTest {
             Player player,
             @Plot.Size(x = 41 + 2 * MARGIN, y = 51, z = 51 + 2 * MARGIN) Plot plot,
             TestReporter reporter) {
-        BlockPos shift = CourseTerrain.placeSaved(plot, "pit-runaway", PIT_FLOOR_CORNER, MARGIN, 0, MARGIN);
+        BlockPos shift = CourseTerrain.placeSaved(game, plot, "pit-runaway", PIT_FLOOR_CORNER, MARGIN, 0, MARGIN);
         BlockPos skeleton = SKELETON.offset(shift);
         BlockPos start = CORNERED.offset(shift);
         ClientRig rig = ClientRig.adopt(game, client, player, Level.OVERWORLD, start, 0f, Baseline.COMPILED);
@@ -145,36 +148,78 @@ class StaircasePitTest {
             return null;
         });
         rig.sync(20);
-        int solidBefore = solidCells(rig, plot);
+        BlockState[] before = boxStates(rig, plot);
         MoveContracts.RunAwayParams away = new MoveContracts.RunAwayParams(
                 SELF, Optional.of(Targets.pos(skeleton)), Optional.empty(), RUN_DISTANCE, false, 0);
         Calls.started("run from the skeleton", rig.tasks().runAway(away));
         ClientRig.End end = rig.awaitIdle(GET_AWAY_TICKS, null);
-        int dug = solidBefore - solidCells(rig, plot);
+        BlockState[] after = boxStates(rig, plot);
+        int dug = solidCount(before) - solidCount(after);
+        String changed = changes(before, after, plot);
         boolean away24 = rig.onServer(p -> p.blockPosition().distSqr(skeleton) >= RUN_DISTANCE * RUN_DISTANCE);
         reporter.publishEntry("pit.runaway.ticks", String.valueOf(end.ticks()));
         reporter.publishEntry("pit.runaway.dug", String.valueOf(dug));
+        reporter.publishEntry("pit.runaway.changed", changed);
         reporter.publishEntry("pit.runaway.end", rig.where());
-        game.check(dug == 0, "the bot dug " + dug + " blocks running away, ending " + rig.where());
+        game.check(
+                dug == 0,
+                "the bot dug " + dug + " blocks running away, ending " + rig.where() + "; cells changed: " + changed);
         game.check(
                 end.ended() && away24,
                 "the bot was not " + RUN_DISTANCE + " blocks away in " + GET_AWAY_TICKS + " ticks, ending "
                         + rig.where() + ": " + end.status());
     }
 
-    /** Solid cells in the copied box; a dig turns one into air, or into water flowing in. */
-    private static int solidCells(ClientRig rig, Plot plot) {
-        BlockPos low = plot.at(MARGIN, 0, MARGIN);
-        BlockPos high = plot.at(MARGIN + 40, 50, MARGIN + 50);
+    /** The copied box's block states, in {@link BlockPos#betweenClosed} order. */
+    private static BlockState[] boxStates(ClientRig rig, Plot plot) {
         return rig.onServer(p -> {
-            int solid = 0;
-            for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
-                BlockState state = p.level().getBlockState(cell);
-                if (!state.isAir() && state.getFluidState().isEmpty()) {
-                    solid++;
+            List<BlockState> states = new ArrayList<>();
+            for (BlockPos cell : BlockPos.betweenClosed(boxLow(plot), boxHigh(plot))) {
+                states.add(p.level().getBlockState(cell));
+            }
+            return states.toArray(BlockState[]::new);
+        });
+    }
+
+    /** Solid cells among {@code states}; a dig turns one into air, or into water flowing in. */
+    private static int solidCount(BlockState[] states) {
+        int solid = 0;
+        for (BlockState state : states) {
+            if (!state.isAir() && state.getFluidState().isEmpty()) {
+                solid++;
+            }
+        }
+        return solid;
+    }
+
+    /** The cells whose state differs between two snapshots, at most a dozen, from the box's minimum corner. */
+    private static String changes(BlockState[] before, BlockState[] after, Plot plot) {
+        BlockPos low = boxLow(plot);
+        List<String> changed = new ArrayList<>();
+        int count = 0;
+        int i = 0;
+        for (BlockPos cell : BlockPos.betweenClosed(low, boxHigh(plot))) {
+            if (before[i] != after[i]) {
+                count++;
+                if (changed.size() < 12) {
+                    changed.add(cell.subtract(low).toShortString() + " " + blockName(before[i]) + ">"
+                            + blockName(after[i]));
                 }
             }
-            return solid;
-        });
+            i++;
+        }
+        return count + " " + changed;
+    }
+
+    private static String blockName(BlockState state) {
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+    }
+
+    private static BlockPos boxLow(Plot plot) {
+        return plot.at(MARGIN, 0, MARGIN);
+    }
+
+    private static BlockPos boxHigh(Plot plot) {
+        return plot.at(MARGIN + 40, 50, MARGIN + 50);
     }
 }

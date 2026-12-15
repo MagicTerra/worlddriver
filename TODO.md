@@ -228,11 +228,6 @@ debugger.
 `ClientThreatReflexTest.clientSkeletonHitsAPlayerWithoutAShield` saw fewer than half the arrows hit a player standing
 still in two of four runs at 20 ticks a second, and in none of eight at 200.
 
-### The pit run-away sometimes ends with two more solid cells than it started with
-
-**Unverified:** `StaircasePitTest.clientRunAwayInThePitWalksInsteadOfDigging` reported `dug -2` in full runs at 100 and
-200 ticks a second, never when its class ran alone. Settle it by listing the cells that changed in a failing run.
-
 ### Every reflex is off by default
 
 The reflexes default off by design. A survival driver wants them on; arming them needs a

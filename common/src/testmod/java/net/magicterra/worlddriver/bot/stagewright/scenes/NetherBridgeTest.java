@@ -143,7 +143,7 @@ class NetherBridgeTest {
             Player player,
             @Plot.Size(x = BOX_X + 2, y = BOX_Y + 2, z = BOX_Z + 2) @Plot.In("minecraft:the_nether") Plot plot,
             TestReporter reporter) {
-        BlockPos shift = placeSealed(plot, List.of(PIT_CLIMB, CAUSEWAY));
+        BlockPos shift = placeSealed(game, plot, List.of(PIT_CLIMB, CAUSEWAY));
         ClientRig rig =
                 ClientRig.adopt(game, client, player, Level.NETHER, START.offset(shift), -90f, Baseline.COMPILED);
         rig.settings().set("buildBlockWhitelist", BUILD_BLOCKS);
@@ -219,7 +219,7 @@ class NetherBridgeTest {
             Player player,
             @Plot.Size(x = BOX_X + 2, y = BOX_Y + 2, z = BOX_Z + 2) @Plot.In("minecraft:the_nether") Plot plot,
             TestReporter reporter) {
-        BlockPos shift = placeSealed(plot, List.<int[][]>of());
+        BlockPos shift = placeSealed(game, plot, List.<int[][]>of());
         ClientRig rig =
                 ClientRig.adopt(game, client, player, Level.NETHER, TOWER_TOP.offset(shift), 0f, Baseline.COMPILED);
         rig.settings().set("buildBlockWhitelist", BUILD_BLOCKS);
@@ -270,8 +270,8 @@ class NetherBridgeTest {
      * Place the box one block in from every side of {@code plot} with {@code cleared} back to air, wall it in
      * netherrack, and answer the shift.
      */
-    private static BlockPos placeSealed(Plot plot, List<int[][]> cleared) {
-        BlockPos shift = CourseTerrain.placeSaved(plot, "nether-bridge", CORNER, 1, 1, 1);
+    private static BlockPos placeSealed(Game game, Plot plot, List<int[][]> cleared) {
+        BlockPos shift = CourseTerrain.placeSaved(game, plot, "nether-bridge", CORNER, 1, 1, 1);
         BlockPos origin = plot.at(0, 0, 0);
         for (int[][] blocks : cleared) {
             for (int[] placed : blocks) {
@@ -288,6 +288,8 @@ class NetherBridgeTest {
         plot.fill(BOX_X + 1, 1, 0, BOX_X + 1, top, BOX_Z + 1, Blocks.NETHERRACK);
         plot.fill(1, 1, 0, BOX_X, top, 0, Blocks.NETHERRACK);
         plot.fill(1, 1, BOX_Z + 1, BOX_X, top, BOX_Z + 1, Blocks.NETHERRACK);
+        // A cell cleared back to air can free the gravel above it.
+        CourseTerrain.settle(game, plot);
         return shift;
     }
 }

@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both corners fell out of the world; on top of a tower built over a pit the bot jumped for a block diagonally above,
   fell short, and died in the fall. Both corners dropping further than `pathfinderMaxDryFall` now refuse the step,
   and the route places a block and steps up straight instead.
+- **A scene placing terrain copied from a save waits for it to come to rest.** World generation leaves gravel hanging
+  over caves, and a save keeps it there; placed in a scene, each block gets its update, and that gravel falls, landing
+  about twenty ticks later from eight blocks up. The pit run-away scene counted the terrain's solid cells as the run
+  began, a tick before two such blocks landed in some runs, and reported the bot as having dug minus two. Placing a
+  saved terrain now ticks until nothing in the plot has fallen for five ticks, and the pit scene names the cells that
+  changed when its count does.
 
 ## 2026-12-15
 

@@ -83,7 +83,7 @@ class LavaLedgeTest {
             Player player,
             @Plot.Size(x = BOX_X + 2, y = BOX_Y + 2, z = BOX_Z + 2) @Plot.In("minecraft:the_nether") Plot plot,
             TestReporter reporter) {
-        BlockPos shift = placeSealed(plot);
+        BlockPos shift = placeSealed(game, plot);
         BlockPos source = SOURCE.offset(shift);
         BlockPos target = TARGET.offset(shift);
         ClientRig rig =
@@ -129,8 +129,8 @@ class LavaLedgeTest {
     }
 
     /** Place the box one block in from every side of {@code plot}, wall it in netherrack, and answer the shift. */
-    private static BlockPos placeSealed(Plot plot) {
-        BlockPos shift = CourseTerrain.placeSaved(plot, "lava-ledge", CORNER, 1, 1, 1);
+    private static BlockPos placeSealed(Game game, Plot plot) {
+        BlockPos shift = CourseTerrain.placeSaved(game, plot, "lava-ledge", CORNER, 1, 1, 1);
         int top = BOX_Y + 1;
         plot.fill(0, 0, 0, BOX_X + 1, 0, BOX_Z + 1, Blocks.NETHERRACK);
         plot.fill(0, top, 0, BOX_X + 1, top, BOX_Z + 1, Blocks.NETHERRACK);
