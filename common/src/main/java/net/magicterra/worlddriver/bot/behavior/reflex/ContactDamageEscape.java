@@ -116,6 +116,7 @@ public final class ContactDamageEscape {
             // (magma floor): away-vector is degenerate — pick a clear cardinal.
             Direction d = BotUtil.stepAwayCardinal(
                     p.blockPosition(),
+                    lastHazard,
                     c -> isContactHazard(level, c),
                     c -> passable(level, c),
                     SurvivalMath.survivableFall(p.getHealth()));

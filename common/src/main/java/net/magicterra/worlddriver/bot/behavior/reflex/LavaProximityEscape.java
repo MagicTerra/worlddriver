@@ -6,7 +6,9 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Queue;
+import net.magicterra.worlddriver.bot.control.NavigatorGeometry;
 import net.magicterra.worlddriver.bot.world.SurvivalMath;
+import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.BehaviorConfig;
 import net.magicterra.worlddriver.game.body.Body;
 import net.magicterra.worlddriver.game.body.BotUtil;
@@ -38,9 +40,10 @@ import net.minecraft.world.phys.Vec3;
  * not a movement chain. Trigger: the bot is IN lava, or a FLOWING (non-source) lava cell sits in the foot
  * 8-neighbourhood (or one below it — the front eats the floor first). Static source pools do NOT trigger: mining beside
  * a calm lava lake is normal iron- country work and the planner already prices it. Drive: face directly away from the
- * nearest triggering cell and hold forward (jump on collision), preferring a hazard-free cardinal when the away-vector
- * is degenerate or itself blocked; linger a few ticks past the last sighting, hard-capped per episode so a fully-ringed
- * bot hands the channel back to the planner.
+ * nearest triggering cell and hold forward (jump on collision), preferring a hazard-free cardinal that leads farther
+ * from the lava when the away-vector is degenerate or itself blocked; beside a lethal drop, sneak and never jump, as
+ * the navigator's footing guard does; linger a few ticks past the last sighting, hard-capped per episode so a
+ * fully-ringed bot hands the channel back to the planner.
  *
  * <p>Leaving lava does not put a bot out: it burns for fifteen seconds more, and walking further from the lava does
  * nothing about that. So once clear, a bot still alight with water within {@link BehaviorConfig#lavaEscapeWaterRadius}
@@ -83,7 +86,7 @@ public final class LavaProximityEscape {
      *
      * @return true if it drove the escape this tick (keys are ours)
      */
-    public boolean tick(Body body) {
+    public boolean tick(Body body, WorldView world) {
         // Everything read and set here is a LivingEntity's, so a mob walks away from lava too.
         LivingEntity p = body.entity();
         if (!BehaviorConfig.lavaProximityEscape) {
@@ -150,14 +153,14 @@ public final class LavaProximityEscape {
         if (threat != null) {
             lastLava = threat;
         }
-        return walkAway(body, level, p);
+        return walkAway(body, world, level, p, hot);
     }
 
     /**
      * Face directly away from the last sighted lava cell and hold forward, or hold still where no side is safe to step
      * to; always holds the keys, so always true.
      */
-    private boolean walkAway(Body body, Level level, LivingEntity p) {
+    private boolean walkAway(Body body, WorldView world, Level level, LivingEntity p, boolean hot) {
         Vec3 me = p.position();
         if (p.isInLava()) {
             // In a lake every cardinal is lava, and the away-vector from the bot's own cell is no direction at all:
@@ -184,6 +187,7 @@ public final class LavaProximityEscape {
         // walked off a ledge into the pool below — trading a front for a
         // fall): fall back to a clear cardinal, which prefers floors.
         BlockPos awayCell = BlockPos.containing(me.x + Math.signum(dx), me.y, me.z + Math.signum(dz));
+        boolean descending = false;
         boolean badVector = Math.hypot(dx, dz) < 0.35
                 || isLava(level, awayCell)
                 || isLava(level, awayCell.below())
@@ -201,11 +205,14 @@ public final class LavaProximityEscape {
             boolean onFloor = stand != null && !level.getBlockState(stand).blocksMotion();
             if (step == null || onFloor && !stand.equals(stepFrom)) {
                 stepFrom = onFloor ? stand : null;
+                // A drop is worth its fall only while the lava is beside the feet: once out of its reach the walk on
+                // keeps to floors, since the drop away from a lava fall is as often the pit it pours into.
                 step = BotUtil.stepAwayCardinal(
                         onFloor ? stand : p.blockPosition(),
+                        lastLava,
                         c -> isLava(level, c),
                         c -> !level.getBlockState(c).blocksMotion(),
-                        SurvivalMath.survivableFall(p.getHealth()));
+                        hot ? SurvivalMath.survivableFall(p.getHealth()) : 0);
             }
             Direction d = step;
             if (d == null) {
@@ -218,6 +225,8 @@ public final class LavaProximityEscape {
             }
             dx = d.getStepX();
             dz = d.getStepZ();
+            BlockPos from = stepFrom != null ? stepFrom : p.blockPosition();
+            descending = !level.getBlockState(from.relative(d).below()).blocksMotion();
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         p.setYRot(yaw);
@@ -230,7 +239,15 @@ public final class LavaProximityEscape {
         // player at all; on commandForward it was discarded whenever the Navigator commanded a move.
         // Either way the reflex was inert precisely on the occasion it was built for.
         body.commandMove(0f, 1f);
-        body.commandJump(p.horizontalCollision || p.isInLava());
+        // The navigator's footing guard: beside a drop the body does not survive, sneaking keeps it on the floor it
+        // walks along, and a jump off a wall it scrapes clears the edge. A step chosen down a survivable drop still
+        // goes.
+        boolean ledge = NavigatorGeometry.lethalDropAdjacent(world, p, p.blockPosition());
+        if (ledge) {
+            p.setSprinting(false);
+        }
+        body.commandSneak(ledge && !descending);
+        body.commandJump(!ledge && p.horizontalCollision || p.isInLava());
         return true;
     }
 

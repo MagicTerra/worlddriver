@@ -280,6 +280,10 @@ public final class BotUtil {
      * hazardous drop is refused, since the first open side of a stair beside a lava fall was the shaft down into it.
      * Null when every cardinal is refused — the caller decides what a fully ringed bot does.
      *
+     * <p>A side that does not take the feet farther from {@code awayFrom}, measured horizontally, is refused too, so an
+     * escape that asks again from each floor it reaches does not answer with the way back; null when there is no hazard
+     * cell to move away from.
+     *
      * <p>Both escape reflexes ask this, each from its own copy until now. The copies had already drifted once, in the
      * clause that matters most: {@code hazard(f.below())} was in {@code LavaProximityEscape}'s copy from the day it was
      * written and missing from {@code ContactDamageEscape}'s — and that copy's ONLY caller is the branch whose own
@@ -300,11 +304,14 @@ public final class BotUtil {
      * so the drift above went unnoticed by every gate.
      */
     public static Direction stepAwayCardinal(
-            BlockPos foot, Predicate<BlockPos> hazard, Predicate<BlockPos> open, int maxDrop) {
+            BlockPos foot, BlockPos awayFrom, Predicate<BlockPos> hazard, Predicate<BlockPos> open, int maxDrop) {
         Direction shallowest = null;
         int shallowestDrop = Integer.MAX_VALUE;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos f = foot.relative(d);
+            if (awayFrom != null && flatDistanceSquared(f, awayFrom) <= flatDistanceSquared(foot, awayFrom)) {
+                continue;
+            }
             if (hazard.test(f) || hazard.test(f.above()) || hazard.test(f.below())) {
                 continue;
             }
@@ -321,6 +328,12 @@ public final class BotUtil {
             }
         }
         return shallowest;
+    }
+
+    private static int flatDistanceSquared(BlockPos a, BlockPos b) {
+        int x = a.getX() - b.getX();
+        int z = a.getZ() - b.getZ();
+        return x * x + z * z;
     }
 
     /**

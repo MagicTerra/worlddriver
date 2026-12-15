@@ -442,7 +442,7 @@ public final class BotBrain {
         // the feet means the front arrives within ~1.5s — walk away NOW. The
         // path brakes prevent walking/falling INTO the flow; this one prevents
         // dying in place while the planner deliberates.
-        reflexDrove |= lavaEscape.tick(body);
+        reflexDrove |= lavaEscape.tick(body, world);
         // A body holds its last press until released, and the idle release clears only presses the gate heard of:
         // without this a bot with no task walked on along the escape's last heading after the escape handed back.
         if (reflexDrove) {

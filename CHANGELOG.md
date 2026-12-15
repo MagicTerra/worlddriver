@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **The lava escape walks away from the lava and stays on the ledge it walks along.** With no floor straight away
+  from the lava, the escape steps to a side and picks again from each floor it reaches. The pick did not know where
+  the lava was, so from the second floor it took the first side with a floor under it, back toward the lava, and walked
+  to and fro beside it; at the end of a cobblestone bridge in the Nether, a scrape against a block overhead set off the
+  escape's jump, which carried the bot over the edge into a lava pit, where it burned to death. A side is now taken
+  only when it leads farther from the lava. Beside a drop the body does not survive, the escape sneaks and does not
+  jump, as the walk's own footing guard does, unless the side it chose is a survivable drop down; and once the lava is
+  no longer beside the feet, the walk on past it keeps to floors rather than jumping a survivable drop.
 - **A climb out of the water does not dig beside a notch already open.** When a bank holds a floating bot, the
   climb-out digs a step toward the nearest place it can stand, and it looked for that place from the bot's feet. At the
   top of a bob the feet clear the water, and from the cell above the surface the notch the route had already dug at the
