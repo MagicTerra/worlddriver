@@ -523,14 +523,41 @@ public final class AimPhase {
      * 1545,72,-159 drove 162° with the node at 141° and slid along a raised bank for 10 ticks. The node, not the
      * tangent: at a cliff foot the tangent sat on the next leg and drove the bot away from its stepDown for 4 s. Only
      * where nothing in the window rises: before a riser the line always meets it, and swapping the trend for the node
-     * there cost 2-8 s per run on the cross-country course's cliff.
+     * there cost 2-8 s per run on the cross-country course's cliff. Room means floor as well as no wall: a nether
+     * bridge one block wide, its route turning north at the far end, had the trend walk the body off its side.
      */
     private static float trendWithRoom(WorldView world, LivingEntity p, BlockPos foot, BlockPos wp, float centroidYaw) {
-        if (!ControlConfig.navigatorTrendNeedsRoom || headingClear(world, p, foot, centroidYaw)) {
+        if (!ControlConfig.navigatorTrendNeedsRoom || headingRoom(world, p, foot, centroidYaw)) {
             return centroidYaw;
         }
         float nodeYaw = (float) Math.toDegrees(Math.atan2(-(wp.getX() + 0.5 - p.getX()), wp.getZ() + 0.5 - p.getZ()));
-        return headingClear(world, p, foot, nodeYaw) ? nodeYaw : centroidYaw;
+        return headingRoom(world, p, foot, nodeYaw) ? nodeYaw : centroidYaw;
+    }
+
+    private static boolean headingRoom(WorldView world, LivingEntity p, BlockPos foot, float yaw) {
+        return headingClear(world, p, foot, yaw) && headingFloored(world, p, foot, yaw);
+    }
+
+    /**
+     * Whether the body's centre, carried {@link #HEADING_CLEAR_DIST} along {@code yaw} at the foot's level, stays over
+     * a floor no more than a step down, or over water. A deeper gap under the centre is one the body walks off.
+     */
+    private static boolean headingFloored(WorldView world, LivingEntity p, BlockPos foot, float yaw) {
+        double ux = -Math.sin(Math.toRadians(yaw));
+        double uz = Math.cos(Math.toRadians(yaw));
+        for (double d = 0.25; d <= HEADING_CLEAR_DIST; d += 0.25) {
+            BlockPos c = BlockPos.containing(p.getX() + ux * d, foot.getY(), p.getZ() + uz * d);
+            boolean floored = !world.isPassable(c)
+                    || world.isWater(c)
+                    || world.isClimbable(c)
+                    || world.isSolid(c.below())
+                    || world.isWater(c.below())
+                    || world.isSolid(c.below(2));
+            if (!floored) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

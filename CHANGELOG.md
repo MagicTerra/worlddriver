@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-16
+
+- **A bot walking a strip one block wide stays on it where the route turns.** On a flat walk the bot heads for the
+  average of the next dozen waypoints, so it bends early at a turn, and that heading had to clear only walls. On a
+  Nether bridge one block wide whose route turned at the far end, the bend took the body over the bridge's side, and
+  it fell seventeen blocks into the pit below. The heading toward that average must now keep floor under the body for
+  two blocks, no more than a step down or over water, as well; where it does not, the bot heads for the waypoint itself.
+
 ## 2026-12-15
 
 - **A drowning bot under a lid sinks clear of it before it swims for open water.** The drowning escape swims a bot
