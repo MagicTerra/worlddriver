@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **The short plans walked while a search runs keep to the route's hard conditions.** The straight runs over flat
+  ground or open water that a goto walks until its search lands checked only the terrain: one walked a bot fifteen
+  blocks out of an eight-block entity leash and onto the goal it was leashed away from. Each step of such a run now
+  passes the route's conditions, a leash, forbidden regions or no water, as a step of the search would.
 - **A goto whose search tried every cell it could reach walks only to somewhere nearer the goal.** When a search
   runs out of cells without reaching the goal, the planner falls back to escapes that walk the body somewhere new,
   so that the next search sees terrain this one could not. A search that loaded every cell around it and still ran

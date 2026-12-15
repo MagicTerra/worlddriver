@@ -13,6 +13,7 @@ import java.util.List;
 import net.magicterra.worlddriver.bot.control.Navigator;
 import net.magicterra.worlddriver.bot.control.NavigatorFinders;
 import net.magicterra.worlddriver.bot.planning.PathFinder;
+import net.magicterra.worlddriver.bot.rules.Constraint;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.Move;
 import net.magicterra.worlddriver.bot.world.WorldView;
@@ -109,7 +110,8 @@ final class RouteStubs {
                 : isOpenSurfaceWater(world, foot.above())
                         ? foot.above()
                         : isOpenSurfaceWater(world, foot.below()) ? foot.below() : foot;
-        List<BlockPos> path = march(surface, goal, n -> isOpenSurfaceWater(world, n));
+        List<BlockPos> path = march(
+                surface, goal, (from, to) -> isOpenSurfaceWater(world, to) && routeAllows(nav, from, to, goal, world));
         if (path.isEmpty()) {
             return false;
         }
@@ -140,7 +142,8 @@ final class RouteStubs {
         if (world.isWater(foot)) {
             return false; // water is waterBeeline's job
         }
-        List<BlockPos> path = march(foot, goal, n -> isDryWalkable(world, n));
+        List<BlockPos> path =
+                march(foot, goal, (from, to) -> isDryWalkable(world, to) && routeAllows(nav, from, to, goal, world));
         if (path.isEmpty()) {
             return false;
         }
@@ -153,10 +156,27 @@ final class RouteStubs {
     }
 
     /**
-     * Greedy same-level march from {@code from} toward {@code goal} over cells {@code ok} accepts; an empty list when
+     * Whether the route's hard conditions let a step go from {@code from} to {@code to}, as the search's would. A stub
+     * skips the search, not the route: a land march toward a goal past a hard leash walked a bot fifteen blocks out of
+     * an eight-block leash and onto the goal.
+     */
+    private static boolean routeAllows(Navigator nav, BlockPos from, BlockPos to, Goal goal, WorldView world) {
+        boolean diagonal = from.getX() != to.getX() && from.getZ() != to.getZ();
+        Move.Edge step = new Move.Edge(to, diagonal ? 14 : 10, List.of(), List.of(), diagonal ? "diag" : "walk");
+        for (Constraint c : nav.profile.constraints()) {
+            if (!c.allows(from, to, step, goal, world)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Greedy same-level march from {@code from} toward {@code goal} over steps {@code ok} accepts; an empty list when
      * it is too short to be worth a stub.
      */
-    private static List<BlockPos> march(BlockPos from, Goal goal, java.util.function.Predicate<BlockPos> ok) {
+    private static List<BlockPos> march(
+            BlockPos from, Goal goal, java.util.function.BiPredicate<BlockPos, BlockPos> ok) {
         List<BlockPos> path = new ArrayList<>();
         path.add(from);
         BlockPos cur = from;
@@ -170,7 +190,7 @@ final class RouteStubs {
                         continue;
                     }
                     BlockPos n = cur.offset(dx, 0, dz);
-                    if (!ok.test(n)) {
+                    if (!ok.test(cur, n)) {
                         continue;
                     }
                     double e = goal.estimate(n);
