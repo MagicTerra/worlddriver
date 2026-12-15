@@ -208,8 +208,11 @@ class NetherBridgeTest {
 
     private static final int TOWER_TICKS = 600;
 
-    /** A fall past this many blocks hurts. */
-    private static final float HARMLESS_FALL = 3f;
+    /**
+     * The deepest drop a route plans, four blocks, with a jump's rise on top. The way down to the goal plans such a
+     * drop; the run's missed jump off the tower fell thirteen.
+     */
+    private static final float DEEPEST_PLANNED_FALL = 5.5f;
 
     /** On top of a tower with one block left in the hand and more in the pack, the bot stepped off into the void. */
     @Test
@@ -261,9 +264,9 @@ class NetherBridgeTest {
         reporter.publishEntry("tower.health", String.valueOf(health));
         reporter.publishEntry("tower.end", rig.where() + " " + end.status().lastProcessEnd());
         game.check(
-                longestFall[0] <= HARMLESS_FALL,
-                "the bot fell " + String.format("%.2f", longestFall[0]) + " blocks, at " + health + " health, ending "
-                        + rig.where());
+                longestFall[0] <= DEEPEST_PLANNED_FALL,
+                "the bot fell " + String.format("%.2f", longestFall[0]) + " blocks, more than a planned drop, at "
+                        + health + " health, ending " + rig.where());
     }
 
     /**

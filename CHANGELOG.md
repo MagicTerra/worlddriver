@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   began, a tick before two such blocks landed in some runs, and reported the bot as having dug minus two. Placing a
   saved terrain now ticks until nothing in the plot has fallen for five ticks, and the pit scene names the cells that
   changed when its count does.
+- **The tower-top scene lets the route down take a planned drop.** It failed any fall past three blocks, but the way
+  from the tower to the goal plans a four-block drop, which a run that got that far took. It now fails a fall deeper
+  than a planned drop, which the missed jump it was written for, thirteen blocks, still is.
 
 ## 2026-12-15
 
