@@ -1,5 +1,7 @@
 package net.magicterra.worlddriver.bot.control;
 
+import java.util.HashSet;
+import java.util.Set;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -90,7 +92,8 @@ public final class BodyForecast {
     /**
      * The lava or fire cell the box comes within {@code margin} of when this tick holds the push and every later tick
      * of {@code ticks} pushes against the motion; null when the body stops short of every one. A push this answers null
-     * for is safe to give: whatever the next tick finds, it can still brake in time.
+     * for is safe to give: whatever the next tick finds, it can still brake in time. A cell the box is in already is
+     * not met: the body cannot stop short of it, and braking for it would only hold the body where it burns.
      */
     @Nullable
     public static BlockPos hazardBeforeStopping(WorldView w, Motion m, int ticks, double margin) {
@@ -108,6 +111,12 @@ public final class BodyForecast {
         double vz = m.velocity().z;
         boolean ground = m.onGround();
         double airPush = m.sprinting() ? AIR_PUSH_SPRINTING : AIR_PUSH;
+        Set<BlockPos> inAlready = new HashSet<>();
+        BlockPos in = firstCell(w, x - half, y, z - half, half, m.height(), true, inAlready);
+        while (in != null) {
+            inAlready.add(in);
+            in = firstCell(w, x - half, y, z - half, half, m.height(), true, inAlready);
+        }
         for (int tick = 0; tick < ticks; tick++) {
             double push = (ground ? m.groundSpeed() : airPush) * INPUT_SCALE;
             double pushX = m.pushX();
@@ -123,7 +132,7 @@ public final class BodyForecast {
             vz += pushZ * push;
             // Friction is the block under the body at the start of the tick, as vanilla reads it.
             final double friction = ground ? GROUND_FRICTION : AIR_FRICTION;
-            if (firstCell(w, x - half, y + vy, z - half, half, m.height(), false) != null) {
+            if (firstCell(w, x - half, y + vy, z - half, half, m.height(), false, Set.of()) != null) {
                 ground = vy < 0;
                 if (ground && holdPush && tick > 0) {
                     return null;
@@ -133,17 +142,18 @@ public final class BodyForecast {
                 y += vy;
                 ground = false;
             }
-            if (firstCell(w, x + vx - half, y, z - half, half, m.height(), false) != null) {
+            if (firstCell(w, x + vx - half, y, z - half, half, m.height(), false, Set.of()) != null) {
                 vx = 0;
             } else {
                 x += vx;
             }
-            if (firstCell(w, x - half, y, z + vz - half, half, m.height(), false) != null) {
+            if (firstCell(w, x - half, y, z + vz - half, half, m.height(), false, Set.of()) != null) {
                 vz = 0;
             } else {
                 z += vz;
             }
-            BlockPos met = firstCell(w, x - half - margin, y, z - half - margin, half + margin, m.height(), true);
+            BlockPos met =
+                    firstCell(w, x - half - margin, y, z - half - margin, half + margin, m.height(), true, inAlready);
             if (met != null) {
                 return met;
             }
@@ -156,16 +166,23 @@ public final class BodyForecast {
 
     /**
      * The first cell the box from these corners overlaps that is solid, or with {@code hazard} that is lava or fire a
-     * body can be in; null when there is none.
+     * body can be in and is not in {@code skip}; null when there is none.
      */
     @Nullable
     private static BlockPos firstCell(
-            WorldView w, double minX, double minY, double minZ, double half, double height, boolean hazard) {
+            WorldView w,
+            double minX,
+            double minY,
+            double minZ,
+            double half,
+            double height,
+            boolean hazard,
+            Set<BlockPos> skip) {
         for (int bx = Mth.floor(minX); bx <= Mth.floor(minX + 2 * half); bx++) {
             for (int by = Mth.floor(minY + INSET); by <= Mth.floor(minY + height - INSET); by++) {
                 for (int bz = Mth.floor(minZ); bz <= Mth.floor(minZ + 2 * half); bz++) {
                     BlockPos c = new BlockPos(bx, by, bz);
-                    if (hazard ? w.isBurning(c) && !w.isSolid(c) : w.isSolid(c)) {
+                    if (hazard ? w.isBurning(c) && !w.isSolid(c) && !skip.contains(c) : w.isSolid(c)) {
                         return c;
                     }
                 }

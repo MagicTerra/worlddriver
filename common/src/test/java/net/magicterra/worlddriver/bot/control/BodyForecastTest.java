@@ -162,4 +162,30 @@ class BodyForecastTest {
         assertEquals(new BlockPos(1, 21, -22), BodyForecast.hazardBeforeStopping(deepDescentCorner(), m, 12, 0.05));
         assertNull(BodyForecast.hazardBeforeStopping(deepDescentCorner(), m.pushing(0.0, -1.0), 12, 0.05));
     }
+
+    /** A floor at y 20 across x -3..3, z -1..1, with fire on it at {@code fireX}, 21, 0 for each x given. */
+    private static CharView fireOnTheFloorAt(int... fireX) {
+        CharView w = new CharView();
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -1; z <= 1; z++) {
+                w.set(x, 20, z, 'S');
+            }
+        }
+        for (int x : fireX) {
+            w.set(x, 21, 0, 'L');
+        }
+        return w;
+    }
+
+    @Test
+    void aBodyStandingInAFireIsNotHeldInItByTheFireItIsIn() {
+        BodyForecast.Motion m = forward(new Vec3(0.5, 21.0, 0.5), new Vec3(0.0, -0.078, 0.0), 90f, false);
+        assertNull(BodyForecast.hazardBeforeStopping(fireOnTheFloorAt(0), m, 12, 0.05));
+    }
+
+    @Test
+    void aBodyStandingInAFireStillStopsShortOfTheNextFire() {
+        BodyForecast.Motion m = forward(new Vec3(0.4, 21.0, 0.5), new Vec3(-0.1, -0.078, 0.0), 90f, false);
+        assertEquals(new BlockPos(-1, 21, 0), BodyForecast.hazardBeforeStopping(fireOnTheFloorAt(0, -1), m, 12, 0.05));
+    }
 }

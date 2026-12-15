@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A walk is not held in the fire or lava its body already stands in.** Each tick the walk's push is kept to one
+  the body can still stop from short of lava or fire, and the fire the body stood in counted as one ahead of it: a body
+  standing still in the middle of the cell was given no push at all, and a moving one was braked. Only the recovery's
+  hops still moved it, and they landed back in the cell; a bot in a nether doorway hopped in a fire for twenty-seven
+  seconds and burned to death. A cell the body is in already is no longer one to stop short of.
 - **A ready swing at a creeper is not held for a critical hit.** Rising off a jump, the fight holds a ready swing
   until the body falls, when it lands as a critical hit. The chase sprint-jumps while its target is more than four and a
   half blocks off, and a creeper walking in met it on the rise: the two closed two blocks while the swing waited, the
