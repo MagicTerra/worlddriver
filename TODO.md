@@ -217,6 +217,22 @@ first swing could knock it back: `CombatProcess` approaches a creeper to `Near` 
 `PanicChain` and `DodgeChain` stand aside only for the client player's combat chain. A bot other than self fights as
 its task, so with `autoDodge` on the run takes it from every creeper within `creeperKeepDistance`.
 
+### An armed creeper fight sometimes lets the creeper light
+
+`ClientThreatReflexTest.clientArmedFightKillsACreeperWithAutoDodgeOn` failed one run in four at 200 ticks a second:
+the creeper lit at 2.8 blocks after five melee ticks, and the fight ran from it until it blew. Not yet read under a
+debugger.
+
+### The skeleton staging scene fails about half its runs at twenty ticks a second
+
+`ClientThreatReflexTest.clientSkeletonHitsAPlayerWithoutAShield` saw fewer than half the arrows hit a player standing
+still in two of four runs at 20 ticks a second, and in none of eight at 200.
+
+### The pit run-away sometimes ends with two more solid cells than it started with
+
+**Unverified:** `StaircasePitTest.clientRunAwayInThePitWalksInsteadOfDigging` reported `dug -2` in full runs at 100 and
+200 ticks a second, never when its class ran alone. Settle it by listing the cells that changed in a failing run.
+
 ### Every reflex is off by default
 
 The reflexes default off by design. A survival driver wants them on; arming them needs a
@@ -421,6 +437,16 @@ reads `minecraft:nether/obtain_blaze_rod` progress.
 
 Two causes seen: a Fabric `wd.scenes` run where 85 plots' chunks did not load within 1200 ticks, and a NeoForge
 joining client that crashed in the early-display overlay (`FileSystemNotFoundException` in `RenderElement.memoryInfo`).
+
+### The cross-country suites spend a minute each before the clock
+
+`wd.crossCountryRace` and `wd.crossCountryCourse` each generate the course and settle 17,861 fluid ticks in about
+58 s, CPU-bound at any tick rate: two of the full Fabric suite's fourteen minutes at 200 ticks a second.
+
+### Two validation scripts fail at 400 ticks a second
+
+`69_tick_times.js` in `wd.validation` and `44_craft.js` in `wd.validationIntegrated`, in the one full run at that
+rate; both pass at 200.
 
 ---
 
