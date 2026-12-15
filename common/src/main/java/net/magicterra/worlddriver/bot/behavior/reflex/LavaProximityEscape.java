@@ -37,13 +37,13 @@ import net.minecraft.world.phys.Vec3;
  * lava creeping next to your feet means you WALK AWAY NOW and think afterwards.
  *
  * <p>Mechanics: sibling of {@link ContactDamageEscape} — an unconditional client-tick reflex run after the scheduler,
- * not a movement chain. Trigger: the bot is IN lava, or a FLOWING (non-source) lava cell sits in the foot
- * 8-neighbourhood (or one below it — the front eats the floor first). Static source pools do NOT trigger: mining beside
- * a calm lava lake is normal iron- country work and the planner already prices it. Drive: face directly away from the
- * nearest triggering cell and hold forward (jump on collision), preferring a hazard-free cardinal that leads farther
- * from the lava when the away-vector is degenerate or itself blocked; beside a lethal drop, sneak and never jump, as
- * the navigator's footing guard does; linger a few ticks past the last sighting, hard-capped per episode so a
- * fully-ringed bot hands the channel back to the planner.
+ * not a movement chain. Trigger: the bot is IN lava or standing on it, or a FLOWING (non-source) lava cell sits in the
+ * foot 8-neighbourhood. Static source pools do NOT trigger: mining beside a calm lava lake is normal iron-country work
+ * and the planner already prices it; nor does lava a level below the feet. Drive: face directly away from the nearest
+ * triggering cell and hold forward (jump on collision), preferring a hazard-free cardinal that leads farther from the
+ * lava when the away-vector is degenerate or itself blocked; beside a lethal drop, sneak and never jump, as the
+ * navigator's footing guard does; linger a few ticks past the last sighting, hard-capped per episode so a fully-ringed
+ * bot hands the channel back to the planner.
  *
  * <p>Leaving lava does not put a bot out: it burns for fifteen seconds more, and walking further from the lava does
  * nothing about that. So once clear, a bot still alight with water within {@link BehaviorConfig#lavaEscapeWaterRadius}
@@ -252,8 +252,12 @@ public final class LavaProximityEscape {
     }
 
     /**
-     * Nearest FLOWING lava cell in the foot 8-neighbourhood or the ring one below it (the front eats the floor level
-     * first). The own/below cells count regardless of source-ness — standing on or in any lava is hot.
+     * Nearest FLOWING lava cell in the foot 8-neighbourhood. The own and below cells count regardless of source-ness —
+     * standing on or in any lava is hot.
+     *
+     * <p>Lava beside the floor, a level below the feet, is no front: lava never flows up, so it cannot reach a body
+     * standing over it, and stepping into it is the walk's to refuse. Counted, it set the escape off at every lava
+     * fall's edge and every shore of a lower lava lake.
      */
     private static BlockPos nearestThreat(Level lvl, LivingEntity p) {
         BlockPos foot = p.blockPosition();
@@ -261,9 +265,9 @@ public final class LavaProximityEscape {
         double bestD = Double.MAX_VALUE;
         for (int ox = -1; ox <= 1; ox++) {
             for (int oz = -1; oz <= 1; oz++) {
-                for (int oy = -1; oy <= 0; oy++) {
+                boolean own = ox == 0 && oz == 0;
+                for (int oy = own ? -1 : 0; oy <= 0; oy++) {
                     BlockPos cand = foot.offset(ox, oy, oz);
-                    boolean own = ox == 0 && oz == 0;
                     FluidState fs = lvl.getFluidState(cand);
                     if (!fs.is(FluidTags.LAVA)) {
                         continue;

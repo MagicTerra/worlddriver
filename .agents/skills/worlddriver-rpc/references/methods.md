@@ -692,7 +692,7 @@ The keys of `mc.bot.setting`, in the order a read without `keys` answers. A defa
 | `combatSwingRoom` | `boolean` | `true` | In melee, keep a walking mob out of its strike distance at the next swing, and do not walk in on it. |
 | `antiSuffocate` | `boolean` | `false` | Break the block choking the bot's head (falling sand in a dig pit); needs allowBreak. |
 | `contactDamageEscape` | `boolean` | `false` | Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma); where every side is blocked, a hazard, or a fall it would not survive, sneak in place instead. |
-| `lavaProximityEscape` | `boolean` | `false` | Walk away from flowing lava close by, swim out of lava to the nearest dry cell, and into water when still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place instead. |
+| `lavaProximityEscape` | `boolean` | `false` | Walk away from flowing lava beside the feet, swim out of lava to the nearest dry cell, and into water when still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place instead. |
 | `lavaEscapeWaterRadius` | integer 0–16 | `8` | Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. |
 | `elytraDebug` | `boolean` | `false` | Log per-tick elytra flight controller decisions. |
 | `elytraViaLinesUp` | `boolean` | `true` | An elytra flight through via points steers onto the line through each point that halves the turn between the legs before and after it, so it crosses a ring square to its opening, and the last one up to 1.5 blocks toward pos's height, instead of flying straight at the point. |
@@ -2624,7 +2624,7 @@ interface SettingValues {
     antiSuffocate?: boolean;
     /** Turn and walk out of a block that hurt the bot (cactus, berry bush, fire, magma); where every side is blocked, a hazard, or a fall it would not survive, sneak in place instead. @default false */
     contactDamageEscape?: boolean;
-    /** Walk away from flowing lava close by, swim out of lava to the nearest dry cell, and into water when still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place instead. @default false */
+    /** Walk away from flowing lava beside the feet, swim out of lava to the nearest dry cell, and into water when still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place instead. @default false */
     lavaProximityEscape?: boolean;
     /** Still burning once clear of lava, lavaProximityEscape walks into water this close and waits there until the fire is out; 0 hands back at once. @default 8 */
     lavaEscapeWaterRadius?: number;

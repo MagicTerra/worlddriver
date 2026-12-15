@@ -199,9 +199,10 @@ public record BehaviorSettings(
         @Default("false")
         boolean contactDamageEscape,
 
-        @Doc("Walk away from flowing lava close by, swim out of lava to the nearest dry cell, and into water when "
-                + "still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place "
-                + "instead.")
+        @Doc(
+                "Walk away from flowing lava beside the feet, swim out of lava to the nearest dry cell, and into water when "
+                        + "still burning; where every side is blocked, lava, or a fall it would not survive, sneak in place "
+                        + "instead.")
         @Default("false")
         boolean lavaProximityEscape,
 

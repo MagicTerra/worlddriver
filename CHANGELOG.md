@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **Lava a level below the feet does not set off the lava escape.** Flowing lava beside the floor the bot stands on
+  counted as a front advancing on it, so the escape set off at the edge of every lava fall and at every shore above a
+  lower lava lake, where a player would stand still. Lava never flows up, so it cannot reach a body standing over it;
+  only flowing lava at the level of the feet, and any lava the bot stands in or on, sets the escape off now.
 - **The lava escape walks away from the lava and stays on the ledge it walks along.** With no floor straight away
   from the lava, the escape steps to a side and picks again from each floor it reaches. The pick did not know where
   the lava was, so from the second floor it took the first side with a floor under it, back toward the lava, and walked
