@@ -925,7 +925,20 @@ public final class PathFinder {
             if (retry != null) {
                 return retry.provedUnreachable();
             }
-            if (result == null || result.goalReached() || !openExhausted || scope.truncated()) {
+            return result != null && !result.goalReached() && exhaustedKnownTerrain();
+        }
+
+        /** Whether {@code n} is a frontier segment's worth nearer the goal than the start. */
+        private boolean nearerTheGoal(Node n) {
+            return n.h < startNode.h - MIN_FRONTIER_GAIN;
+        }
+
+        /**
+         * Whether the expand loop tried every cell it could get to, over a view that was not truncated and touched no
+         * unloaded chunk. Every cell reachable from any of those cells is then among them.
+         */
+        private boolean exhaustedKnownTerrain() {
+            if (!openExhausted || scope.truncated()) {
                 return false;
             }
             for (BlockPos p : nodes.keySet()) {
@@ -2279,14 +2292,21 @@ public final class PathFinder {
             // (deep-cave drift churn, deaths #6/#7 window). No safe escape either →
             // null → the #50 futile backoff owns the fail-stop and the policy layer
             // re-plans (staged hops proved out live).
-            if (bestEscapeSafe != null && bestEscapeSafeD2 > (long) MIN_DIST_PATH * MIN_DIST_PATH) {
+            // A search that tried every cell it can reach, over terrain it saw whole, has no new vantage to walk to:
+            // only an escape that ends nearer the goal is taken. The farthest cell sent a nether goto, two cells short
+            // of a goal behind netherrack, sixty blocks off down a slope it then fell from.
+            boolean sawItAll = exhaustedKnownTerrain();
+            if (bestEscapeSafe != null
+                    && bestEscapeSafeD2 > (long) MIN_DIST_PATH * MIN_DIST_PATH
+                    && (!sawItAll || nearerTheGoal(bestEscapeSafe))) {
                 segmentReason = "escape-farthest";
                 return bestEscapeSafe;
             }
             if (open.isEmpty()
                     && bestEscape != null
                     && bestEscapeD2 > (long) MIN_DIST_PATH * MIN_DIST_PATH
-                    && !dropsOnTheWay(bestEscape)) {
+                    && !dropsOnTheWay(bestEscape)
+                    && (!sawItAll || nearerTheGoal(bestEscape))) {
                 segmentReason = "escape-farthest-exhausted";
                 return bestEscape;
             }

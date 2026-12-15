@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A goto whose search tried every cell it could reach walks only to somewhere nearer the goal.** When a search
+  runs out of cells without reaching the goal, the planner falls back to escapes that walk the body somewhere new,
+  so that the next search sees terrain this one could not. A search that loaded every cell around it and still ran
+  out has nothing left to see, yet the escape to the farthest cell still fired: a goto to a cell two blocks past the
+  end of a netherrack tunnel, with digging off, walked sixty blocks down a slope and fell. Such a search now takes an
+  escape only if it ends nearer the goal than the start, as the lip of a sealed deck is; otherwise the goto fails
+  where the body stands, saying every reachable cell was tried.
 - **A walk drops a stub as soon as the search behind it lands, whichever way the search's route heads.** While the
   full search runs, the walk follows a stub (a quick 600-node search's partial path, or a straight run toward the
   goal). The route hysteresis that keeps a healthy walk from U-turning onto a near-equal alternative also kept the
