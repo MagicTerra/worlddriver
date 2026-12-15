@@ -287,12 +287,6 @@ That matches vanilla's 1/25 floating-and-submerged mining speed. It is open only
 resets destroy progress. **Unverified:** measure the progress across one bank dig on the
 benchmark's `dig-ashore` course.
 
-### The dig-ashore course sometimes takes twice as long
-
-The real client's `dig-ashore` run arrives in about 550 ticks or about 1295, and a slow one fails
-`BuiltCourseTest.digAshoreBeatsTheHumanBest`. The first split matches; a slow run spends 41 s in the water instead
-of 16, with 23 bumps. On 2026-12-14 four Fabric runs were slow and three fast, NeoForge's two fast.
-
 ### The deep descent can fall to its death after unstuck burst hops
 
 `DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` on NeoForge fell to its death at 9,-15,-20 after unstuck

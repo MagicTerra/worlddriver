@@ -818,6 +818,9 @@ public final class WaterClimb implements Controller {
                 ControlConfig.navigatorBankDigForwardExit && (cwp.getX() != foot.getX() || cwp.getZ() != foot.getZ());
         int gdx = Integer.signum(cwp.getX() - foot.getX());
         int gdz = Integer.signum(cwp.getZ() - foot.getZ());
+        // Both scans count from the water surface, not the feet: at the top of a bob the feet clear the water, and from
+        // the cell above the surface the notch already open at it is no exit, so the dig went for one a block higher.
+        int surfY = surfaceCell(world, foot).getY();
         for (int sx = -4; sx <= 4; sx++) {
             for (int sz = -4; sz <= 4; sz++) {
                 if (sx == 0 && sz == 0) {
@@ -827,7 +830,7 @@ public final class WaterClimb implements Controller {
                     continue; // skip backward-hemisphere exits
                 }
                 for (int sy = 1; sy <= 4; sy++) {
-                    BlockPos land = new BlockPos(foot.getX() + sx, foot.getY() + sy, foot.getZ() + sz);
+                    BlockPos land = new BlockPos(foot.getX() + sx, surfY + sy, foot.getZ() + sz);
                     if (world.isSolid(land.below())
                             && !world.isSolid(land)
                             && !world.isSolid(land.above())
@@ -857,10 +860,6 @@ public final class WaterClimb implements Controller {
         // staircase up into the solid hill (a vertical column-lock chimney can't be
         // ascended — the bot digs out its own floor; a real bank is a solid massif the
         // staircase climbs THROUGH).
-        int surfY = foot.getY();
-        while (world.isWater(new BlockPos(foot.getX(), surfY + 1, foot.getZ()))) {
-            surfY++;
-        }
         for (BlockPos cand : cands) {
             if (cand == null) {
                 continue;
@@ -1069,6 +1068,18 @@ public final class WaterClimb implements Controller {
             fill = fill.above();
         }
         return climbBeside(world, foot, facing) && Move.hasPlaceSupport(world, fill);
+    }
+
+    /**
+     * The top water cell of the column the body floats in: from the foot, or from the cell under it when a bob has
+     * lifted the feet clear of the water. The foot itself when there is no water at either.
+     */
+    static BlockPos surfaceCell(WorldView world, BlockPos foot) {
+        BlockPos top = world.isWater(foot) || !world.isWater(foot.below()) ? foot : foot.below();
+        while (world.isWater(top.above())) {
+            top = top.above();
+        }
+        return top;
     }
 
     /** A dry node one cell away. A water node there is the route swimming on, whatever bank it passes. */

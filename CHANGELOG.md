@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A climb out of the water does not dig beside a notch already open.** When a bank holds a floating bot, the
+  climb-out digs a step toward the nearest place it can stand, and it looked for that place from the bot's feet. At the
+  top of a bob the feet clear the water, and from the cell above the surface the notch the route had already dug at the
+  surface was no place to stand: the dig went for a block one higher and to the side and held the body still in the
+  water while it mined it, until the walk counted itself stuck there and planned round the open notch for half a
+  minute. The search now counts from the water surface; the benchmark's dig-ashore course takes 584 ticks instead of
+  1295, and its bumps drop from 22 to one.
 - **A walk whose body stands in fire or lava steps out of it first.** Whatever the walk was doing, a recovery hop,
   a dig or a wait for its search, it did it where the body burned. Now a body in fire, soul fire, a lit campfire or lava
   first steps into the nearest cell beside it that it can stand in and that neither burns nor holds another body, then
