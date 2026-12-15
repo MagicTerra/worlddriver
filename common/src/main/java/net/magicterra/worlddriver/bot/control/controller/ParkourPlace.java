@@ -52,7 +52,7 @@ public final class ParkourPlace implements Controller {
 
     @Override
     public int priority() {
-        return 5;
+        return 6;
     }
 
     /** Bounded by the action timeout. */

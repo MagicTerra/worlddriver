@@ -64,18 +64,19 @@ a controller for something; they do not drive the body themselves.
 
 A tick with no route to walk ends in Search or Progress, which let go of the keys and wait for
 the search. On such a tick `Arbiter` runs only the controllers that ask for it
-(`Controller#runsWhileWaiting`), which is `DrownEscape`; the others are left as they are,
-unless it takes a channel one of them holds, which stops that one.
+(`Controller#runsWhileWaiting`), which are `DrownEscape` and `BurnEscape`; the others are left
+as they are, unless one of those takes a channel one of them holds, which stops that one.
 
 | Priority | Controller | Channels | What it does |
 |---|---|---|---|
 | 1 | `DrownEscape` | all | Surfaces for air when the air runs low under water |
-| 2 | `Recovery` | move, look, jump | Backs off a riser the bot keeps failing to mount; pushes it out of a wedge or a churn pocket |
-| 3 | `WaterClimb` | all | Gets a floating bot onto a bank: a foothold from the hand, or a notch dug into the bank |
-| 4 | `Pillar` | all | Jumps and places under itself: a planned pillar, the settle onto it, and the climb back up to a route the bot fell below |
-| 5 | `ParkourPlace` | all | A leap that places its own landing block mid-air |
-| 6 | `VineClimb` | move, look, jump | Climbs or slides down a vine the bot hangs on |
-| 7 | `RouteDig` | look, hands | Breaks and places the blocks the current edge needs |
+| 2 | `BurnEscape` | move, look, jump | Steps out of fire, soul fire, a lit campfire or lava into the nearest cell beside it that does not burn, then drops the plan |
+| 3 | `Recovery` | move, look, jump | Backs off a riser the bot keeps failing to mount; pushes it out of a wedge or a churn pocket |
+| 4 | `WaterClimb` | all | Gets a floating bot onto a bank: a foothold from the hand, or a notch dug into the bank |
+| 5 | `Pillar` | all | Jumps and places under itself: a planned pillar, the settle onto it, and the climb back up to a route the bot fell below |
+| 6 | `ParkourPlace` | all | A leap that places its own landing block mid-air |
+| 7 | `VineClimb` | move, look, jump | Climbs or slides down a vine the bot hangs on |
+| 8 | `RouteDig` | look, hands | Breaks and places the blocks the current edge needs |
 
 While a controller holds the move channel the rest of the pipeline is skipped for that tick.
 The regular walk (Aim and Drive) cannot yet run without the look, so while `RouteDig` holds

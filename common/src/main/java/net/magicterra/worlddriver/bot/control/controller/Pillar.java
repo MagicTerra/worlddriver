@@ -83,7 +83,7 @@ public final class Pillar implements Controller {
 
     @Override
     public int priority() {
-        return 4;
+        return 5;
     }
 
     /** Bounded by the action timeout (planned) and the latch (recovery). */

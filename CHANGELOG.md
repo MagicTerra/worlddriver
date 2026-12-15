@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A walk whose body stands in fire or lava steps out of it first.** Whatever the walk was doing, a recovery hop,
+  a dig or a wait for its search, it did it where the body burned. Now a body in fire, soul fire, a lit campfire or lava
+  first steps into the nearest cell beside it that it can stand in and that neither burns nor holds another body, then
+  plans again from there; a bot started in a fire before a doorway a blaze stands in is out in four ticks.
 - **A walk is not held in the fire or lava its body already stands in.** Each tick the walk's push is kept to one
   the body can still stop from short of lava or fire, and the fire the body stood in counted as one ahead of it: a body
   standing still in the middle of the cell was given no push at all, and a moving one was braked. Only the recovery's

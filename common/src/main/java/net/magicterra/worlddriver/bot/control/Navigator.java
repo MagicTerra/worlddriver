@@ -11,6 +11,7 @@ import net.magicterra.worlddriver.bot.control.act.Keys;
 import net.magicterra.worlddriver.bot.control.act.Safety;
 import net.magicterra.worlddriver.bot.control.act.ViewApart;
 import net.magicterra.worlddriver.bot.control.controller.Arbiter;
+import net.magicterra.worlddriver.bot.control.controller.BurnEscape;
 import net.magicterra.worlddriver.bot.control.controller.Channel;
 import net.magicterra.worlddriver.bot.control.controller.Digging;
 import net.magicterra.worlddriver.bot.control.controller.DrownEscape;
@@ -187,8 +188,15 @@ public final class Navigator implements Locomotor {
     final RouteDig routeDig = new RouteDig();
 
     /** Who drives which channel this tick; {@link Arbiter#snapshot} says. */
-    public final Arbiter arbiter = new Arbiter(
-            List.of(new DrownEscape(), recovery, waterClimb, pillar, new ParkourPlace(), new VineClimb(), routeDig));
+    public final Arbiter arbiter = new Arbiter(List.of(
+            new DrownEscape(),
+            new BurnEscape(),
+            recovery,
+            waterClimb,
+            pillar,
+            new ParkourPlace(),
+            new VineClimb(),
+            routeDig));
 
     // --- expectation alarms (navigatorExpectAlarm): live actual-vs-expected divergence detectors ---
     // Extracted to ExpectAlarms (all the ex* sentinel state + the observers) — purely

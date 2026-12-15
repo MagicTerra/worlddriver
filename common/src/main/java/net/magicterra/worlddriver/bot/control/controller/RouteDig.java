@@ -69,7 +69,7 @@ public final class RouteDig implements Controller {
 
     @Override
     public int priority() {
-        return 7;
+        return 8;
     }
 
     /** Bounded by the action timeout. */

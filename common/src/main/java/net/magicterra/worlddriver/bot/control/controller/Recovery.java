@@ -131,7 +131,7 @@ public final class Recovery implements Controller {
 
     @Override
     public int priority() {
-        return 2;
+        return 3;
     }
 
     @Override

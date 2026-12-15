@@ -215,7 +215,7 @@ public final class WaterClimb implements Controller {
 
     @Override
     public int priority() {
-        return 3;
+        return 4;
     }
 
     /** Bounded by its own ledgers: the pillar's futility count and ceiling, the dig's per-riser commit cap. */

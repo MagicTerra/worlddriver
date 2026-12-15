@@ -64,7 +64,7 @@ public final class VineClimb implements Controller {
 
     @Override
     public int priority() {
-        return 6;
+        return 7;
     }
 
     /** As long as the bot hangs on the vine. */
