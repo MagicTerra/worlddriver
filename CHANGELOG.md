@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-15
 
+- **A search's share of each tick is measured against the game's tick length.** The navigator gives a search in
+  flight a slice of each tick, cut down when ticks come closer together than a tick so that a burst of them does not
+  stall a frame. It took a tick to be fifty milliseconds whatever the rate, so in a game ticking a hundred times a
+  second every slice was cut to a fifth, and a bot walked its stub five times as many ticks before the search behind
+  it landed: one stepped off a ravine ledge and fell seven blocks. A tick is now the game's own.
 - **A `kill` of an entity the bot has not seen waits for it, then fails naming it.** The fight looked its target up
   once and, finding nothing, ended at once and reported success with nothing killed. A client given the order in the
   tick a creeper spawned had not received the creeper yet, so the order did nothing and the creeper went on to blow.

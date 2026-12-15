@@ -47,8 +47,8 @@ public final class SearchPhase {
      */
     private static final int REFUSALS_LOGGED = 8;
 
-    /** One game tick of wall time. */
-    private static final long TICK_NANOS = 50_000_000L;
+    /** A game tick at twenty a second, for a tick with no player to read the game's rate from. */
+    private static final long VANILLA_TICK_NANOS = 50_000_000L;
 
     /** The rations and latches that stop a search from repeating itself; see {@link SearchGovernors}. */
     public final SearchGovernors gov = new SearchGovernors();
@@ -277,7 +277,9 @@ public final class SearchPhase {
         // ---- consume: rehydrate this phase's inputs from the tick products (TickCtx) ----
         LivingEntity p = cx.frame.player;
         BlockPos foot = cx.frame.foot;
-        if (!advanceSearch(nav)) {
+        if (!advanceSearch(
+                nav,
+                p == null ? VANILLA_TICK_NANOS : p.level().tickRateManager().nanosecondsPerTick())) {
             return null;
         }
         nav.tallies.lastSearch = nav.route.seg.activeSearch;
@@ -322,16 +324,18 @@ public final class SearchPhase {
     /**
      * The slice a tick may spend, scaled by the wall time since the previous slice began. A client that falls behind
      * runs up to ten ticks before its next frame; given a full slice each, a 30 ms slice held frames 0.44 s apart for
-     * as long as a search ran, which only deepened the lag. Paced, a burst shares one tick's worth. An unbounded slice
-     * (scenes that measure whole searches) is left alone.
+     * as long as a search ran, which only deepened the lag. Paced, a burst shares one tick's worth. A tick is the
+     * game's, {@code tickNanos} long: measured against twenty a second, a game ticking at a hundred cut every slice to
+     * a fifth, and a bot walked its stub five times as many ticks before the search behind it landed, off a ravine
+     * ledge in one scene. An unbounded slice (scenes that measure whole searches) is left alone.
      */
-    private static long pacedToWallTime(Route.SegmentCommit seg, long now, long want) {
+    private static long pacedToWallTime(Route.SegmentCommit seg, long now, long want, long tickNanos) {
         long since = now - seg.sliceStartedAt;
         seg.sliceStartedAt = now;
-        if (want >= Long.MAX_VALUE / TICK_NANOS || since >= TICK_NANOS || since < 0) {
+        if (want >= Long.MAX_VALUE / tickNanos || since >= tickNanos || since < 0) {
             return want;
         }
-        return want * since / TICK_NANOS;
+        return want * since / tickNanos;
     }
 
     /**
@@ -375,8 +379,8 @@ public final class SearchPhase {
         return String.join("; ", said);
     }
 
-    /** Advance any in-flight search by one tick-slice; true when it has finished. */
-    private static boolean advanceSearch(Navigator nav) {
+    /** Advance any in-flight search by one tick-slice of a {@code tickNanos} tick; true when it has finished. */
+    private static boolean advanceSearch(Navigator nav, long tickNanos) {
         // Advance any in-flight search by one tick-slice so a big search never
         // blocks the render thread in a single tick (fixes the stutter).
         boolean searchDone = false;
@@ -400,7 +404,7 @@ public final class SearchPhase {
             long want = idleNoPath
                     ? Math.max(ControlConfig.pathfinderSliceMs, ControlConfig.pathfinderIdleSliceMs)
                     : ControlConfig.pathfinderSliceMs;
-            want = pacedToWallTime(nav.route.seg, sb, want);
+            want = pacedToWallTime(nav.route.seg, sb, want, tickNanos);
             long slice =
                     Math.max(1, want - FrameSearchPump.takeSpentMs()); // less what frames spent: see FrameSearchPump
             searchDone = nav.route.seg.activeSearch.advance(slice);
