@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nether bridge one block wide whose route turned at the far end, the bend took the body over the bridge's side, and
   it fell seventeen blocks into the pit below. The heading toward that average must now keep floor under the body for
   two blocks, no more than a step down or over water, as well; where it does not, the bot heads for the waypoint itself.
+- **A diagonal step up is not planned where a miss falls further than any planned fall.** A diagonal step up jumps
+  across the corner between two columns, and a jump that falls short drops down one of them. It was refused only when
+  both corners fell out of the world; on top of a tower built over a pit the bot jumped for a block diagonally above,
+  fell short, and died in the fall. Both corners dropping further than `pathfinderMaxDryFall` now refuse the step,
+  and the route places a block and steps up straight instead.
 
 ## 2026-12-15
 

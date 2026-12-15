@@ -105,7 +105,12 @@ public final class DiagonalAscend extends Move {
         // crosses, not of the launch row. Gating only the flat Diagonal was an exemption written
         // narrower than its family — the third such in two days; rung 20 kept leaving the world
         // from island rims (-15,60,36 / -16,61,34 / -18,61,36 / -35,62,-6) after the flat one closed.
-        if (RulesConfig.pathfinderForbidParkourOverTheVoid && bottomless(w, sideA) && bottomless(w, sideB)) {
+        // Unlike a flat diagonal, whose line always keeps part of the body over the start or end cell, a jump
+        // that falls short drops down a corner: both corners deeper than a planned fall make every miss a fall
+        // no route would take.
+        if (RulesConfig.pathfinderForbidParkourOverTheVoid
+                && dropsDeeperThan(w, sideA, RulesConfig.pathfinderMaxDryFall)
+                && dropsDeeperThan(w, sideB, RulesConfig.pathfinderMaxDryFall)) {
             return false;
         }
         return clearColumn(w, sideA) && clearColumn(w, sideB);

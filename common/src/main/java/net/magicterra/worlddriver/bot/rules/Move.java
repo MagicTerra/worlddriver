@@ -294,6 +294,20 @@ public abstract class Move {
     }
 
     /**
+     * True when the first {@code depth + 1} cells under {@code col} are open and dry: a body dropping in there falls
+     * further than {@code depth} blocks.
+     */
+    public static boolean dropsDeeperThan(WorldView w, BlockPos col, int depth) {
+        for (int dy = 1; dy <= depth + 1; dy++) {
+            BlockPos c = col.below(dy);
+            if (!w.isPassable(c) || w.isWater(c)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * True when every intermediate column of a leap from {@code from} to {@code to} falls all the way out of the world.
      *
      * <p>Why a leap over THIS gets refused outright rather than repriced: the arithmetic was done and it does not work.
