@@ -228,6 +228,11 @@ debugger.
 `ClientThreatReflexTest.clientSkeletonHitsAPlayerWithoutAShield` saw fewer than half the arrows hit a player standing
 still in two of four runs at 20 ticks a second, and in none of eight at 200.
 
+### The netherrack mine sometimes digs below its band
+
+`MineFootingTest.mineInNetherrackStaysAboveTheCaveUnderIt` failed one of two runs at 20 ticks a second: the mine went
+nine down and dug three blocks below its eight-block band. Not yet read under a debugger.
+
 ### The pit run-away sometimes ends with two more solid cells than it started with
 
 **Unverified:** `StaircasePitTest.clientRunAwayInThePitWalksInsteadOfDigging` reported `dug -2` in full runs at 100 and
