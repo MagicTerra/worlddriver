@@ -223,11 +223,6 @@ its task, so with `autoDodge` on the run takes it from every creeper within `cre
 the creeper lit at 2.8 blocks after five melee ticks, and the fight ran from it until it blew. Not yet read under a
 debugger.
 
-### The skeleton staging scene fails about half its runs at twenty ticks a second
-
-`ClientThreatReflexTest.clientSkeletonHitsAPlayerWithoutAShield` saw fewer than half the arrows hit a player standing
-still in two of four runs at 20 ticks a second, and in none of eight at 200.
-
 ### Every reflex is off by default
 
 The reflexes default off by design. A survival driver wants them on; arming them needs a

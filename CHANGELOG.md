@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   began, a tick before two such blocks landed in some runs, and reported the bot as having dug minus two. Placing a
   saved terrain now ticks until nothing in the plot has fallen for five ticks, and the pit scene names the cells that
   changed when its count does.
+- **The skeleton scene's unshielded staging counts ten arrows and needs three hits.** On normal difficulty an arrow
+  scatters enough that about one in four misses a player standing twelve blocks off, and the staging asked for half
+  of five, which chance alone denied in one run in four to ten. It now watches twice as long and needs three hits,
+  still well over the one hit the shield test allows; the shield test keeps its five arrows.
 - **The tower-top scene lets the route down take a planned drop.** It failed any fall past three blocks, but the way
   from the tower to the goal plans a four-block drop, which a run that got that far took. It now fails a fall deeper
   than a planned drop, which the missed jump it was written for, thirteen blocks, still is.

@@ -69,8 +69,17 @@ class ClientThreatReflexTest {
 
     private static final int CREEPER_TICKS = 600;
 
-    /** Long enough for six or seven arrows on normal difficulty. */
+    /** Five arrows: a skeleton on normal difficulty shoots every sixty ticks. */
     private static final int SKELETON_TICKS = 300;
+
+    /**
+     * The unshielded staging watches ten arrows. On normal difficulty an arrow scatters enough that one in four misses
+     * a player standing twelve blocks off, so half of five fell short in about one run in ten.
+     */
+    private static final int STAGING_TICKS = 600;
+
+    /** Hits the unshielded staging needs: well over the one the shield test allows, and seldom missed out of ten. */
+    private static final int STAGING_HITS = 3;
 
     /** Fireballs shot into the tunnel's corner, one at a time. */
     private static final int FIREBALLS = 4;
@@ -280,11 +289,11 @@ class ClientThreatReflexTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
             TestReporter reporter) {
-        int[] shotAndHit = skeleton(game, client, player, plot, reporter, false);
+        int[] shotAndHit = skeleton(game, client, player, plot, reporter, false, STAGING_TICKS);
         game.check(
-                shotAndHit[1] * 2 >= shotAndHit[0],
+                shotAndHit[1] >= STAGING_HITS,
                 "staging: the skeleton hit a player who stood still with " + shotAndHit[1] + " of " + shotAndHit[0]
-                        + " arrows");
+                        + " arrows, fewer than " + STAGING_HITS);
     }
 
     /**
@@ -298,7 +307,7 @@ class ClientThreatReflexTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
             TestReporter reporter) {
-        int[] shotAndHit = skeleton(game, client, player, plot, reporter, true);
+        int[] shotAndHit = skeleton(game, client, player, plot, reporter, true, SKELETON_TICKS);
         game.check(
                 shotAndHit[1] <= 1,
                 "with autoShield on the skeleton hit with " + shotAndHit[1] + " of " + shotAndHit[0] + " arrows");
@@ -595,11 +604,11 @@ class ClientThreatReflexTest {
     }
 
     /**
-     * A skeleton with a bow shoots at the player, a shield in its offhand with {@code shield}; how many arrows it shot
-     * and how many hit.
+     * A skeleton with a bow shoots at the player for {@code ticks}, a shield in its offhand with {@code shield}; how
+     * many arrows it shot and how many hit.
      */
     private static int[] skeleton(
-            Game game, Client client, Player player, Plot plot, TestReporter reporter, boolean shield) {
+            Game game, Client client, Player player, Plot plot, TestReporter reporter, boolean shield, int ticks) {
         String arm = "skeleton." + (shield ? "shield" : "off");
         plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
         ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
@@ -628,50 +637,46 @@ class ClientThreatReflexTest {
         Map<Integer, Shot> shots = new LinkedHashMap<>();
         float[] lastHealth = {sp.getHealth()};
         int[] tick = {0};
-        game.await()
-                .within(SKELETON_TICKS + 20)
-                .as(arm + ": the skeleton shoots")
-                .until(() -> {
-                    int t = tick[0]++;
-                    for (AbstractArrow a :
-                            level.getEntitiesOfClass(AbstractArrow.class, box, a -> a.getOwner() == skeleton)) {
-                        shots.computeIfAbsent(a.getId(), id -> new Shot(a, t));
+        game.await().within(ticks + 20).as(arm + ": the skeleton shoots").until(() -> {
+            int t = tick[0]++;
+            for (AbstractArrow a : level.getEntitiesOfClass(AbstractArrow.class, box, a -> a.getOwner() == skeleton)) {
+                shots.computeIfAbsent(a.getId(), id -> new Shot(a, t));
+            }
+            for (Shot shot : shots.values()) {
+                int age = t - shot.spawned;
+                if (age > 40) {
+                    continue;
+                }
+                if (shot.block < 0 && sp.isBlocking()) {
+                    shot.block = age;
+                }
+                if (shot.landed < 0
+                        && (shot.arrow.isRemoved()
+                                || shot.arrow.getDeltaMovement().length() < 0.5)) {
+                    shot.landed = age;
+                    shot.blockingAtLanding = sp.isBlocking();
+                }
+            }
+            float health = sp.getHealth();
+            DamageSource source = sp.getLastDamageSource();
+            if (health < lastHealth[0] - 0.01f && source != null && source.is(DamageTypes.ARROW)) {
+                for (Shot shot : shots.values()) {
+                    if (shot.hit < 0 && t - shot.spawned <= 40) {
+                        shot.hit = t - shot.spawned;
+                        break;
                     }
-                    for (Shot shot : shots.values()) {
-                        int age = t - shot.spawned;
-                        if (age > 40) {
-                            continue;
-                        }
-                        if (shot.block < 0 && sp.isBlocking()) {
-                            shot.block = age;
-                        }
-                        if (shot.landed < 0
-                                && (shot.arrow.isRemoved()
-                                        || shot.arrow.getDeltaMovement().length() < 0.5)) {
-                            shot.landed = age;
-                            shot.blockingAtLanding = sp.isBlocking();
-                        }
-                    }
-                    float health = sp.getHealth();
-                    DamageSource source = sp.getLastDamageSource();
-                    if (health < lastHealth[0] - 0.01f && source != null && source.is(DamageTypes.ARROW)) {
-                        for (Shot shot : shots.values()) {
-                            if (shot.hit < 0 && t - shot.spawned <= 40) {
-                                shot.hit = t - shot.spawned;
-                                break;
-                            }
-                        }
-                    }
-                    lastHealth[0] = health;
-                    return t >= SKELETON_TICKS;
-                });
+                }
+            }
+            lastHealth[0] = health;
+            return t >= ticks;
+        });
         // An arrow shot in the last second has not landed yet, and counts neither way.
         List<String> each = new ArrayList<>();
         int fired = 0;
         int hits = 0;
         for (Shot one : shots.values()) {
             each.add(one.toString());
-            if (one.spawned <= SKELETON_TICKS - 20) {
+            if (one.spawned <= ticks - 20) {
                 fired++;
                 hits += one.hit >= 0 ? 1 : 0;
             }
