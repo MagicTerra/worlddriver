@@ -533,8 +533,7 @@ public final class DrivePhase {
         if (wp.getY() >= foot.getY() || catchOff >= 1.0 || p.onClimbable()) {
             return false;
         }
-        return !p.isInWater() && dryFall(world, edge, wp)
-                || ControlConfig.navigatorCatchClimbableLanding && world.isClimbable(wp);
+        return dryFall(world, edge, wp) || ControlConfig.navigatorCatchClimbableLanding && world.isClimbable(wp);
     }
 
     /**
@@ -559,7 +558,8 @@ public final class DrivePhase {
         boolean takeoff = step + 1 < nav.route.path().size()
                 && dryFall(world, nav.route.edgeAt(step + 1), nav.route.path().get(step + 1));
         boolean landing = dryFall(world, edge, wp) && foot.getY() > wp.getY();
-        return (takeoff || landing) && !p.isInWater() && colDx * colDx + colDz * colDz > TAKEOFF_CENTRED_SQ;
+        // In water as well: a film of it on the lip is still a lip, and cutting the corner there fell two drops as one.
+        return (takeoff || landing) && colDx * colDx + colDz * colDz > TAKEOFF_CENTRED_SQ;
     }
 
     /**

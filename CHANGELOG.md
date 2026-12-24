@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-24
+
+- **A bot leaving a ledge with water running over it takes a stepped descent one drop at a time.** With flowing water at
+  its feet the bot counted as swimming: a dry landing two blocks below was spent while it still stood on the ledge, and
+  the steering that keeps a fall over the column it was planned for was off. It cut the corner and fell a drop of two
+  and one of three as a single five, which killed a bot on two health on its way down a cave. A node now counts as
+  floated over only when it is under water itself, and a fall onto dry ground is steered the same from a wet ledge as
+  from a dry one.
+
 ## 2026-12-16
 
 - **A bot walking a strip one block wide stays on it where the route turns.** On a flat walk the bot heads for the

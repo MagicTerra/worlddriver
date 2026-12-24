@@ -1416,7 +1416,12 @@ public final class ProgressPhase {
             // into the wall). A deliberate
             // swimDown dive (diveEdge) keeps the tight -2.5 + give-up so a real descent isn't skipped.
             double floatOverFloor = diveEdge ? -2.5 : -FLOATOVER_NONDIVE_MAX_DROP;
+            // The node itself must be under water. A film of flowing water over the lip of a dry descent is water at
+            // the
+            // feet too, and there it spent the landing two blocks below: the body left for the one after it and fell
+            // both drops as one.
             boolean floatOverSubmerged = p.isInWater()
+                    && world.isWater(w)
                     && dyNode < -0.5
                     && dyNode > floatOverFloor
                     && (!diveEdge || stepProg.noStepProgressTicks > WATER_DESCEND_GIVEUP);
