@@ -272,10 +272,15 @@ That matches vanilla's 1/25 floating-and-submerged mining speed. It is open only
 resets destroy progress. **Unverified:** measure the progress across one bank dig on the
 benchmark's `dig-ashore` course.
 
-### The deep descent can fall to its death after unstuck burst hops
+### A planned fall ignores the body's health
 
-`DeepDescentTest.aDeepLevelGotoDigsDownFromARockPocket` on NeoForge fell to its death at 9,-15,-20 after unstuck
-burst hops in some runs on 2026-12-15. Not yet reproduced under a debugger.
+`Fall` and `DownBreak` cap a dry fall at `pathfinderMaxDryFall` (4) alone, so a body on one health is routed down a fall
+of four, which kills it. Comments in `DrivePhase` say the planner caps it at `survivableFall`.
+
+### The low-health edge brake never holds on a planned step down
+
+`DrivePhase` arms `edgeBrake` for `lowHpCareful` across a planned descent, but `bridgeBrake`, its only reader, excludes
+planned descents. Decide whether the pin is wanted; if not, drop `lowHpCareful` from `edgeBrake`.
 
 ### A sight-avoiding search spends its ray budget where most cells are in view
 
