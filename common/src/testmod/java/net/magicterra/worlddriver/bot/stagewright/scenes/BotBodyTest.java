@@ -221,7 +221,11 @@ class BotBodyTest {
         game.await()
                 .within(5)
                 .as("the bot respawns once the credits a client would watch are over")
-                .until(() -> game.onServerHolds(s -> bot.player() != before));
+                .until(() -> game.onServerHolds(s -> {
+                    // From the list: until the new player has joined, asking the bot for its player throws.
+                    ServerPlayer now = s.getPlayerList().getPlayer(before.getUUID());
+                    return now != null && now != before;
+                }));
         ServerPlayer after = bot.player();
         assertTrue(game.onServerHolds(s -> !after.isRemoved()), "the new player is in a level");
         assertSame(after, game.onServer(s -> s.getPlayerList().getPlayer(after.getUUID())), "and on the player list");
