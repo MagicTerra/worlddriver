@@ -277,6 +277,17 @@ benchmark's `dig-ashore` course.
 `Fall` and `DownBreak` cap a dry fall at `pathfinderMaxDryFall` (4) alone, so a body on one health is routed down a fall
 of four, which kills it. Comments in `DrivePhase` say the planner caps it at `survivableFall`.
 
+### A step jump from a standstill beside lava is not checked against it
+
+The check that refuses a jump into lava forecasts it with the last tick's input. On the first tick of a plan the body
+stood still, so it reads the jump as straight up and lets it go: a bot at 1,21,-24 in the deep descent jumped for
+3,22,-21 along lava at 1,21,-23 and was burned.
+
+### The cross-country race on CI starts its server bot on an unloaded chunk
+
+`TerrainCourseRaceTest` fails on some NeoForge CI runs with `the chunk under bot is not loaded`, the client's lap done
+and the server's never started. Not seen on the development machine; the cause has not been looked for.
+
 ### The low-health edge brake never holds on a planned step down
 
 `DrivePhase` arms `edgeBrake` for `lowHpCareful` across a planned descent, but `bridgeBrake`, its only reader, excludes
