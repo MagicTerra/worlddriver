@@ -1460,7 +1460,8 @@ public final class DrivePhase {
                 cmdFwd += (rpz * camCos - rpx * camSin) * scale;
             }
         }
-        if (!p.isInWater() && (cmdFwd != 0 || cmdStrafe != 0)) {
+        // Not on a leap: over a gap no body can stop short of what lies in it, and braking drops it in.
+        if (!p.isInWater() && !parkourEdge && (cmdFwd != 0 || cmdStrafe != 0)) {
             // world ↔ camera frame as above: forward = (−sinθ, cosθ), left = (cosθ, sinθ)
             double cam = Math.toRadians(p.getYRot());
             double camSin = Math.sin(cam);

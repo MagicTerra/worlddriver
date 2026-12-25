@@ -71,6 +71,28 @@ public final class BodyForecast {
             double scale = length > 1.0 ? 1.0 / length : 1.0;
             return new Motion(at, velocity, onGround, x * scale, z * scale, sprinting, groundSpeed, width, height);
         }
+
+        /** This body where it is, at rest and pushed nowhere. */
+        public Motion still() {
+            return new Motion(at, Vec3.ZERO, onGround, 0.0, 0.0, sprinting, groundSpeed, width, height);
+        }
+
+        /** The world-space {x, z} push that brakes this motion; see {@link BodyForecast#braking}. */
+        public double[] brake() {
+            return braking(velocity.x, velocity.z, pushSpeed(onGround, sprinting, groundSpeed));
+        }
+    }
+
+    /** The speed a push one long adds in a tick. */
+    private static double pushSpeed(boolean ground, boolean sprinting, double groundSpeed) {
+        return (ground ? groundSpeed : sprinting ? AIR_PUSH_SPRINTING : AIR_PUSH) * INPUT_SCALE;
+    }
+
+    /** The push against a motion, no harder than stops it: a full push on a slower body turns it round. */
+    private static double[] braking(double vx, double vz, double push) {
+        double speed = Math.sqrt(vx * vx + vz * vz);
+        double scale = speed < STOPPED ? 0.0 : Math.min(1.0, speed / push) / speed;
+        return new double[] {-vx * scale, -vz * scale};
     }
 
     /**
@@ -110,7 +132,6 @@ public final class BodyForecast {
         double vy = m.velocity().y;
         double vz = m.velocity().z;
         boolean ground = m.onGround();
-        double airPush = m.sprinting() ? AIR_PUSH_SPRINTING : AIR_PUSH;
         Set<BlockPos> inAlready = new HashSet<>();
         BlockPos in = firstCell(w, x - half, y, z - half, half, m.height(), true, inAlready);
         while (in != null) {
@@ -118,15 +139,13 @@ public final class BodyForecast {
             in = firstCell(w, x - half, y, z - half, half, m.height(), true, inAlready);
         }
         for (int tick = 0; tick < ticks; tick++) {
-            double push = (ground ? m.groundSpeed() : airPush) * INPUT_SCALE;
+            double push = pushSpeed(ground, m.sprinting(), m.groundSpeed());
             double pushX = m.pushX();
             double pushZ = m.pushZ();
             if (tick > 0 && !holdPush) {
-                // Against the motion, and no harder than stops it: a full push on a slower body turns it round.
-                double speed = Math.sqrt(vx * vx + vz * vz);
-                double scale = speed < STOPPED ? 0.0 : Math.min(1.0, speed / push) / speed;
-                pushX = -vx * scale;
-                pushZ = -vz * scale;
+                double[] brake = braking(vx, vz, push);
+                pushX = brake[0];
+                pushZ = brake[1];
             }
             vx += pushX * push;
             vz += pushZ * push;

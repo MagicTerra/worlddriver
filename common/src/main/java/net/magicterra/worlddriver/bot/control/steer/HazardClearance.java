@@ -43,6 +43,13 @@ final class HazardClearance {
         }
         double[] away = awayFrom(met, m.at().x, m.at().z);
         double into = pushX * away[0] + pushZ * away[1];
+        double vx = m.velocity().x;
+        double vz = m.velocity().z;
+        // Already within the margin the forecast meets the hazard whatever the push, so what counts is getting away.
+        if (vx * away[0] + vz * away[1] >= 0
+                && BodyForecast.hazardBeforeStopping(world, m.still(), 1, MARGIN) != null) {
+            return into >= 0 ? null : new Push(pushX - into * away[0], pushZ - into * away[1]);
+        }
         if (into < 0) {
             double slideX = pushX - into * away[0];
             double slideZ = pushZ - into * away[1];
@@ -50,10 +57,8 @@ final class HazardClearance {
                 return new Push(slideX, slideZ);
             }
         }
-        double vx = m.velocity().x;
-        double vz = m.velocity().z;
-        double speed = Math.sqrt(vx * vx + vz * vz);
-        return speed < 1.0e-3 ? new Push(away[0], away[1]) : new Push(-vx / speed, -vz / speed);
+        double[] brake = m.brake();
+        return brake[0] == 0 && brake[1] == 0 ? new Push(away[0], away[1]) : new Push(brake[0], brake[1]);
     }
 
     /**

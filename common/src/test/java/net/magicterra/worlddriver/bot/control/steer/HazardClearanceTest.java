@@ -125,6 +125,22 @@ class HazardClearanceTest {
     }
 
     @Test
+    void aBodyWithinTheMarginKeepsThePushThatTakesItAway() {
+        CharView w = floorAt20(-3, 4);
+        w.set(-1, 21, 0, 'L');
+        BodyForecast.Motion m = motion(new Vec3(0.33, 21.0, 0.5), new Vec3(0.01, -0.078, 0.0), true);
+        assertNull(HazardClearance.clear(w, m, 1.0, 0.0));
+        HazardClearance.Push slid = HazardClearance.clear(w, m, -0.6, 0.8);
+        assertArrayEquals(new double[] {0.0, 0.8}, new double[] {slid.x(), slid.z()}, 1e-9);
+    }
+
+    @Test
+    void aBrakeStopsASlowBodyInsteadOfTurningItRound() {
+        BodyForecast.Motion m = motion(new Vec3(0.5, 21.0, 0.5), new Vec3(0.01, -0.078, 0.0), true);
+        assertArrayEquals(new double[] {-0.01 / (WALK_SPEED * 0.98), 0.0}, m.brake(), 1e-9);
+    }
+
+    @Test
     void sprintingStopsWithinReachOfLavaOnly() {
         CharView w = new CharView();
         w.set(0, 21, 1, 'L');
