@@ -16,6 +16,7 @@ import net.magicterra.worlddriver.bot.planning.PathFinder;
 import net.magicterra.worlddriver.bot.rules.Constraint;
 import net.magicterra.worlddriver.bot.rules.Goal;
 import net.magicterra.worlddriver.bot.rules.Move;
+import net.magicterra.worlddriver.bot.rules.constraints.SightExposure;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.ControlConfig;
 import net.magicterra.worlddriver.config.GameConfig;
@@ -163,10 +164,14 @@ final class RouteStubs {
     private static boolean routeAllows(Navigator nav, BlockPos from, BlockPos to, Goal goal, WorldView world) {
         boolean diagonal = from.getX() != to.getX() && from.getZ() != to.getZ();
         Move.Edge step = new Move.Edge(to, diagonal ? 14 : 10, List.of(), List.of(), diagonal ? "diag" : "walk");
-        for (Constraint c : nav.profile.constraints()) {
-            if (!c.allows(from, to, step, goal, world)) {
-                return false;
+        try {
+            for (Constraint c : nav.profile.constraints()) {
+                if (!c.allows(from, to, step, goal, world)) {
+                    return false;
+                }
             }
+        } catch (SightExposure.RayBudgetExhausted e) {
+            return false; // the search it shares the budget with reruns without the sight rule and finds the way
         }
         return true;
     }

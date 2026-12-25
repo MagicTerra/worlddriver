@@ -842,12 +842,8 @@ public final class ProgressPhase {
                 && nx != null
                 && !world.isWater(nx)
                 && !(foot.equals(w) && p.onGround());
-        boolean landing = se != null
-                && se.move != null
-                && se.move.startsWith(MOVE_FALL)
-                && !world.isWater(w)
-                && !p.onGround()
-                && !p.onClimbable();
+        boolean landing =
+                NavigatorGeometry.fallsToLanding(se) && !world.isWater(w) && !p.onGround() && !p.onClimbable();
         return (takeoff || landing)
                 && !p.isInWater()
                 && foot.getY() >= w.getY()

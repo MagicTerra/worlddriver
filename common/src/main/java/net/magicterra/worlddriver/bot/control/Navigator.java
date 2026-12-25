@@ -104,6 +104,11 @@ public final class Navigator implements Locomotor {
     /** Cached from {@link #profile} the same way: does it carry a {@link NoPlace}? Read by {@link #mayPlace}. */
     private boolean profileForbidsPlace = false;
 
+    /** How long a walk stands for a caller's hand order; an order with no end would hold it for good. */
+    private static final int HAND_WAIT_LIMIT = 1200;
+
+    private int handWaitTicks;
+
     /** The only blocks this walk may place, from its route's {@link FootingOnly}; empty, any. */
     private List<Item> footing = List.of();
 
@@ -474,7 +479,13 @@ public final class Navigator implements Locomotor {
         // A walk that may dig reaches a buried target by digging the target and the cell over it out, as a preview of
         // the same walk does; moving it to a cave nearby sent an adopted shaft route searching for that cave instead.
         // Whether each dig is affordable is the search's to price; this only asks that there is ground and no fluid.
-        if (mayBreak() && world.isSolid(t.below()) && dry(world, t) && dry(world, t.above())) {
+        // A cell nothing digs, a chest's or bedrock's, is no such target: the walk ends beside it.
+        if (mayBreak()
+                && world.isSolid(t.below())
+                && dry(world, t)
+                && dry(world, t.above())
+                && Double.isFinite(world.breakCost(t))
+                && Double.isFinite(world.breakCost(t.above()))) {
             return;
         }
         // navigatorPillarReachGoalNoSnap: don't snap an elevated AIR goal DOWN when it's reachable
@@ -735,7 +746,7 @@ public final class Navigator implements Locomotor {
         // stepUp...), so a safety invariant appended to its tail only covers SOME ticks — the
         // gap #53 death strode over a well mouth from a branch that never reached it. Run the
         // stride floor-guard here, after EVERY decision path, before the avatar integrates.
-        TickStep s = waitsForHand(a, world) ? standForHand(a) : tickInner(a, world);
+        TickStep s = tickInner(a, world);
         drive.settleDigKey(this, a); // a navigator-held attack key outlives its dig by DIG_KEY_RELEASE_TICKS only
         LivingEntity tp = a.entity();
         tel.lastTickTrace = "step=" + s + " jumpTag=" + (jumpTag == null ? "untagged" : jumpTag)
@@ -781,11 +792,21 @@ public final class Navigator implements Locomotor {
         return e != null && (!e.toBreak.isEmpty() || !e.toPlace.isEmpty() || Move.sprintOnly(e.move));
     }
 
-    /** Stand still for the hand: no move, no jump, no sprint. The walk's clocks do not run while it waits. */
-    private static TickStep standForHand(Body a) {
+    /**
+     * Stand still for the hand: no move, no jump, no sprint, though a body that burns or drowns still gets out. The
+     * walk's own clocks do not run while it waits, so the wait has one.
+     */
+    private TickStep standForHand(TickCtx c, Body a, WorldView world) {
         a.commandMove(0f, 0f);
         a.commandJump(false);
         a.commandSprint(false);
+        if (++handWaitTicks > HAND_WAIT_LIMIT) {
+            error = "the hand still holds the use key after " + HAND_WAIT_LIMIT
+                    + " ticks, and the next step digs, places or sprints";
+            return terminalReport(
+                    TickStep.FAILED, PathTrace.Outcome.ERROR, error, "failed:" + error, body.blockPosition());
+        }
+        arbiter.tickWaiting(this, c, a, world);
         return TickStep.WALKING;
     }
 
@@ -796,6 +817,10 @@ public final class Navigator implements Locomotor {
         if (r != null) {
             return r;
         }
+        if (waitsForHand(a, world)) {
+            return standForHand(c, a, world);
+        }
+        handWaitTicks = 0;
         r = stallDetect.run(this, c, a, world);
         if (r != null) {
             return r;

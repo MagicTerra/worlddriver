@@ -193,6 +193,16 @@ public final class NavigatorGeometry {
                         || m.startsWith("parkourDescend"));
     }
 
+    /** An edge whose body falls to its landing: a fall off a lip, or a floor dug out over open space. Null-safe. */
+    public static boolean fallsToLanding(Move.Edge edge) {
+        String m = edge == null ? null : edge.move;
+        return m != null
+                && (m.startsWith("fall")
+                        || "downBreak".equals(m)
+                                && !edge.toBreak.isEmpty()
+                                && edge.toBreak.get(0).getY() > edge.to.getY());
+    }
+
     /** {@link BodyGeometry#soleOnSolid} with this view's notion of solid. */
     public static double soleOnSolid(WorldView w, LivingEntity p) {
         return BodyGeometry.soleOnSolid(w::isSolid, p);

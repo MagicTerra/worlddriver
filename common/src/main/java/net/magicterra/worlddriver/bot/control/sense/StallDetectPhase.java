@@ -14,6 +14,7 @@ import static net.magicterra.worlddriver.bot.control.NavigatorConstants.PILLAR_R
 import static net.magicterra.worlddriver.bot.control.NavigatorConstants.STEPUP_FREEZE_TICKS;
 import static net.magicterra.worlddriver.bot.control.NavigatorConstants.WALL_CHURN_WINDOW;
 import static net.magicterra.worlddriver.bot.control.NavigatorConstants.WEDGE_TICKS;
+import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.fallsToLanding;
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.isDescentEdge;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.plainFlatWalk;
 import static net.magicterra.worlddriver.config.Mod.LOG;
@@ -686,9 +687,10 @@ public final class StallDetectPhase {
     }
 
     /**
-     * Falling along a fall edge, between its takeoff row and its landing: measured across, not down. A fall4 lands four
-     * below its takeoff, so the first tick off the lip read as off the path, and a re-search from each cell of the fall
-     * sent the bot for a landing a row lower than the one it was dropping onto (a cave on the way down from y 60).
+     * On a fall edge, or digging out the floor over a drop, from its takeoff row to its landing: measured across, not
+     * down. A fall4 lands four below its takeoff, so the first tick off the lip read as off the path, and a re-search
+     * from each cell of the fall sent the bot for a landing a row lower than the one it was dropping onto (a cave on
+     * the way down from y 60).
      */
     private static boolean onFall(Navigator nav, BlockPos node, BlockPos foot) {
         if (nav.route.step() < 1) {
@@ -696,11 +698,7 @@ public final class StallDetectPhase {
         }
         BlockPos takeoff = nav.route.path().get(nav.route.step() - 1);
         Move.Edge edge = nav.route.edgeAt(nav.route.step());
-        return foot.getY() <= takeoff.getY()
-                && foot.getY() >= node.getY()
-                && edge != null
-                && edge.move != null
-                && edge.move.startsWith("fall");
+        return foot.getY() <= takeoff.getY() && foot.getY() >= node.getY() && fallsToLanding(edge);
     }
 
     /**
