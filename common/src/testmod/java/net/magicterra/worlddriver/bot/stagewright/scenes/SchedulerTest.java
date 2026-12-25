@@ -29,9 +29,9 @@ class SchedulerTest {
 
     /**
      * A bunker dig cut off mid-shaft leaves the bot idle IN its half-dug, unsealed pit; a fresh bunker started from the
-     * pit floor must finish the job: dig on, carve, step in, plug, genuinely SEALED (gap#75-b, over a real dig on a
-     * server bot). The dig is cut off with {@code mc.bot.cancel} and redone with {@code mc.bot.bunker}, as a caller
-     * that stopped a bunker for something else and wants it back does.
+     * pit floor must finish the job: dig on, carve, step in, plug, genuinely SEALED (over a real dig on a server bot).
+     * The dig is cut off with {@code mc.bot.cancel} and redone with {@code mc.bot.bunker}, as a caller that stopped a
+     * bunker for something else and wants it back does.
      */
     @Test
     void aBunkerRestartedInItsHalfDugShaftSeals(
@@ -88,10 +88,10 @@ class SchedulerTest {
             BlockPos end = bot.player().blockPosition();
             assertTrue(
                     "SEALED".equals(slot.endReason().orElse(null)),
-                    "gap#75-b: the re-armed bunker failed to seal — " + "endReason="
+                    "the re-armed bunker failed to seal — " + "endReason="
                             + slot.endReason().orElse(null) + " lastError="
                             + slot.lastError().orElse(null));
-            assertTrue(enclosed(bot, end), "gap#75-b: SEALED verdict but the pocket is not enclosed at " + end);
+            assertTrue(enclosed(bot, end), "SEALED verdict but the pocket is not enclosed at " + end);
         });
     }
 

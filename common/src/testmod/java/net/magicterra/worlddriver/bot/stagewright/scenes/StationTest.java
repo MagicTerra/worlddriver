@@ -654,8 +654,8 @@ class StationTest {
             ItemStack refuel = furnace.getItem(1);
             assertTrue(
                     refuel.is(Items.COAL),
-                    "gap#64②: fire died with input left — fuel must be reloaded (expected coal), got " + refuel);
-            assertEquals(1, Staging.countItem(fp, Items.CRAFTING_TABLE), "gap#64②: the reload burned the table");
+                    "fire died with input left — fuel must be reloaded (expected coal), got " + refuel);
+            assertEquals(1, Staging.countItem(fp, Items.CRAFTING_TABLE), "the reload burned the table");
 
             // Phase 3 — cook (inject result) and let the smelt finish: ALL THREE slots taken back.
             furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 2));
