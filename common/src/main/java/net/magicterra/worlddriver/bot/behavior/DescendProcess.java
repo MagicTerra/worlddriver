@@ -282,7 +282,8 @@ public final class DescendProcess implements BotProcess {
      * stair used to end the whole descent although its floor was a block or two lower.
      */
     private static String landingRefusal(WorldView w, Level lvl, BlockPos feet) {
-        for (int drop = 0; drop <= MAX_DROP; drop++) {
+        // The landing cell is itself a block below the body, so a floor found at `drop` is a fall of drop + 1.
+        for (int drop = 0; drop < MAX_DROP; drop++) {
             BlockPos at = feet.below(drop);
             BlockPos floor = at.below();
             String wet = drop > 0 ? wetOrHazard(w, at, " at ") : null;
