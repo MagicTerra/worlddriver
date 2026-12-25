@@ -27,6 +27,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.item.Items;
@@ -44,6 +45,9 @@ import org.junit.jupiter.api.Test;
  */
 @Scene("wd.scenes")
 class ExternalEventsTest {
+
+    /** Twice what a dug block's drop takes to land and stop sliding. */
+    private static final int DROP_REST_TICKS = 40;
 
     private static final String REPORTED = " reported ";
 
@@ -128,7 +132,13 @@ class ExternalEventsTest {
             fail("item.spawn for the dropped " + drop + " was reported as " + spawned
                     + ", expected one cobblestone of age 0");
         }
-        bot.goTo(Targets.block(cell));
+        // To where it came to rest: now and then it rolls out of reach of a body that stops in the dug cell.
+        game.ticks(DROP_REST_TICKS);
+        BlockPos rest = game.onServer(s -> {
+            Entity lying = s.getLevel(plot.dimension()).getEntity((int) number(drop));
+            return lying == null ? cell : lying.blockPosition();
+        });
+        bot.goTo(Targets.block(rest));
         game.await()
                 .within(200)
                 .as("the bot walks onto the cobblestone and picks it up")
