@@ -40,4 +40,10 @@ class AheadOnLegTest {
     void theLastNodeHasNoNextToMistakeItFor() {
         assertFalse(PathSmoothing.aheadOnLeg(BRIDGE, 3, 0.5, 0.5));
     }
+
+    @Test
+    void aPillarsFootIsNotHeldAheadOfTheBodyBesideIt() {
+        List<BlockPos> pillar = List.of(new BlockPos(0, 64, 0), new BlockPos(4, 64, 0), new BlockPos(4, 65, 0));
+        assertFalse(PathSmoothing.aheadOnLeg(pillar, 1, 3.6, 0.5));
+    }
 }
