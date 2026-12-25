@@ -1513,7 +1513,7 @@ public final class ProgressPhase {
                         // A pulled leg along a one-wide bridge that ends in a one-block jog: from its near end, half a
                         // body to the jog's side, the node after the jog is the nearer by a hair, seven blocks off.
                         && !(!p.isInWater()
-                                && foot.getY() == w.getY()
+                                && foot.getY() >= w.getY()
                                 && aheadOnLeg(nav.route.path(), nav.route.step(), p.getX(), p.getZ()))
                         && !(!overshot && p.isInWater() && nx.getY() - p.getY() > 0.5 && !cruisePassed);
             }
@@ -1550,7 +1550,7 @@ public final class ProgressPhase {
                     && nav.route.seg.pathBestEffort
                     && (tailOvershot || tailDroppedPast || tailReady(nav, p, foot, w, cur2));
             boolean crossedDescendNode = crossedDescendNode(nav, p, se, w, within || passed);
-            boolean crossedWalkNode = crossedWalkNode(nav, p, se, w, within || passed || crossedDescendNode);
+            boolean crossedWalkNode = crossedWalkNode(nav, p, se, w, cur2, within || passed || crossedDescendNode);
             boolean waterStepDownFloat = waterStepDownFloat(
                     nav, world, p, se, w, cur2, within || passed || crossedDescendNode || crossedWalkNode);
             boolean waterWalkReach = waterWalkReach(
@@ -1880,14 +1880,17 @@ public final class ProgressPhase {
      *
      * @param settled an earlier advance gate already fired
      */
-    private boolean crossedWalkNode(Navigator nav, LivingEntity p, Move.Edge se, BlockPos w, boolean settled) {
+    private boolean crossedWalkNode(
+            Navigator nav, LivingEntity p, Move.Edge se, BlockPos w, double cur2, boolean settled) {
         if (settled
                 || se == null
                 || se.move == null
                 || !"walk".equals(se.move)
                 || p.isInWater()
                 || stepProg.noStepProgressTicks <= WALK_OVERSHOOT_STUCK_TICKS
-                || nav.route.step() + 1 >= nav.route.path().size()) {
+                || nav.route.step() + 1 >= nav.route.path().size()
+                // Held up at a long leg's near end is not an orbit round the node at its far one.
+                || cur2 > OVERSHOOT_RESYNC_SQ && aheadOnLeg(nav.route.path(), nav.route.step(), p.getX(), p.getZ())) {
             return false;
         }
         BlockPos nxw = nav.route.path().get(nav.route.step() + 1);

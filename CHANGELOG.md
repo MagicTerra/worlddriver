@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A bridge one block wide is walked to its end before the turn after it.** Where a long straight stretch ends in a
   one-block step aside, a bot half a body to that side at the near end was a hair closer to the block after the turn, so
   the walk took the whole bridge as done and made for that block, off the bridge's edge. A bot in the Nether dug its way
-  into a pit from there. A stretch still ahead of the bot is no longer taken as walked.
+  into a pit from there. A stretch still ahead of the bot is no longer taken as walked, nor
+  is it when the bot is held up at the near end or hops there.
 
 ## 2026-12-24
 

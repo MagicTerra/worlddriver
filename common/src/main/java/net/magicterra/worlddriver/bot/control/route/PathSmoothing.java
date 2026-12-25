@@ -555,11 +555,9 @@ public final class PathSmoothing {
     }
 
     /**
-     * Whether a body at {@code x, z} still has node {@code step} well ahead of it on the level straight leg that leads
-     * there: short of the node, and further from it than the node is from the next one. Out there the next node being
-     * the nearer of the two says only which side of the leg the body is on. Asked of legs two blocks or longer, which
-     * is what pulling a path straight makes; false for any other, and for a next node stacked on this one, which a body
-     * may start to climb to from beside its foot.
+     * Whether a body at {@code x, z} is short of node {@code step} on a pulled, level leg by more than the next node is
+     * past it: out there the nearer of the two tells only the side of the leg the body is on. False when the next node
+     * is stacked on this one, whose climb may start beside its foot.
      */
     public static boolean aheadOnLeg(List<BlockPos> path, int step, double x, double z) {
         if (step <= 0 || step + 1 >= path.size()) {
