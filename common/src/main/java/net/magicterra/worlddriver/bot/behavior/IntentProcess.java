@@ -52,6 +52,9 @@ public final class IntentProcess implements BotProcess, Navigating {
 
     private static final double ANCHOR_DIRTY_DIST_SQ = 2 * 2;
 
+    /** Scans in a row that found no anchor after which a goto waiting for it to move gives up: ten seconds. */
+    private static final int ANCHOR_LOST_SCANS = 10;
+
     private final Intent intent;
 
     private final Navigator navigator;
@@ -88,6 +91,8 @@ public final class IntentProcess implements BotProcess, Navigating {
      * {@link #trackAnchor} sees the anchor move and starts the walk again.
      */
     private boolean waitingForAnchor;
+
+    private int anchorlessScans; // scans in a row that did not find the anchor
 
     private String failure;
 
@@ -184,7 +189,13 @@ public final class IntentProcess implements BotProcess, Navigating {
             trackAnchor(a, el);
         }
         if (waitingForAnchor) {
-            return false;
+            if (anchorlessScans < ANCHOR_LOST_SCANS) {
+                return false;
+            }
+            String lost =
+                    navigator.result().reason() + "; the leash's anchor " + el.entity() + " is no longer in reach";
+            st.mc_goto.lastError = lost;
+            return ended(st, lost, intent.targets().size() - 1);
         }
         final Locomotor.Status s = navigator.tick(a, w);
         judgeSearch(body == null ? null : body.blockPosition());
@@ -226,6 +237,11 @@ public final class IntentProcess implements BotProcess, Navigating {
         if (s == Locomotor.Status.FAILED) {
             st.mc_goto.lastError = navigator.result().reason();
         }
+        return ended(st, shortfall, last);
+    }
+
+    /** The goto is over, {@code shortfall} saying what it fell short of, null for nothing. */
+    private boolean ended(BotState st, String shortfall, int last) {
         st.mc_goto.goalReached = navigator.result().goalReached();
         st.mc_goto.endReason = navigator.result().endReason();
         st.mc_goto.finalDist = navigator.result().finalDist();
@@ -255,6 +271,7 @@ public final class IntentProcess implements BotProcess, Navigating {
             ticksSinceAnchorSolve = 0;
             LivingEntity self = a.entity();
             Entity anchor = self != null ? EntityFind.nearest(self.level(), self, el.entity()) : null;
+            anchorlessScans = anchor == null ? anchorlessScans + 1 : 0;
             if (anchor != null) {
                 BlockPos ab = anchor.blockPosition();
                 if (lastAnchor == null || ab.distSqr(lastAnchor) > ANCHOR_DIRTY_DIST_SQ) {
@@ -272,7 +289,7 @@ public final class IntentProcess implements BotProcess, Navigating {
                     }
                 }
             }
-            // anchor==null → stale lastAnchor keeps governing; tolerated, not fatal.
+            // anchor==null → stale lastAnchor keeps governing a walk; one waiting for the anchor gives up in the end.
         }
     }
 
