@@ -133,12 +133,23 @@ public abstract class ServerBot implements Bot {
      */
     @Override
     public boolean cancelAction(ActionHandle action, String reason) {
+        boolean held = brain.userProcess() != null;
         if (!brain.cancelAction(body(), action, reason)) {
             return false;
         }
-        finished = true;
-        last = Locomotor.Status.FAILED;
+        taskCancelled(held);
         return true;
+    }
+
+    /**
+     * After a cancel, with whether a task was {@code held} before it: the bot's task has ended only when none is held
+     * now. A cancel can stop a hand or view order beside the task, or one task of two stacked, and leave one running.
+     */
+    private void taskCancelled(boolean held) {
+        if (held && brain.userProcess() == null) {
+            finished = true;
+            last = Locomotor.Status.FAILED;
+        }
     }
 
     /** The tick threw: the task ends with the error, and its action fails. */
@@ -225,8 +236,7 @@ public abstract class ServerBot implements Bot {
         String kind = busy() ? activeKind() : null;
         if (kind != null && ("all".equals(process) || kind.equals(process))) {
             brain.cancel(body(), "all".equals(process) ? "all" : kind);
-            finished = true;
-            last = Locomotor.Status.FAILED;
+            taskCancelled(true);
             return kind;
         }
         List<String> stood = brain.cancel(body(), process);
