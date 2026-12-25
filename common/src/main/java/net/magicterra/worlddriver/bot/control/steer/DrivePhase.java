@@ -546,14 +546,7 @@ public final class DrivePhase {
      * Only a fall: a leap down needs its run-up.
      */
     private static boolean holdsNodeColumn(
-            Navigator nav,
-            WorldView world,
-            LivingEntity p,
-            BlockPos foot,
-            Move.Edge edge,
-            BlockPos wp,
-            double colDx,
-            double colDz) {
+            Navigator nav, WorldView world, BlockPos foot, Move.Edge edge, BlockPos wp, double colDx, double colDz) {
         int step = nav.route.step();
         boolean takeoff = step + 1 < nav.route.path().size()
                 && dryFall(world, nav.route.edgeAt(step + 1), nav.route.path().get(step + 1));
@@ -1298,7 +1291,7 @@ public final class DrivePhase {
         // 1039,150,1000 to 1041,150,998).
         float driveTargetYaw = onward != null
                 ? onward
-                : holdsNodeColumn(nav, world, p, foot, edge, wp, stepColDx, stepColDz)
+                : holdsNodeColumn(nav, world, foot, edge, wp, stepColDx, stepColDz)
                         ? (float) Math.toDegrees(Math.atan2(-stepColDx, stepColDz))
                         : ControlConfig.navigatorLaunchDrivesLanding && parkourEdge
                                 ? descentNodeYaw
@@ -1340,7 +1333,7 @@ public final class DrivePhase {
                         || edge.move.startsWith("fall")
                         || edge.move.startsWith("stepDown"))
                 && Math.abs(angleDiff(aimYaw, descentNodeYaw)) > WATER_DRIVE_MAX_TURN
-                && !holdsNodeColumn(nav, world, p, foot, edge, wp, stepColDx, stepColDz)) {
+                && !holdsNodeColumn(nav, world, foot, edge, wp, stepColDx, stepColDz)) {
             if (++driveLatch.descentDriveRejectStreak <= WATER_DRIVE_MAX_REJECT) {
                 driveTargetYaw = aimYaw;
             } else {
