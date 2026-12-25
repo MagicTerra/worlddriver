@@ -30,12 +30,16 @@ public final class FootingHand implements Equipment {
     /** Whether {@code p} carries one of {@code only} that a pillar ({@code pillar}) or footing may be built of. */
     public static boolean carries(Player p, List<Item> only, boolean pillar) {
         for (Item item : only) {
-            if (BuildBlocks.footingRank(new ItemStack(item), pillar) != BuildBlocks.UNUSABLE
-                    && p.getInventory().countItem(item) > 0) {
+            if (BuildBlocks.footingRank(new ItemStack(item), pillar) != BuildBlocks.UNUSABLE && inBag(p, item)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether one is where {@link Equipment#holdItem} finds it and the planner counts it, which the offhand is not. */
+    private static boolean inBag(Player p, Item item) {
+        return p.getInventory().items.stream().anyMatch(stack -> stack.is(item));
     }
 
     @Override
@@ -64,8 +68,7 @@ public final class FootingHand implements Equipment {
         }
         for (Item item : only) {
             ItemStack probe = new ItemStack(item);
-            if (BuildBlocks.footingRank(probe, pillar) != BuildBlocks.UNUSABLE
-                    && p.getInventory().countItem(item) > 0) {
+            if (BuildBlocks.footingRank(probe, pillar) != BuildBlocks.UNUSABLE && inBag(p, item)) {
                 return body.holdItem(item);
             }
         }

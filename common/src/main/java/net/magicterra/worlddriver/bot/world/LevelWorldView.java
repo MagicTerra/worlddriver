@@ -232,8 +232,10 @@ public final class LevelWorldView implements StateWorldView {
     }
 
     @Override
-    public void footing(List<Item> only) {
+    public List<Item> footing(List<Item> only) {
+        List<Item> before = footing;
         footing = List.copyOf(only);
+        return before;
     }
 
     @Override

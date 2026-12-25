@@ -169,10 +169,11 @@ public interface WorldView {
 
     /**
      * From now on count only {@code only} toward {@link #placeableBlockCount} and {@link #canPlace}; empty counts every
-     * usable block. The navigator sets it each tick from its walk's route; a view with no inventory ignores it.
+     * usable block. The navigator sets it for each tick of its walk and a search for each slice of its own, from the
+     * route; a view with no inventory ignores it. Answers the list it replaces, for the caller to put back.
      */
-    default void footing(List<Item> only) {
-        // No inventory, nothing to narrow.
+    default List<Item> footing(List<Item> only) {
+        return List.of(); // no inventory, nothing to narrow
     }
 
     /**

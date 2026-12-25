@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.magicterra.worlddriver.bot.rules.Capability;
 import net.magicterra.worlddriver.bot.rules.CapabilityProfile;
 import net.magicterra.worlddriver.bot.rules.Constraint;
@@ -24,12 +25,14 @@ import net.magicterra.worlddriver.bot.rules.MoveCatalog;
 import net.magicterra.worlddriver.bot.rules.SearchAware;
 import net.magicterra.worlddriver.bot.rules.SearchProfile;
 import net.magicterra.worlddriver.bot.rules.SearchScope;
+import net.magicterra.worlddriver.bot.rules.constraints.FootingOnly;
 import net.magicterra.worlddriver.bot.rules.constraints.NoWater;
 import net.magicterra.worlddriver.bot.rules.constraints.SightExposure;
 import net.magicterra.worlddriver.bot.world.WorldView;
 import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.config.PlanningConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 
 /**
  * A* over BlockPos with the {@link Move} catalog as the neighbor function.
@@ -416,9 +419,32 @@ public final class PathFinder {
         return s.result();
     }
 
+    private Search open(
+            BlockPos start, Goal goal, boolean noPlace, SearchProfile under, SearchScope scope, boolean sightDropped) {
+        return onItsFooting(under, () -> new Search(start, goal, noPlace, under, scope, sightDropped));
+    }
+
+    /**
+     * Runs {@code work} of a search under {@code under} with the view counting only the blocks its {@link FootingOnly}
+     * names. The search asks for it itself: a preview, and a slice run between ticks, have no navigator to set it.
+     */
+    private <T> T onItsFooting(SearchProfile under, Supplier<T> work) {
+        for (Constraint c : under == null ? List.<Constraint>of() : under.constraints()) {
+            if (c instanceof FootingOnly only) {
+                List<Item> before = world.footing(only.blocks());
+                try {
+                    return work.get();
+                } finally {
+                    world.footing(before);
+                }
+            }
+        }
+        return work.get();
+    }
+
     /** Creates a search from {@code start} to {@code goal} under this finder's profile. */
     public Search newSearch(BlockPos start, Goal goal) {
-        return new Search(start, goal, false, profile, null, false);
+        return open(start, goal, false, profile, null, false);
     }
 
     /**
@@ -427,7 +453,7 @@ public final class PathFinder {
      * search returned a path needing more placed blocks than the inventory holds.
      */
     public Search newSearch(BlockPos start, Goal goal, boolean suppressPlace) {
-        return new Search(start, goal, suppressPlace, profile, null, false);
+        return open(start, goal, suppressPlace, profile, null, false);
     }
 
     /**
@@ -987,7 +1013,7 @@ public final class PathFinder {
                 return done;
             }
             try {
-                boolean done = advanceOnce(sliceMs);
+                boolean done = onItsFooting(profile, () -> advanceOnce(sliceMs));
                 if (done && wantsDiveRetry()) {
                     LOG.info(
                             "[pathfinder] no surface route — rerunning with diving allowed owner={} start={} goal={}"
@@ -997,7 +1023,7 @@ public final class PathFinder {
                             goal,
                             expanded);
                     retryDives = true;
-                    retry = new Search(start, goal, suppressPlace, withDive(profile), scope, sightDropped);
+                    retry = open(start, goal, suppressPlace, withDive(profile), scope, sightDropped);
                     // The surface search has just spent this tick's slice; the rerun starts on the next tick rather
                     // than spending a second slice now.
                     return false;
@@ -1011,7 +1037,7 @@ public final class PathFinder {
                         start.toShortString(),
                         goal,
                         expanded);
-                retry = new Search(start, goal, suppressPlace, withoutSight(profile), scope, true);
+                retry = open(start, goal, suppressPlace, withoutSight(profile), scope, true);
                 return retry.advance(sliceMs);
             }
         }
