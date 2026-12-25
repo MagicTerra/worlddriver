@@ -132,6 +132,13 @@ public final class Safety {
 
     /** Guard a tick that keeps walking. */
     public void run(Body a, WorldView world) {
+        LivingEntity body = a.entity();
+        if (body != null && body.isInLava()) {
+            // A pin holds the body where it burns, so none is raised in lava and one raised before the lava came is let
+            // go: its tail does not run down over an open column.
+            stand(a);
+            return;
+        }
         boolean fired = strideFloorGuard(a, world);
         boolean footing = footingGuard(a, world);
         // Pin HYSTERESIS: the guard's fire predicate needs translation (h ≥ 0.03), so the
@@ -272,9 +279,7 @@ public final class Safety {
             return false;
         }
         LivingEntity p = a.entity();
-        // In lava a pin holds the body where it burns: a deep descent that drifted into a lava column on a 0.03 sole
-        // was held there beside the column's drop until it burned to death.
-        if (p == null || p.isInWater() || p.isInLava()) {
+        if (p == null || p.isInWater()) {
             return false;
         }
         // NOT p.onGround(): that flag is verticalCollisionBelow, i.e. a report on the last move(),
@@ -791,7 +796,11 @@ public final class Safety {
         if (bottomless) {
             p.setDeltaMovement(0.0, dm.y, 0.0);
         }
+        // Lava falling down the column has nowhere to go once the column is closed under it: it spreads level with the
+        // plug's top, into the cell the bot stands in. A lava lake below an open column is still plugged over.
+        boolean lavaFall = world.isBurning(strideCell) || world.isBurning(strideCell.above());
         boolean canPlug = WorldConfig.allowPlace
+                && !lavaFall
                 && !nav.blocks.breakHeld()
                 && (bottomless || constructionPlan || guardPlugFires >= GUARD_PLUG_ARM_FIRES);
         boolean held = canPlug && nav.equipment.holdPlaceable();

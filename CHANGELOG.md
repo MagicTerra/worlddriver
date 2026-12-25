@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-25
+
+- **A bot on the lip of a shaft a lava fall comes down no longer burns to death there.** The guard that keeps a walk off
+  a deadly drop closes the drop with a block when it keeps meeting it. Under falling lava that left the lava nowhere to
+  go but level, into the bot's own cell; it now leaves such a shaft open and only holds the bot back. The guard's hold
+  also stayed on once the bot was in lava, sneaking and not jumping, for 25 ticks of burning; it now lets go at once.
+
 ## 2026-12-24
 
 - **A bot leaving a ledge with water running over it takes a stepped descent one drop at a time.** With flowing water at
