@@ -483,23 +483,31 @@ public final class SmeltProcess implements BotProcess {
             if (from < 0) {
                 break;
             }
-            int carried = menu.getSlot(from).getItem().getCount();
-            menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
-            if (carried <= want) {
-                menus.containerClick(menu.containerId, AbstractFurnaceMenu.INGREDIENT_SLOT, 0, ClickType.PICKUP);
-            } else {
-                for (int i = 0; i < want; i++) {
-                    menus.containerClick(menu.containerId, AbstractFurnaceMenu.INGREDIENT_SLOT, 1, ClickType.PICKUP);
-                }
-            }
-            if (!menu.getCarried().isEmpty()) {
-                menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
-            }
+            moveItems(menu, from, AbstractFurnaceMenu.INGREDIENT_SLOT, want);
             if (slot.getItem().getCount() == there) {
                 break; // the slot is full, or the clicks did not land
             }
         }
         return slot.getItem().getCount();
+    }
+
+    /**
+     * Moves up to {@code want} of the stack at {@code from} into {@code to}, the rest back where it came from. A stack
+     * no larger is laid down whole: a right-click made once the cursor is empty takes half of {@code to} up again.
+     */
+    private void moveItems(AbstractContainerMenu menu, int from, int to, int want) {
+        int carried = menu.getSlot(from).getItem().getCount();
+        menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
+        if (carried <= want) {
+            menus.containerClick(menu.containerId, to, 0, ClickType.PICKUP);
+        } else {
+            for (int i = 0; i < want; i++) {
+                menus.containerClick(menu.containerId, to, 1, ClickType.PICKUP);
+            }
+        }
+        if (!menu.getCarried().isEmpty()) {
+            menus.containerClick(menu.containerId, from, 0, ClickType.PICKUP);
+        }
     }
 
     /** How many this smelt loaded, or found in the furnace it came back to. */
@@ -522,26 +530,29 @@ public final class SmeltProcess implements BotProcess {
         if (fuelSlot < 0) {
             return -1;
         }
-        ItemStack source = menu.slots.get(fuelSlot).getItem();
+        ItemStack source = menu.slots.get(fuelSlot).getItem().copy();
         fuelChosen = path(itemId(source));
-        ItemStack present = menu.getSlot(AbstractFurnaceMenu.FUEL_SLOT).getItem();
+        Slot slot = menu.getSlot(AbstractFurnaceMenu.FUEL_SLOT);
         // Only what this load burns: a whole stack in one furnace left none to light a second one with.
         int want = Math.max(1, (int)
                 Math.ceil(COOK_TICKS_PER_ITEM * (double) Math.max(1, targetOut) / Math.max(1, burnOf(source))));
-        int more = present.isEmpty()
-                ? want
-                : ItemStack.isSameItemSameComponents(present, source) ? want - present.getCount() : 0;
-        if (more > 0) {
-            menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
-            for (int i = 0; i < more; i++) {
-                menus.containerClick(menu.containerId, AbstractFurnaceMenu.FUEL_SLOT, 1, ClickType.PICKUP);
+        for (int from = fuelSlot; from >= 0; from = findInvMenuSlot(menu, s -> sameItem(s.getItem(), source))) {
+            int there = slot.getItem().getCount();
+            if (there >= want || there > 0 && !sameItem(slot.getItem(), source)) {
+                break;
             }
-            // The rest goes back where it came from; a no-op when the cursor is empty.
-            menus.containerClick(menu.containerId, fuelSlot, 0, ClickType.PICKUP);
+            moveItems(menu, from, AbstractFurnaceMenu.FUEL_SLOT, want - there);
+            if (slot.getItem().getCount() == there) {
+                break; // the slot is full, or the clicks did not land
+            }
         }
-        ItemStack landed = menu.getSlot(AbstractFurnaceMenu.FUEL_SLOT).getItem();
+        ItemStack landed = slot.getItem();
         fuelBurnLoaded = landed.getCount() * burnOf(landed);
         return fuelBurnLoaded;
+    }
+
+    private static boolean sameItem(ItemStack a, ItemStack b) {
+        return ItemStack.isSameItemSameComponents(a, b);
     }
 
     private void smeltWait(Player p) {
