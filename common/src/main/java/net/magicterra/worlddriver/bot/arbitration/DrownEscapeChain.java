@@ -844,6 +844,7 @@ public final class DrownEscapeChain implements Chain {
             return;
         }
         body.commandJump(false);
+        body.commandSneak(false); // a server body keeps the last sneak, and sneaking in water sinks it
         body.blockInteraction().ifPresent(b -> b.breakHold(false));
     }
 }

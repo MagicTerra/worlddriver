@@ -81,6 +81,20 @@ public final class LavaProximityEscape {
 
     private int quenchTicks;
 
+    /** Whether the last tick this drove commanded a sneak. */
+    private boolean sneaking;
+
+    /**
+     * Before the body's task: takes back the sneak of the last tick, which a server body holds until told otherwise.
+     * Taken back on handing over instead, it would undo a sneak the task commanded that same tick.
+     */
+    public void letGoOfSneak(Body body) {
+        if (sneaking) {
+            sneaking = false;
+            body.commandSneak(false);
+        }
+    }
+
     /**
      * Drives the walk away from nearby lava this tick, holding the movement keys while it does.
      *
@@ -91,6 +105,10 @@ public final class LavaProximityEscape {
         LivingEntity p = body.entity();
         if (!BehaviorConfig.lavaProximityEscape) {
             reset("off");
+            return false;
+        }
+        if (world.signals().leaping && !p.isInLava()) {
+            reset("leaping over it");
             return false;
         }
         Level level = p.level();
@@ -219,7 +237,7 @@ public final class LavaProximityEscape {
                 // Every side is wall, lava, or a drop the body does not survive. A push anyway walked a bot off the
                 // tread of a stair beside a lava fall into the shaft under it; holding on the floor it has does not.
                 body.commandMove(0f, 0f);
-                body.commandSneak(true);
+                sneak(body, true);
                 body.commandJump(false);
                 return true;
             }
@@ -246,9 +264,14 @@ public final class LavaProximityEscape {
         if (ledge) {
             p.setSprinting(false);
         }
-        body.commandSneak(ledge && !descending);
+        sneak(body, ledge && !descending);
         body.commandJump(!ledge && p.horizontalCollision || p.isInLava());
         return true;
+    }
+
+    private void sneak(Body body, boolean on) {
+        sneaking = on;
+        body.commandSneak(on);
     }
 
     /**

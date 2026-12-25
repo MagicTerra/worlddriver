@@ -342,7 +342,8 @@ public final class BotBrain {
         arbitrateUse(body, world, c);
         // Said after the hand's tick, so an order that let go this tick no longer holds the walk.
         world.signals().handHeld = hand.process() != null;
-        view.before(body, world, state);
+        lavaEscape.letGoOfSneak(body);
+        view.before(body, world, state, autoShield.raised());
         // autoTotem owns the offhand slot (not the use key) — runs concurrently.
         if (BotConfig.autoTotem) {
             autoTotem.tick(body);

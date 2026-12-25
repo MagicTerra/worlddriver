@@ -44,6 +44,12 @@ public final class MoveSignals {
     /** The navigator walked this tick with the head on {@link #heldLook}. */
     public boolean viewGiven;
 
+    /**
+     * The navigator is in the air on a planned leap. What lies in the gap is already accounted for, and turning back
+     * over it is what drops the body in.
+     */
+    public boolean leaping;
+
     private boolean clutchPlanned;
 
     private int clutchX;
@@ -83,6 +89,7 @@ public final class MoveSignals {
         handHeld = false;
         heldLook = null;
         viewGiven = false;
+        leaping = false;
         clutchPlanned = false;
     }
 }

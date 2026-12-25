@@ -105,6 +105,7 @@ public final class EdgeGuardsPhase {
         cx.edges.edge = edge;
         cx.edges.wp = wp;
         cx.edges.parkourEdge = parkourEdge;
+        world.signals().leaping = parkourEdge && !cx.frame.player.onGround();
         cx.edges.bridging = bridging;
         cx.edges.placingEdge = placingEdge;
         cx.edges.steppingOffFall = steppingOffFall;

@@ -16,10 +16,18 @@ public final class HeldView {
     /** The held look, or nothing. */
     public final SideChannel channel = new SideChannel();
 
-    /** Before the task: run the held look and tell the walk where it looks this tick. */
-    public void before(Body body, WorldView w, BotState st) {
+    /**
+     * Before the task: run the held look and tell the walk where it looks this tick. With the shield up the look
+     * yields: a shield blocks only what it faces, and the reflex that raised it has turned the body to the threat.
+     */
+    public void before(Body body, WorldView w, BotState st, boolean shieldRaised) {
         channel.tick(body, w, st);
-        w.signals().heldLook = channel.process() instanceof HoldLookProcess h ? h.aim() : null;
+        float[] look = null;
+        if (channel.process() instanceof HoldLookProcess h) {
+            h.yielded(shieldRaised);
+            look = shieldRaised ? null : h.aim();
+        }
+        w.signals().heldLook = look;
     }
 
     /** After the task: face the held look unless the task {@code taskRan} kept the head for itself. */
