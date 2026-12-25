@@ -555,6 +555,31 @@ public final class PathSmoothing {
     }
 
     /**
+     * Whether a body at {@code x, z} still has node {@code step} well ahead of it on the level straight leg that leads
+     * there: short of the node, and further from it than the node is from the next one. Out there the next node being
+     * the nearer of the two says only which side of the leg the body is on. Asked of legs two blocks or longer, which
+     * is what pulling a path straight makes; false for any other.
+     */
+    public static boolean aheadOnLeg(List<BlockPos> path, int step, double x, double z) {
+        if (step <= 0 || step + 1 >= path.size()) {
+            return false;
+        }
+        BlockPos from = path.get(step - 1);
+        BlockPos w = path.get(step);
+        BlockPos next = path.get(step + 1);
+        double legX = w.getX() - from.getX();
+        double legZ = w.getZ() - from.getZ();
+        if (from.getY() != w.getY() || legX * legX + legZ * legZ < 4) {
+            return false;
+        }
+        double toX = w.getX() + 0.5 - x;
+        double toZ = w.getZ() + 0.5 - z;
+        double turnX = next.getX() - w.getX();
+        double turnZ = next.getZ() - w.getZ();
+        return legX * toX + legZ * toZ > 0 && toX * toX + toZ * toZ > turnX * turnX + turnZ * turnZ;
+    }
+
+    /**
      * Where to cut a best-effort segment whose tail sinks into a dip: the last node at the segment's highest Y, when
      * the tail ends at least {@link #SUNK_TAIL_DROP} below it; -1 when the segment should be committed whole. An XZ
      * goal's estimate ignores Y, so a budget-limited search happily spends its last nodes descending off a ridge toward

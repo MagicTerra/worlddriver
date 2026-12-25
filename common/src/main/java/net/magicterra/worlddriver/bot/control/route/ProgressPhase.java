@@ -20,6 +20,7 @@ import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.floodedSh
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.soleOnSolid;
 // Not in NavigatorGeometry: that class is pure functions of their arguments and reads no BotConfig.
 // This one consults navigatorPillarSurfacePlace, so it stays with the phase that owns the carve-out.
+import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.aheadOnLeg;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.beyondNode;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.hasPendingEdge;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.losWalkable;
@@ -1509,6 +1510,11 @@ public final class ProgressPhase {
                         && (Math.abs(w.getY() - p.getY()) < 1.5 || droppedPastDescend || cruisePassed)
                         && (Math.abs(nx.getY() - p.getY()) < 1.2 || cruisePassed)
                         && !unclimbedUnderOverhead // see the note at `within`
+                        // A pulled leg along a one-wide bridge that ends in a one-block jog: from its near end, half a
+                        // body to the jog's side, the node after the jog is the nearer by a hair, seven blocks off.
+                        && !(!p.isInWater()
+                                && foot.getY() == w.getY()
+                                && aheadOnLeg(nav.route.path(), nav.route.step(), p.getX(), p.getZ()))
                         && !(!overshot && p.isInWater() && nx.getY() - p.getY() > 0.5 && !cruisePassed);
             }
             // TAIL overshoot: the foot blew past the FINAL node of a best-effort
