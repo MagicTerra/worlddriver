@@ -529,17 +529,16 @@ class BridgeTest {
         plot.fill(13, DECK + 2, 0, 16, DECK + 2, 5, Blocks.STONE);
     }
 
-    /**
-     * A route that lands once the bot is past the leap it begins with: the bot goes back to the take-off. Taken for
-     * walked because the landing was the nearer, the take-off was skipped and the leap flown off the deck's side.
-     */
+    /** A route that lands once the bot is past the leap it begins with: the bot goes back to the take-off. */
     @Test
     void bridgeRouteLandsPastItsLeap(Game game, @Plot.Centered @Plot.Size(x = 80, y = 64, z = 20) Plot plot) {
-        // The thinnest slices, so that the search takes longer than the first tick.
-        liveStack(game).set("pathfinder.sliceMs", 1).set("pathfinder.idleSliceMs", 1);
+        // The thinnest slices, and blocks to place for a search of thousands of cells: it lands well after the first
+        // tick.
+        liveStack(game).set(ALLOW_PLACE, true).set("pathfinder.sliceMs", 1).set("pathfinder.idleSliceMs", 1);
         final BlockPos goal = footholdRig(plot);
         bypassBranch(plot);
         SceneBot bot = spawn(game, plot, -2, DECK + 1, 0);
+        bot.give(Items.DIRT, 16);
         Run r = game.onServer(s -> {
             ServerPlayer fp = bot.player();
             BlockPos past = plot.at(10, DECK + 1, 0);

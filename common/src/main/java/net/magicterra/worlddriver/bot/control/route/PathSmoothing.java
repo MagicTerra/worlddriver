@@ -17,6 +17,7 @@ import net.magicterra.worlddriver.config.GameConfig;
 import net.magicterra.worlddriver.config.WorldConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Path post-processing for the {@link net.magicterra.worlddriver.bot.control.Navigator}: string-pulling flat staircase
@@ -49,6 +50,9 @@ public final class PathSmoothing {
 
     /** Within a cell and a half of a leg a body counts as on it. */
     private static final double ON_LEG_SQ = 2.25;
+
+    /** A jump's height: a leg further above or below the feet is another floor. */
+    private static final double ON_LEG_HEIGHT = 1.5;
 
     private PathSmoothing() {}
 
@@ -587,29 +591,41 @@ public final class PathSmoothing {
     }
 
     /**
-     * Whether a body at {@code x, z} is away from node {@code step}, the take-off of the leap {@code next}, and not on
-     * the route past the leap either. A route searched while the body walked on can start behind it; its landing being
-     * the nearer then says nothing of the leap being behind.
+     * Whether a body at {@code at} is away from node {@code step}, the take-off of the leap after it, and not on the
+     * route past the leap either. A route searched while the body walked on can start behind it; its landing being the
+     * nearer then says nothing of the leap being behind. A body in the air may be flying the leap, so its line counts
+     * as the route then; the line of a later leap never does, there being no floor to stand on along it.
      */
-    static boolean awayFromTakeoff(List<BlockPos> path, int step, Move.Edge next, double x, double z) {
-        if (!isLeap(next) || distanceToLegSq(path.get(step), path.get(step), x, z) <= OVERSHOOT_RESYNC_SQ) {
+    static boolean awayFromTakeoff(List<BlockPos> path, List<Move.Edge> edges, int step, Vec3 at, boolean inAir) {
+        int landing = step + 1;
+        if (landing >= path.size()
+                || !leapInto(edges, landing)
+                || distanceToLegSq(path.get(step), path.get(step), at) <= OVERSHOOT_RESYNC_SQ
+                || inAir && distanceToLegSq(path.get(step), path.get(landing), at) <= ON_LEG_SQ) {
             return false;
         }
-        int landing = step + 1;
         for (int i = landing; i < Math.min(path.size(), landing + PAST_LEAP_WINDOW); i++) {
-            if (distanceToLegSq(path.get(i), path.get(Math.min(i + 1, path.size() - 1)), x, z) <= ON_LEG_SQ) {
+            BlockPos from = path.get(i);
+            BlockPos to = i + 1 < path.size() && !leapInto(edges, i + 1) ? path.get(i + 1) : from;
+            boolean level = at.y > Math.min(from.getY(), to.getY()) - ON_LEG_HEIGHT
+                    && at.y < Math.max(from.getY(), to.getY()) + ON_LEG_HEIGHT;
+            if (level && distanceToLegSq(from, to, at) <= ON_LEG_SQ) {
                 return false;
             }
         }
         return true;
     }
 
-    /** The squared level distance from {@code x, z} to the straight line between two nodes' centres. */
-    private static double distanceToLegSq(BlockPos from, BlockPos to, double x, double z) {
+    private static boolean leapInto(List<Move.Edge> edges, int node) {
+        return edges != null && node < edges.size() && isLeap(edges.get(node));
+    }
+
+    /** The squared level distance from {@code at} to the straight line between two nodes' centres. */
+    private static double distanceToLegSq(BlockPos from, BlockPos to, Vec3 at) {
         double legX = to.getX() - from.getX();
         double legZ = to.getZ() - from.getZ();
-        double offX = x - (from.getX() + 0.5);
-        double offZ = z - (from.getZ() + 0.5);
+        double offX = at.x - (from.getX() + 0.5);
+        double offZ = at.z - (from.getZ() + 0.5);
         double length = legX * legX + legZ * legZ;
         double along = length == 0 ? 0 : Math.max(0, Math.min(1, (offX * legX + offZ * legZ) / length));
         double sideX = offX - along * legX;

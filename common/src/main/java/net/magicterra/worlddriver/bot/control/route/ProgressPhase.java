@@ -573,6 +573,18 @@ public final class ProgressPhase {
     }
 
     /**
+     * Whether the body would fly the leap after {@code w} from where it is instead of from {@code w}. One that can walk
+     * to the landing and not to the take-off is across already.
+     */
+    private static boolean leapFromElsewhere(
+            Navigator nav, WorldView world, LivingEntity p, BlockPos foot, BlockPos w) {
+        return !world.isFloatingWater(foot)
+                && awayFromTakeoff(nav.route.path(), nav.route.edges(), nav.route.step(), p.position(), !p.onGround())
+                && (losWalkable(world, foot, w)
+                        || !losWalkable(world, foot, nav.route.path().get(nav.route.step() + 1)));
+    }
+
+    /**
      * Whether the edge into the next node places a block in a cell the body is in, other than {@code w}: a pillar
      * places its own start node mid-jump, but every other placing edge runs from the node before it. Spent before the
      * body stands on {@code w}, its block goes where the player is and vanilla refuses the click every tick; a route
@@ -1602,13 +1614,7 @@ public final class ProgressPhase {
                             // …nor one whose next edge would place where the player stands
                             && !placesIntoTheBody(p, w, nav.route.edgeAt(nav.route.step() + 1))
                             // …nor a take-off the body never came to, whose leap it would fly from where it is
-                            && (p.isInWater()
-                                    || !awayFromTakeoff(
-                                            nav.route.path(),
-                                            nav.route.step(),
-                                            nav.route.edgeAt(nav.route.step() + 1),
-                                            p.getX(),
-                                            p.getZ()));
+                            && !leapFromElsewhere(nav, world, p, foot, w);
             if (doAdvance) {
                 if (holdLastNode(nav, foot, w)) {
                     return true;
