@@ -18,7 +18,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -197,13 +201,38 @@ public final class PanicChain implements Chain {
         }
     }
 
-    /** {@code creeper} when it is lit and {@code p} has a shield in the offhand to brace with; null otherwise. */
+    /**
+     * {@code creeper} when it is lit and {@code p} can brace with a shield in the offhand; null otherwise. The use key
+     * tries the main hand first, so that needs a hotbar slot whose item has no use of its own.
+     */
     private static Creeper braceable(LivingEntity p, Entity creeper) {
         return creeper instanceof Creeper c
                         && c.getSwelling(1f) > 0f
                         && p.getOffhandItem().is(Items.SHIELD)
+                        && idleSlot(p) >= 0
                 ? c
                 : null;
+    }
+
+    /** A hotbar slot whose item leaves the use key to the offhand, the selected one if it does; -1 when none does. */
+    private static int idleSlot(LivingEntity p) {
+        if (!(p instanceof Player player)) {
+            return -1;
+        }
+        Inventory inv = player.getInventory();
+        if (leavesUse(inv.getSelected())) {
+            return inv.selected;
+        }
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            if (leavesUse(inv.getItem(slot))) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean leavesUse(ItemStack stack) {
+        return stack.isEmpty() || stack.getItem() instanceof TieredItem;
     }
 
     /** Stands facing {@code creeper} with the shield up; the head's yaw is the one a shield blocks by. */
@@ -221,7 +250,13 @@ public final class PanicChain implements Chain {
         p.yHeadRot = yaw;
         p.yBodyRot = yaw;
         p.setXRot(0f);
-        body.equipment().ifPresent(h -> h.commandUseItem(true));
+        body.equipment().ifPresent(h -> {
+            int slot = idleSlot(p);
+            if (p instanceof Player player && slot != player.getInventory().selected) {
+                h.setSelectedSlot(slot);
+            }
+            h.commandUseItem(true);
+        });
     }
 
     /** Lowers the shield a brace raised; the use key is not among the controls a release lets go of. */
