@@ -660,7 +660,9 @@ async def block_events(r, cursor, tinted):
     """The blocks placed and broken since `cursor`, as [type, pos, block id], leaving out the beam glass the run tints
     itself; and the cursor to read from next."""
     page = await r.call("mc.observe.eventsSince", {"cursor": cursor, "limit": 200})
-    evs = [[e["type"], e.get("pos"), e.get("data")] for e in page["events"]
+    # A break's payload names the block, who broke it and the drops; a placement's is the block id itself.
+    evs = [[e["type"], e.get("pos"), e["data"]["block"] if isinstance(e.get("data"), dict) else e.get("data")]
+           for e in page["events"]
            if e.get("type") in ("block.place", "block.break")
            and (e.get("pos") or {}).get("x") is not None
            and (e["pos"]["x"], e["pos"]["y"], e["pos"]["z"]) not in tinted]
