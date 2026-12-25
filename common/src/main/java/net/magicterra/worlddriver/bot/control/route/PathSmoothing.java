@@ -566,7 +566,6 @@ public final class PathSmoothing {
         }
         BlockPos from = path.get(step - 1);
         BlockPos w = path.get(step);
-        BlockPos next = path.get(step + 1);
         double legX = w.getX() - from.getX();
         double legZ = w.getZ() - from.getZ();
         if (from.getY() != w.getY() || legX * legX + legZ * legZ < 4) {
@@ -574,6 +573,7 @@ public final class PathSmoothing {
         }
         double toX = w.getX() + 0.5 - x;
         double toZ = w.getZ() + 0.5 - z;
+        BlockPos next = path.get(step + 1);
         double turnX = next.getX() - w.getX();
         double turnZ = next.getZ() - w.getZ();
         return legX * toX + legZ * toZ > 0 && toX * toX + toZ * toZ > turnX * turnX + turnZ * turnZ;
