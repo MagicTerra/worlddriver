@@ -21,6 +21,37 @@
         return Driver.invoke("mc.bot.playbook", { op: "status" }).stopping;
     }
 
+    // Nothing eats for the bot, so the fight pauses for a meal while there is food in the bag.
+    var FOODS = [
+        "golden_carrot",
+        "cooked_beef",
+        "cooked_porkchop",
+        "cooked_mutton",
+        "cooked_salmon",
+        "cooked_chicken",
+        "cooked_cod",
+        "cooked_rabbit",
+        "bread",
+        "baked_potato",
+        "apple",
+        "carrot",
+    ];
+    function eatIfHungry() {
+        var me = Driver.invoke("mc.observe.player", {}).player;
+        if (!me || me.vitals.food > 14) return;
+        for (var i = 0; i < FOODS.length; i++) {
+            var food = "minecraft:" + FOODS[i];
+            if (!me.items[food]) continue;
+            try {
+                // A fight takes its weapon back into the hand every tick; the loop orders it again afterwards.
+                Driver.invoke("mc.bot.cancel", { process: "combat" });
+                Driver.invoke("mc.bot.useItem", { item: food, hold: { untilConsumed: true, ticks: 60 } });
+                Driver.wait.ticks({ ticks: 40 });
+            } catch (e) {}
+            return;
+        }
+    }
+
     var summon = !(typeof PLAYBOOK !== "undefined" && PLAYBOOK.summon === false);
 
     // --- Gear gate (Phase F): equip the best we have, then verify all four armour
@@ -96,6 +127,7 @@
             continue;
         }
         backedOff = false;
+        eatIfHungry();
 
         // Both phases: melee the wither and chase. T0 autoDodge handles the skulls;
         // autoHeal/autoTotem cover the wither debuff's chip damage.
