@@ -10,11 +10,13 @@ import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.api.methods.control.ControlContracts;
+import net.magicterra.worlddriver.api.methods.debug.DebugContracts;
 import net.magicterra.worlddriver.api.methods.event.EventBlockingApi;
 import net.magicterra.worlddriver.api.methods.event.EventContracts;
 import net.magicterra.worlddriver.api.methods.interact.InteractContracts;
 import net.magicterra.worlddriver.api.methods.shared.Responses;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
+import net.magicterra.worlddriver.bot.stagewright.kit.Routes;
 import net.magicterra.worlddriver.bot.stagewright.kit.SceneBot;
 import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
@@ -35,8 +37,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What an order does when something beside it goes on: a look cancelled under a walk, fuel split over the bag, a meal
- * in the other hand, a goal nobody can stand in, a leap over lava; and the events of a break and a pickup at the edge
- * of what an event may carry.
+ * in the other hand, a goal nobody can stand in, a leap over lava, a lost anchor, a drop, a preview; and the events of
+ * a break and a pickup at the edge of what an event may carry.
  */
 @Scene("wd.scenes")
 class OrderEdgeCasesTest {
@@ -231,6 +233,88 @@ class OrderEdgeCasesTest {
                         && "minecraft:wheat".equals(m.get("item"))
                         && ((Number) m.get("count")).intValue() == 7,
                 "the hopper's pickup: " + taken);
+    }
+
+    /** The leash's stand is gone while the walk waits for it to move: the walk ends and says so. */
+    @Test
+    void aWalkWaitingForALostAnchorEnds(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set("allowBreak", false).set("allowPlace", false);
+        plot.fill(-7, 0, -1, 7, 0, 1, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot.at(-6, 1, 0));
+        LivingEntity stand = game.onServer(s -> {
+            LivingEntity placed = EntityType.ARMOR_STAND.create(bot.level());
+            placed.moveTo(
+                    plot.at(-5, 1, 1).getX() + 0.5,
+                    plot.at(0, 1, 0).getY(),
+                    plot.at(0, 1, 1).getZ() + 0.5);
+            bot.level().addFreshEntity(placed);
+            return placed;
+        });
+        game.ticks(5);
+        String walk = game.onServer(s -> bot.goTo(
+                        Targets.block(plot.at(6, 1, 0)),
+                        Routes.plain()
+                                .leashEntity("minecraft:armor_stand", 3, true, 0)
+                                .build())
+                .actionId());
+        game.ticks(60);
+        assertTrue(bot.busy(), "the walk did not wait for its anchor to move");
+        game.runOnServer(s -> stand.discard());
+        game.await().within(300).as("the walk gives its anchor up").until(() -> !bot.busy());
+        String how = String.valueOf(bot.ending(walk));
+        assertTrue(how.contains("no longer in reach"), "the walk's ending: " + how);
+    }
+
+    /** A floor three below is stepped down to and costs nothing. */
+    @Test
+    void aDescentTakesADropOfThree(Game game, @Plot.Centered Plot plot) {
+        assertEquals("health 20.0, 3 down", descendFrom(game, plot, 3));
+    }
+
+    /** A floor four below costs health, so the descent stays where it is. */
+    @Test
+    void aDescentRefusesADropOfFour(Game game, @Plot.Centered Plot plot) {
+        assertEquals("health 20.0, 0 down", descendFrom(game, plot, 4));
+    }
+
+    /** Sends a bot down from a ledge {@code drop} above the floor: its lowest health, and how far down it ended. */
+    private static String descendFrom(Game game, Plot plot, int drop) {
+        Settings.pin(game).set("allowBreak", true).set("allowPlace", false);
+        plot.fill(-4, 0, -4, 4, 1, 4, Blocks.STONE);
+        plot.fill(-1, 1 + drop, -1, 1, 1 + drop, 1, Blocks.STONE);
+        BlockPos start = plot.at(0, 2 + drop, 0);
+        SceneBot bot = SceneBot.spawn(game, start);
+        return game.onServer(s -> {
+            bot.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+            bot.escape(plot.at(0, 2, 0).getY());
+            float lowest = bot.player().getHealth();
+            for (int t = 0; t < 400 && bot.busy(); t++) {
+                bot.tick();
+                lowest = Math.min(lowest, bot.player().getHealth());
+            }
+            return "health " + lowest + ", "
+                    + (start.getY() - bot.player().blockPosition().getY()) + " down";
+        });
+    }
+
+    /** A preview counts only the blocks its route's footing names: no wool in the bag, no bridge, whatever dirt is. */
+    @Test
+    void aPreviewCountsOnlyTheFootingItsRouteNames(Game game, @Plot.Centered Plot plot) {
+        Settings.pin(game).set("allowBreak", false).set("allowPlace", true);
+        plot.fill(-7, 4, 0, -3, 4, 0, Blocks.STONE);
+        plot.fill(3, 4, 0, 7, 4, 0, Blocks.STONE);
+        SceneBot bot = SceneBot.spawn(game, plot.at(-6, 5, 0)).give(Items.DIRT, 30);
+        String dirt = previewOver(bot, plot.at(6, 5, 0), "minecraft:dirt");
+        String wool = previewOver(bot, plot.at(6, 5, 0), "minecraft:white_wool");
+        assertEquals(
+                "dirt: reached=true bridged=true, wool: reached=false bridged=false",
+                "dirt: " + dirt + ", wool: " + wool);
+    }
+
+    private static String previewOver(SceneBot bot, BlockPos goal, String footing) {
+        DebugContracts.SinglePlan plan = bot.plan(DebugContracts.PlanParams.of(bot.ref(), Targets.block(goal))
+                .route(Routes.plain().footing(footing).build()));
+        return "reached=" + plan.goalReached() + " bridged=" + (plan.places() > 0);
     }
 
     private static LivingEntity cow(ServerLevel level, BlockPos feet) {
