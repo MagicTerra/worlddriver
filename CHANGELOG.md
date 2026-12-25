@@ -13,6 +13,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and one of three as a single five, which killed a bot on two health on its way down a cave. A node now counts as
   floated over only when it is under water itself, and a fall onto dry ground is steered the same from a wet ledge as
   from a dry one.
+- **A planned leap over lava is flown to its landing.** Two things turned the bot round in the air: the brake that keeps
+  a walk clear of lava, which a body over a gap can never satisfy, and the escape from lava near the feet, which took
+  the lava under the leap for lava beside the bot. Either one dropped it in. Both now leave a leap alone. A body right
+  beside lava or fire also keeps a push that takes it away, where the brake held it there or pushed it back.
+- **A walk to the cell of a chest, a furnace or bedrock ends beside it again.** Since a walk may no longer dig those, it
+  searched for a way into a cell it could never enter and gave up. Such a goal is moved to the nearest cell to stand in,
+  as before.
+- **`route.footing` holds for the whole search, and for a preview.** A client's search also runs between ticks, and a
+  preview has no walk; both counted every block in the bag, so they planned bridges and pillars the walk then refused to
+  build. A named block that lies only in the offhand no longer keeps the next one on the list from being used.
+- **A walk waiting for a caller's hold on the use key still saves itself.** While it stood for the hand it neither got
+  out of a fire nor up for air, and a hold with no end held it for good. It now does both, and fails after 1200 ticks,
+  saying what it waited for.
+- **Walks and descents.** A floor dug out over a drop of up to four no longer reads as off the path for the whole dig,
+  which searched again every tick. `mc.bot.escape` down no longer takes a drop of four, which costs health, for one of
+  three. A route that forbids being seen no longer fails with an internal error once its sight budget is spent. A goto
+  with a hard leash to an entity that died or left ends after ten seconds instead of never.
+- **Orders keep their own books.** A fight interrupted by a dodge or a run from a creeper keeps the kills it had made,
+  so an order for one no longer takes a second or reports a target it killed as missing. Cancelling a held look or use
+  on a server bot no longer reports its walk as failed while it walks on. A paused task that runs again no longer says a
+  chain that let go long ago suspends it. A use held until consumed also ends when it is the offhand's item that is used
+  up, and fails at once with both hands empty.
+- **A smelt fuels its furnace from small stacks.** With less fuel in the first stack than the load needs, the clicks took
+  back what they had just put in, and the furnace never lit. It now lays small stacks down whole and goes on to the next.
+- **Shields.** A look held on something yields while the automatic shield is up, which otherwise faced the look instead
+  of the threat. Bracing against a lit creeper first puts a tool, a weapon or nothing in the main hand, since the use
+  key eats or places what is there before it raises a shield; with no such hotbar slot the bot runs.
+- **A bot that swam down or edged round lava stops sneaking when it is done.** On a server a sneak holds until it is let
+  go, so the bot sank again or crept on.
+- **Events at the limits of what they may carry are sent.** `block.break` was dropped for a chest that spilled more than
+  64 item entities; it now names the first 64, as `entity.death` does its first 256, and a long custom name is cut to 64
+  characters. `item.taken` is sent again for an item a hopper takes whole. A tool that breaks neighbouring blocks in one
+  dig reports each of them, the mined one with the drops, and a break another mod refuses is not reported.
+- **The dragon and wither playbooks eat.** Nothing eats for the bot since `autoEat` went, so the scripts pause the fight
+  for a meal when hunger falls to 14 while there is food in the bag.
 
 ## 2026-12-16
 

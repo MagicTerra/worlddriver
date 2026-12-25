@@ -521,3 +521,8 @@ write, read the production code, and measure the file.
 ### Documentation debt
 
 Tracked in the documentation map's own outstanding list, and belongs to the documentation role rather than here.
+
+## A failed walk's reason can name the wrong budget
+
+`SearchPhase.whyNoPath` compares a search with the configured limits, not with the smaller budget a mine's walk sets, so
+it can say every reachable cell was tried when the search only ran out.
