@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a deadly drop closes the drop with a block when it keeps meeting it. Under falling lava that left the lava nowhere to
   go but level, into the bot's own cell; it now leaves such a shaft open and only holds the bot back. The guard's hold
   also stayed on once the bot was in lava, sneaking and not jumping, for 25 ticks of burning; it now lets go at once.
+  A body lava cannot hurt keeps its guards.
 - **A bridge one block wide is walked to its end before the turn after it.** Where a long straight stretch ends in a
   one-block step aside, a bot half a body to that side at the near end was a hair closer to the block after the turn, so
   the walk took the whole bridge as done and made for that block, off the bridge's edge. A bot in the Nether dug its way

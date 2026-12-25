@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.bot.control.controller;
 
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.angleDiff;
+import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.fireHurts;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -12,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -75,10 +75,7 @@ public final class BurnEscape implements Controller {
     @Override
     public void sense(Navigator nav, TickCtx cx, WorldView world) {
         LivingEntity p = cx.frame.player;
-        burning = p.isAlive()
-                && !p.fireImmune()
-                && !p.hasEffect(MobEffects.FIRE_RESISTANCE)
-                && touchesBurning(p.level(), p.getBoundingBox().deflate(TOUCH));
+        burning = fireHurts(p) && touchesBurning(p.level(), p.getBoundingBox().deflate(TOUCH));
     }
 
     @Override

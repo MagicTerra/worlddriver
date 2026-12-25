@@ -11,6 +11,8 @@ import net.magicterra.worlddriver.bot.stagewright.kit.Targets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -104,6 +106,36 @@ class LavaFallGuardTest {
         assertTrue(run[0] == 1 && run[1] > 0, "THE RIG: the bot was not pinned, or the lava never reached it");
         assertTrue(
                 run[2] <= 1, "the pin held the bot in the lava for " + run[2] + " of its " + run[1] + " ticks there");
+    }
+
+    /** A body lava cannot hurt keeps its guards while it stands in some: the drop beside it is as deadly as ever. */
+    @Test
+    void serverFireproofInLavaIsStillKeptOffTheDrop(
+            Game game, @Plot.Centered @Plot.Size(x = 16, y = 32, z = 16) Plot plot, TestReporter reporter) {
+        Settings.pin(game).set("allowPlace", false).set("lavaProximityEscape", false);
+        stage(game, plot);
+        SceneBot bot = SceneBot.spawn(game, plot.at(0, FEET, -1));
+        int inLava = game.onServer(s -> {
+            ServerPlayer fp = bot.player();
+            fp.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1200));
+            s.getLevel(plot.dimension())
+                    .setBlockAndUpdate(
+                            plot.at(0, FEET, 0),
+                            Fluids.FLOWING_LAVA.getFlowing(6, false).createLegacyBlock());
+            bot.goTo(Targets.block(plot.at(-5, FEET, -1)));
+            int ticks = 0;
+            for (int t = 0; t < LEAN_TICKS; t++) {
+                lean(fp, plot);
+                bot.tick();
+                ticks += fp.isInLava() ? 1 : 0;
+            }
+            return ticks;
+        });
+        long fires = bot.navigator().counters().getOrDefault("strideGuardFires", 0L);
+        reporter.publishEntry("in lava/guard fires", inLava + "/" + fires);
+        assertTrue(inLava > LEAN_TICKS / 2, "THE RIG: the bot stood in lava for only " + inLava + " ticks");
+        // Not merely once: on the first tick the body has not yet read the lava it stands in.
+        assertTrue(fires > inLava / 2, "the guard fired " + fires + " times in " + inLava + " ticks in lava");
     }
 
     /**

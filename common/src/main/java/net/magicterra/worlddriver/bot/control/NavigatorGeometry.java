@@ -13,6 +13,7 @@ import net.magicterra.worlddriver.game.body.BodyGeometry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
@@ -191,6 +192,11 @@ public final class NavigatorGeometry {
                         || m.startsWith("stepDown")
                         || m.startsWith("diagDown")
                         || m.startsWith("parkourDescend"));
+    }
+
+    /** Whether lava and fire hurt this body: alive, and neither immune nor under fire resistance. */
+    public static boolean fireHurts(LivingEntity p) {
+        return p.isAlive() && !p.fireImmune() && !p.hasEffect(MobEffects.FIRE_RESISTANCE);
     }
 
     /** An edge whose body falls to its landing: a fall off a lip, or a floor dug out over open space. Null-safe. */

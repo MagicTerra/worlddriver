@@ -1,6 +1,7 @@
 package net.magicterra.worlddriver.bot.control.act;
 
 import static net.magicterra.worlddriver.bot.control.NavigatorConstants.FOOTING_MIN;
+import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.fireHurts;
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.lethalDropAdjacent;
 import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.soleOnSolid;
 import static net.magicterra.worlddriver.config.Mod.LOG;
@@ -133,7 +134,7 @@ public final class Safety {
     /** Guard a tick that keeps walking. */
     public void run(Body a, WorldView world) {
         LivingEntity body = a.entity();
-        if (body != null && body.isInLava()) {
+        if (body != null && body.isInLava() && fireHurts(body)) {
             // A pin holds the body where it burns, so none is raised in lava and one raised before the lava came is let
             // go: its tail does not run down over an open column.
             stand(a);

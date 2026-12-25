@@ -1807,9 +1807,8 @@ public final class DrivePhase {
         // The dynamic brake REPLACES the constant lethal-edge pin everywhere (bridge
         // AND cliff-lip): the pin's job — don't drift off a lethal edge — is done by
         // the per-tick gapAhead/offCentre gate at full walking speed.
-        boolean lavaBrake = hazardCell != null
-                && !p.isInWater(); // land-only: a surface swimmer sneaking beside lava would DIVE (active sink), not
-        // stop
+        // Land only: a surface swimmer that sneaks dives, and a body already in the lava only crawls in it.
+        boolean lavaBrake = hazardCell != null && !p.isInWater() && !p.isInLava();
         announceLavaBrake(lavaBrake, foot, hazardCell, wp, p);
         // sneak in water = vanilla active SINK (buoyancy never sinks a surface swimmer on its
         // own) — so the dry-land safety brakes (bridge / cliff-descend) must NOT sneak in water,
