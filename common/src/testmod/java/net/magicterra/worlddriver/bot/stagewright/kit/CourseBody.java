@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.stagewright.kit;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -176,8 +177,11 @@ public sealed interface CourseBody permits CourseBody.ClientBody, CourseBody.Ser
      */
     final class ServerBody implements CourseBody {
 
-        /** Far over what a slow machine takes to read a player's chunks back from disk. */
-        private static final int CHUNK_TICKS = 600;
+        /**
+         * Far over what a slow machine takes to make a player's chunks. Real time, not ticks: worker threads load them,
+         * and a server catching up runs hundreds of ticks meanwhile.
+         */
+        private static final Duration CHUNK_WAIT = Duration.ofMinutes(2);
 
         private final Game game;
 
@@ -243,10 +247,11 @@ public sealed interface CourseBody permits CourseBody.ClientBody, CourseBody.Ser
          * refused for a chunk that is not loaded. Reads never load a chunk far enough for its entities to tick.
          */
         private void awaitOwnChunk() {
-            for (int waited = 0; !onServer(p -> p.serverLevel().isPositionEntityTicking(p.blockPosition())); waited++) {
-                if (waited >= CHUNK_TICKS) {
+            long deadline = System.nanoTime() + CHUNK_WAIT.toNanos();
+            while (!onServer(p -> p.serverLevel().isPositionEntityTicking(p.blockPosition()))) {
+                if (System.nanoTime() - deadline > 0) {
                     throw new IllegalStateException("the chunk under " + bot.name() + " was still not loaded "
-                            + CHUNK_TICKS + " ticks after it was staged");
+                            + CHUNK_WAIT.toSeconds() + " s after it was staged");
                 }
                 game.ticks(1);
             }
