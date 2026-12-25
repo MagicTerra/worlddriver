@@ -73,6 +73,9 @@ public final class UserTaskChain implements Chain {
      */
     private boolean interrupted;
 
+    /** The chain that took the channel, while {@link #interrupted}; null when none did. */
+    private String interruptedBy;
+
     /** One task paused under another, with everything the chain held for it. */
     private record Layer(BotProcess process, SlotClaim.Paused claim, Ticket action, boolean drove) {}
 
@@ -233,6 +236,10 @@ public final class UserTaskChain implements Chain {
         claim = l.claim().resume();
         action = l.action();
         drove = l.drove();
+        // Its mark is from when it was paused; the chain it names may have let go since, or another taken over.
+        if (action != null) {
+            action.suspendedBy(interruptedBy);
+        }
         process = l.process();
         process.onResume();
     }
@@ -390,6 +397,7 @@ public final class UserTaskChain implements Chain {
             paused.suspendedBy(by.name());
         }
         interrupted = true;
+        interruptedBy = by == null ? null : by.name();
     }
 
     /**
@@ -407,6 +415,7 @@ public final class UserTaskChain implements Chain {
             resumed.suspendedBy(null);
         }
         interrupted = false;
+        interruptedBy = null;
     }
 
     @Override

@@ -135,6 +135,23 @@ class UserTaskChainLayerTest {
     }
 
     @Test
+    void aTaskPausedDuringAFightIsNotLeftSuspendedByItOnceItRunsAgain() {
+        ActionHandle farAction = admit();
+        chain.setProcess(new Walk("far", 100), of(farAction));
+        chain.tick(null, null, st);
+        chain.onInterrupt(null, new PanicChain(() -> false));
+        assertEquals(Optional.of("panic"), suspendedBy(farAction));
+        chain.pushProcess(new Walk("near", 1), of(admit()));
+        chain.onResume();
+        chain.tick(null, null, st);
+        assertEquals(Optional.empty(), suspendedBy(farAction));
+    }
+
+    private static Optional<String> suspendedBy(ActionHandle action) {
+        return assertInstanceOf(Running.class, action.snapshot()).suspendedBy();
+    }
+
+    @Test
     void aTaskThatIsNotTemporaryReplacesEveryLayer() {
         ActionHandle farAction = admit();
         chain.setProcess(new Walk("far", 100), of(farAction));
