@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.stagewright.scenes;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
@@ -146,6 +147,27 @@ class ClientThreatReflexTest {
             Player player,
             @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
             TestReporter reporter) {
+        killsTheCreeper(game, client, player, plot, reporter, 8.0);
+    }
+
+    /**
+     * Alone with a creeper that lights at once, the bot runs far enough for the fuse to go out and comes back for the
+     * kill: waited out on the edge of its blast, the creeper blows up, which is no kill and drops nothing.
+     */
+    @Test
+    void clientDuelPutsALitCreeperOutAndKillsIt(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
+            TestReporter reporter) {
+        float swell = killsTheCreeper(game, client, player, plot, reporter, 2.5);
+        assertTrue(swell > 0.2f, "THE RIG: the creeper never lit, its fuse got to " + swell);
+    }
+
+    /** Orders the kill of a creeper {@code blocks} away that comes for the player; answers its fuse's furthest. */
+    private static float killsTheCreeper(
+            Game game, Client client, Player player, Plot plot, TestReporter reporter, double blocks) {
         plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
         ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
         normal(game);
@@ -158,8 +180,8 @@ class ClientThreatReflexTest {
             ServerLevel level = s.overworld();
             Creeper c = EntityType.CREEPER.create(level);
             c.setPersistenceRequired();
-            BlockPos at = plot.at(8, 1, 0);
-            c.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90f, 0f);
+            BlockPos at = plot.at(0, 1, 0);
+            c.moveTo(at.getX() + 0.5 + blocks, at.getY(), at.getZ() + 0.5, 90f, 0f);
             level.addFreshEntity(c);
             c.setTarget(sp);
             return c;
@@ -170,10 +192,11 @@ class ClientThreatReflexTest {
 
         // The fight is the combat chain's, not a task, so the player reads idle throughout: wait on the creeper.
         int[] tick = {0};
-        game.await()
-                .within(FIGHT_TICKS + 20)
-                .as("the creeper dies or blows up")
-                .until(() -> ++tick[0] >= FIGHT_TICKS || creeper.isRemoved() || creeper.isDeadOrDying());
+        float[] swell = {0f};
+        game.await().within(FIGHT_TICKS + 20).as("the creeper dies or blows up").until(() -> {
+            swell[0] = Math.max(swell[0], creeper.getSwelling(1f));
+            return ++tick[0] >= FIGHT_TICKS || creeper.isRemoved() || creeper.isDeadOrDying();
+        });
         boolean killed = game.onServer(s -> creeper.isDeadOrDying());
         boolean blew = game.onServer(s -> creeper.isRemoved() && !creeper.isDeadOrDying());
         double damage = before - sp.getHealth();
@@ -185,6 +208,7 @@ class ClientThreatReflexTest {
                 killed,
                 "the sword did not kill the creeper within " + FIGHT_TICKS + " ticks (blew up: " + blew + ", damage "
                         + fmt(damage) + ")");
+        return swell[0];
     }
 
     /**

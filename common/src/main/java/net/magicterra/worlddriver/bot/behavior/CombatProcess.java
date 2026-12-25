@@ -236,6 +236,18 @@ public final class CombatProcess implements BotProcess, Navigating {
     /** A swelling creeper keeps swelling until its target is past 7 blocks; nearer than that, it is our problem. */
     private static final double CREEPER_DEFUSE_RANGE = 7.0;
 
+    /**
+     * Where a run meant to put a creeper's fuse out ends: its seven blocks are measured on the server, a tick or two
+     * behind the body here.
+     */
+    private static final double CREEPER_DEFUSED_AT = CREEPER_DEFUSE_RANGE + 0.6;
+
+    /** With its fuse running back, a creeper is let no nearer than this: at three blocks it lights again. */
+    private static final double DEFUSING_KEEP = 4.5;
+
+    /** The fuse left at which a duel goes back in. A creeper's landing alone moves the fuse by a tick or two. */
+    private static final float FUSE_SPENT = 0.1f;
+
     /** How far a sprint slides on after its keys are let go, in blocks. */
     private static final double SPRINT_SLIDE = 0.7;
 
@@ -1578,6 +1590,11 @@ public final class CombatProcess implements BotProcess, Navigating {
      */
     private boolean creeperEscape(Body a, Player p, WorldView w, Entity target, double targetDist, BotState st) {
         ThreatScanner.Threat lit = nearestFusing(scanFor(p));
+        if (target instanceof Creeper foe
+                && (lit == null || lit.entity() == foe)
+                && putOutFuse(a, p, w, foe, targetDist)) {
+            return true;
+        }
         if (lit == null) {
             bracing = false;
             crowdBraceFor = -1;
@@ -1589,11 +1606,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         logFusing(p, fusing, d);
         // The escape is not the swing the hold waited for; the sprint back to the archer arrives anew.
         heldForSprintStop = false;
-        if (approaching) {
-            a.releaseInputs();
-            approaching = false;
-            lastGoalBlock = null;
-        }
+        leaveApproach(a);
         double settle = BehaviorConfig.combatCreeperHoldByMomentum ? d + HOLD_DRIFT_TICKS * outward(p, fusing) : d;
         if (!bracing && settle >= BLAST_CLEAR) {
             // A zombie in reach is fought by the melee, unless its steps would carry the body out of the ring: they and
@@ -1627,11 +1640,57 @@ public final class CombatProcess implements BotProcess, Navigating {
         double[] h = bracing || bracingInCrowd ? null : fleeHeading(p, w, fusing, d, target, spareTicks(fusing));
         boolean outrun = h != null && (outrunsBlast(fusing, d) || !hasShield(p));
         if (outrun) {
-            runFromBlast(a, p, w, h, fusing, d);
+            runFromBlast(a, p, w, h, fusing, d, BLAST_CLEAR);
             return true;
         }
         brace(a, p, w, fusing, d, bracingInCrowd);
         return true;
+    }
+
+    /**
+     * Ordered to kill {@code foe} and alone with it, runs on past the distance that ends its fuse and waits there for
+     * the fuse to run back: a creeper that blows up is no kill and drops nothing, and there is no crowd for its blast
+     * to clear. Returns false when this is not such a fight, the fuse is spent, or no run gets out in time.
+     */
+    private boolean putOutFuse(Body a, Player p, WorldView w, Creeper foe, double d) {
+        boolean burning = foe.getSwellDir() > 0;
+        if (mode != Mode.KILL
+                || bracing
+                || foe.getSwelling(1f) <= (burning ? 0f : FUSE_SPENT)
+                || crowd(p, foe) > 0
+                || burning && hasShield(p) && !outrunsBlast(foe, d)) {
+            return false;
+        }
+        double[] h = null;
+        if (d < (burning ? CREEPER_DEFUSED_AT : DEFUSING_KEEP)) {
+            h = fleeHeading(p, w, foe, d, foe, spareTicks(foe));
+            if (h == null) {
+                return false;
+            }
+        }
+        logFusing(p, foe, d);
+        heldForSprintStop = false;
+        leaveApproach(a);
+        if (h != null) {
+            runFromBlast(a, p, w, h, foe, d, CREEPER_DEFUSED_AT);
+            return true;
+        }
+        phase = "creeper-defuse";
+        p.setSprinting(false);
+        aimAt(p, foe, 0.0);
+        shield(false);
+        a.commandMove(0f, 0f);
+        a.commandJump(false);
+        return true;
+    }
+
+    /** Drops the walk in, its keys and its goal, if one was on. */
+    private void leaveApproach(Body a) {
+        if (approaching) {
+            a.releaseInputs();
+            approaching = false;
+            lastGoalBlock = null;
+        }
     }
 
     /** The nearest creeper in {@code scan} swelling within {@link #CREEPER_DEFUSE_RANGE}, or null: the escape's. */
@@ -1852,8 +1911,8 @@ public final class CombatProcess implements BotProcess, Navigating {
         return (v.x * rx + v.z * rz) / len;
     }
 
-    /** Sprints along {@code h} out of {@code fusing}'s blast, {@code d} blocks from it now. */
-    private void runFromBlast(Body a, Player p, WorldView w, double[] h, Creeper fusing, double d) {
+    /** Sprints along {@code h} to {@code edge} blocks from {@code fusing}, {@code d} blocks from it now. */
+    private void runFromBlast(Body a, Player p, WorldView w, double[] h, Creeper fusing, double d, double edge) {
         phase = "creeper-run";
         shield(false);
         p.setYRot(StepAway.yawOf(h));
@@ -1867,7 +1926,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         double ax = p.getX() - fusing.getX();
         double az = p.getZ() - fusing.getZ();
         double outwardPart = (h[0] * ax + h[1] * az) / Math.max(1.0e-3, Math.hypot(ax, az));
-        boolean coast = d + SPRINT_SLIDE * (outwardPart > 0.0 ? outwardPart : 1.0) >= BLAST_CLEAR;
+        boolean coast = d + SPRINT_SLIDE * (outwardPart > 0.0 ? outwardPart : 1.0) >= edge;
         // A slide that stops short of the edge left the bot standing a few tenths inside it for the rest of the fuse,
         // neither run nor ring, a stall with nothing within four blocks. Once the slide is spent the bot walks the
         // rest, unsprinted, which stops within a step.

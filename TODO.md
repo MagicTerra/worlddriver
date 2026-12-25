@@ -217,11 +217,10 @@ first swing could knock it back: `CombatProcess` approaches a creeper to `Near` 
 `PanicChain` and `DodgeChain` stand aside only for the client player's combat chain. A bot other than self fights as
 its task, so with `autoDodge` on the run takes it from every creeper within `creeperKeepDistance`.
 
-### An armed creeper fight sometimes lets the creeper light
+### A creeper lit as the bot leaps at it can still blow up in a duel
 
-`ClientThreatReflexTest.clientArmedFightKillsACreeperWithAutoDodgeOn` failed one run in four at 200 ticks a second:
-the creeper lit at 2.8 blocks after five melee ticks, and the fight ran from it until it blew. Not yet read under a
-debugger.
+Two fights in 320, both starting 11.2 blocks apart: the creeper lit under a sprint jump toward it, and the run that puts
+the fuse out ended a hundredth of a block short of seven when it went off. The bot is outside the blast by then.
 
 ### Every reflex is off by default
 
