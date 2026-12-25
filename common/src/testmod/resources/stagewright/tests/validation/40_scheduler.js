@@ -67,23 +67,20 @@ test("40_scheduler", { scene: ["wd.validation", "wd.validationIntegrated"], isol
 
                 ScriptTest.run("40_scheduler: a fight preempts a running goto, then it resumes", function (t) {
                     resetScheduler();
-                    // A reachable point ~24 blocks away keeps the user task walking through the test.
+                    // A path laid to a point 24 blocks away keeps the user task walking through the test.
                     var me = Driver.invoke("mc.observe.player", {}).player;
-                    if (me) {
-                        Driver.invoke("mc.bot.goto", {
-                            target: {
-                                kind: "position",
-                                pos: { x: Math.round(me.pos.x) + 24, y: Math.round(me.pos.y), z: Math.round(me.pos.z) },
-                            },
-                        });
-                        Driver.wait.ticks({ ticks: 2 });
-                    }
-                    var running = status();
-                    if (running.activeProcess !== "goto") {
-                        // The goto did not stay active (geometry-dependent): nothing to preempt.
-                        resetScheduler();
-                        return;
-                    }
+                    var x = Math.floor(me.pos.x),
+                        y = Math.floor(me.pos.y),
+                        z = Math.floor(me.pos.z);
+                    Driver.invoke("mc.action.runCommand", {
+                        cmd: ["fill", x, y - 1, z - 1, x + 25, y - 1, z + 1, "minecraft:stone keep"].join(" "),
+                    });
+                    Driver.wait.ticks({ ticks: 4 });
+                    Driver.invoke("mc.bot.goto", {
+                        target: { kind: "position", pos: { x: x + 24, y: y, z: z } },
+                    });
+                    Driver.wait.ticks({ ticks: 2 });
+                    t.assertEqual(status().activeProcess, "goto", "the goto is walking before the fight starts");
                     summonFoe();
                     startFight();
                     Driver.wait.ticks({ ticks: 3 });
