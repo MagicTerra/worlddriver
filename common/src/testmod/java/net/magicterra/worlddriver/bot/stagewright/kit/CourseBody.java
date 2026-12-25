@@ -176,6 +176,9 @@ public sealed interface CourseBody permits CourseBody.ClientBody, CourseBody.Ser
      */
     final class ServerBody implements CourseBody {
 
+        /** Far over what a slow machine takes to read a player's chunks back from disk. */
+        private static final int CHUNK_TICKS = 600;
+
         private final Game game;
 
         private SceneBot bot;
@@ -230,7 +233,23 @@ public sealed interface CourseBody permits CourseBody.ClientBody, CourseBody.Ser
             // The client's stage lets its body settle before the clock starts; a parked body has not moved since
             // setPos, and reads as off the ground until it steps (an elytra order then takes it for airborne).
             bot.step(CourseKit.SETTLE_TICKS);
+            awaitOwnChunk();
             CourseRecorder.forgiveOwedTicks(game);
+        }
+
+        /**
+         * Tick until the bot's own ticket keeps its chunk loaded. The spawn's reads load the chunk for a tick or so, it
+         * is dropped, and the ticket the first steps ask for takes some ticks to bring it back: an order in between is
+         * refused for a chunk that is not loaded. Reads never load a chunk far enough for its entities to tick.
+         */
+        private void awaitOwnChunk() {
+            for (int waited = 0; !onServer(p -> p.serverLevel().isPositionEntityTicking(p.blockPosition())); waited++) {
+                if (waited >= CHUNK_TICKS) {
+                    throw new IllegalStateException("the chunk under " + bot.name() + " was still not loaded "
+                            + CHUNK_TICKS + " ticks after it was staged");
+                }
+                game.ticks(1);
+            }
         }
 
         @Override
