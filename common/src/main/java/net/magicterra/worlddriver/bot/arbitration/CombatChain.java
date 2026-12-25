@@ -43,6 +43,9 @@ public final class CombatChain implements Chain {
 
     private CombatProcess process;
 
+    /** The order's fight another chain cut short, until the one that goes on from it starts; else null. */
+    private CombatProcess cutShort;
+
     /**
      * The accepted action the explicit intent carries out, and what it reports when won, given the fight's kills.
      * Client thread only.
@@ -112,6 +115,7 @@ public final class CombatChain implements Chain {
         this.intentForce = force;
         this.intentArea = area;
         this.process = null;
+        this.cutShort = null;
         resetCounters();
         state.combat.beginRun(
                 "combat " + mode.name().toLowerCase(java.util.Locale.ROOT) + (id != null ? " id=" + id : "")
@@ -136,6 +140,7 @@ public final class CombatChain implements Chain {
         this.intentForce = false;
         this.intentArea = null;
         this.process = null;
+        this.cutShort = null;
         state.combat.active = false;
         if (body != null) {
             body.releaseControls();
@@ -256,6 +261,10 @@ public final class CombatChain implements Chain {
                 intentArea.startAt(body.entity());
             }
             process = new CombatProcess(intentMode, intentId, intentType, intentArea).killing(intentCount);
+            if (cutShort != null) {
+                process.continuing(cutShort);
+                cutShort = null;
+            }
             process.attach(st);
         }
         process.fightOn(mayTakeTarget(body.entity()));
@@ -289,12 +298,15 @@ public final class CombatChain implements Chain {
 
     /**
      * Preempted by a higher chain (retreat/dodge/panic): stop steering and drop the process so resume re-acquires the
-     * target and repaths. Intent is preserved so the fight continues once the higher chain stands down. gap#72-①:
-     * dropped via the unified lifecycle (onCancelled fires) but with NO slot — state.combat is recomputed from
-     * engaged() every tick, so it never orphans.
+     * target and repaths. Intent is preserved so the fight continues once the higher chain stands down, with the kills
+     * it had made. gap#72-①: dropped via the unified lifecycle (onCancelled fires) but with NO slot — state.combat is
+     * recomputed from engaged() every tick, so it never orphans.
      */
     @Override
     public void onInterrupt(Body body, Chain by) {
+        if (process != null) {
+            cutShort = process;
+        }
         dropProcess(body, "preempted by " + (by != null ? by.name() : "unknown"));
     }
 

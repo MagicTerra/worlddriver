@@ -31,6 +31,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
@@ -184,6 +185,65 @@ class ClientThreatReflexTest {
                 killed,
                 "the sword did not kill the creeper within " + FIGHT_TICKS + " ticks (blew up: " + blew + ", damage "
                         + fmt(damage) + ")");
+    }
+
+    /**
+     * An order for one cow of two, cut short by the run from a creeper in the tick the first cow dies: the fight that
+     * goes on once the creeper is gone has made its kill, and the second cow lives. The fight's own creeper tactics are
+     * off, so that the run takes the player from it.
+     */
+    @Test
+    void clientFightCutShortKeepsItsKill(
+            Game game,
+            Client client,
+            Player player,
+            @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot,
+            TestReporter reporter) {
+        plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        tough(game, player);
+        rig.settings().set("autoDodge", true).set("combatCreeperEscape", false);
+        rig.sync(20);
+        List<Mob> cows = game.onServer(s -> List.of(
+                still(EntityType.COW, s.overworld(), plot.at(6, 1, 0)),
+                still(EntityType.COW, s.overworld(), plot.at(12, 1, 0))));
+        game.afterTest(s -> cows.forEach(Mob::discard));
+        rig.sync(10);
+        Calls.started(
+                "kill one cow",
+                rig.tasks()
+                        .combat(new CombatContracts.Params(
+                                "self",
+                                CombatContracts.Mode.KILL,
+                                Optional.of(new CombatContracts.FoeType("minecraft:cow")),
+                                false,
+                                0)));
+        rig.sync(8);
+        ServerPlayer sp = player.onServer(p -> p);
+        Mob creeper = game.onServer(s -> {
+            BlockPos at = sp.blockPosition().west(2);
+            Mob c = still(EntityType.CREEPER, s.overworld(), at);
+            cows.get(0).kill();
+            return c;
+        });
+        game.afterTest(s -> creeper.discard());
+        rig.sync(15);
+        game.runOnServer(s -> creeper.discard());
+        rig.sync(120);
+        boolean spared = game.onServer(s ->
+                cows.get(1).isAlive() && cows.get(1).getHealth() == cows.get(1).getMaxHealth());
+        reporter.publishEntry(
+                "the second cow's health", String.valueOf(cows.get(1).getHealth()));
+        game.check(spared, "the order for one cow went on to the second");
+    }
+
+    private static Mob still(EntityType<? extends Mob> type, ServerLevel level, BlockPos feet) {
+        Mob mob = type.create(level);
+        mob.setPersistenceRequired();
+        mob.setNoAi(true);
+        mob.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+        level.addFreshEntity(mob);
+        return mob;
     }
 
     /**

@@ -340,6 +340,8 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private boolean engaged; // the fight has taken a target at least once
 
+    private Integer struckBefore; // the target of the fight this one continues, which its last hit may have killed
+
     private boolean lockWasAlive; // last-seen liveness of the locked target
 
     private int lostTicks; // consecutive ticks the locked target was unseen
@@ -454,6 +456,18 @@ public final class CombatProcess implements BotProcess, Navigating {
     /** This fight, ending once it has killed {@code count} of its target type. */
     public CombatProcess killing(int count) {
         wanted = count;
+        return this;
+    }
+
+    /**
+     * This fight, going on from {@code before}, the same order's, which another chain cut short: its kills count here
+     * and their drops are still swept, and an order that had its target is not waiting for it any more.
+     */
+    public CombatProcess continuing(CombatProcess before) {
+        kills = before.kills;
+        engaged = before.engaged;
+        killSpots.addAll(before.killSpots);
+        struckBefore = before.lockWasAlive ? before.lockedId : null;
         return this;
     }
 
@@ -787,6 +801,7 @@ public final class CombatProcess implements BotProcess, Navigating {
 
     private Entity acquireTarget(Player p, BotState st) {
         Level lvl = p.level();
+        settleStruckBefore(lvl, st);
         if (area != null && lockedId != null) {
             Entity locked = lvl.getEntity(lockedId);
             boolean out = locked != null && locked.isAlive() && !area.allows(p, locked, true);
@@ -857,6 +872,15 @@ public final class CombatProcess implements BotProcess, Navigating {
             lostTicks = 0;
         }
         return next;
+    }
+
+    /** Counts the kill the fight this one continues made with its last hit, before it could see it. */
+    private void settleStruckBefore(Level lvl, BotState st) {
+        Entity struck = struckBefore == null ? null : lvl.getEntity(struckBefore);
+        struckBefore = null;
+        if (struck != null && !struck.isAlive()) {
+            countKill(struck, st);
+        }
     }
 
     /** {@code dead} died while this fight was hitting it. */
