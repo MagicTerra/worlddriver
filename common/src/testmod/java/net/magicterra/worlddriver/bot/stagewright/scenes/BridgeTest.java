@@ -70,6 +70,8 @@ class BridgeTest {
 
     private static final String ALLOW_PLACE = "allowPlace";
 
+    private static final String LEAP = "parkour2d";
+
     /** Deck height in plot coordinates (deck top at y=20, stand 21). */
     private static final int DECK = 20;
 
@@ -154,17 +156,22 @@ class BridgeTest {
         return game.onServer(server -> {
             // Started in the same server task as the ticks: a started goto puts the bot on the tick list.
             bot.goTo(Targets.block(goal));
-            ServerPlayer fp = bot.player();
-            boolean walking = true;
-            JourneyState state = new JourneyState(bot, fp, o, guardStandY);
-            int t = 0;
-            for (; t < n && walking; t++) {
-                bot.tick();
-                walking = bot.busy();
-                state.sample(bot, fp, t);
-            }
-            return state.finish(bot, fp, t);
+            return walk(bot, o, n, guardStandY);
         });
+    }
+
+    /** Ticks a started walk to its end, or for {@code n} ticks; on the server thread. */
+    private static Run walk(SceneBot bot, BlockPos origin, int n, int guardStandY) {
+        ServerPlayer fp = bot.player();
+        boolean walking = true;
+        JourneyState state = new JourneyState(bot, fp, origin, guardStandY);
+        int t = 0;
+        for (; t < n && walking; t++) {
+            bot.tick();
+            walking = bot.busy();
+            state.sample(bot, fp, t);
+        }
+        return state.finish(bot, fp, t);
     }
 
     /**
@@ -495,16 +502,7 @@ class BridgeTest {
     void bridgeStepTwoBypassNoPlace(Game game, @Plot.Centered @Plot.Size(x = 80, y = 64, z = 20) Plot plot) {
         liveStack(game).set(ALLOW_PLACE, true);
         final BlockPos goal = footholdRig(plot);
-        // Branch: leave around x=8, climb +1 at x=11 and +1 at x=13 along z=5, rejoin the high deck around x=14. The
-        // branch parallels the mainline at z=5 — OUTSIDE the carrot/adoption snap radius (~3-4): at z=3 the
-        // fast-forward adopted the branch node while the bot was still on the mainline and the drive dragged it off
-        // the deck chasing a laterally-snapped carrot. Junctions are SOLID slabs, not 1-wide L-connectors: every thin
-        // L-junction exposes a LEGAL parkour2d shortcut across its inside corner, and A* prices the leap under the
-        // corridor walk. Chained marginal parkour has its own arenas; this test is about bypass ROUTING, so the rig
-        // offers no corner to cut.
-        plot.fill(7, DECK, 0, 10, DECK, 5, Blocks.STONE);
-        strip(plot, 11, 12, DECK + 1, 5);
-        plot.fill(13, DECK + 2, 0, 16, DECK + 2, 5, Blocks.STONE);
+        bypassBranch(plot);
         SceneBot bot = spawn(game, plot, -2, DECK + 1, 0);
         bot.give(Items.DIRT, 16);
         Run r = drive(game, plot, bot, 2200, goal, DECK + 1);
@@ -515,6 +513,66 @@ class BridgeTest {
                     + r.dirtLeft() + "/16) — placement should lose to the walk detour on cost ;; inv-events: "
                     + r.invEvents() + JOURNEY + r.journey());
         }
+    }
+
+    /** The bypass of the +2 face: a slab off the low deck, two +1 steps along z=5 and a slab onto the high deck. */
+    private static void bypassBranch(Plot plot) {
+        // Branch: leave around x=8, climb +1 at x=11 and +1 at x=13 along z=5, rejoin the high deck around x=14. The
+        // branch parallels the mainline at z=5 — OUTSIDE the carrot/adoption snap radius (~3-4): at z=3 the
+        // fast-forward adopted the branch node while the bot was still on the mainline and the drive dragged it off
+        // the deck chasing a laterally-snapped carrot. Junctions are SOLID slabs, not 1-wide L-connectors: every thin
+        // L-junction exposes a LEGAL parkour2d shortcut across its inside corner, and A* prices the leap under the
+        // corridor walk. Chained marginal parkour has its own arenas; this test is about bypass ROUTING, so the rig
+        // offers no corner to cut.
+        plot.fill(7, DECK, 0, 10, DECK, 5, Blocks.STONE);
+        strip(plot, 11, 12, DECK + 1, 5);
+        plot.fill(13, DECK + 2, 0, 16, DECK + 2, 5, Blocks.STONE);
+    }
+
+    /**
+     * A route that lands once the bot is past the leap it begins with: the bot goes back to the take-off. Taken for
+     * walked because the landing was the nearer, the take-off was skipped and the leap flown off the deck's side.
+     */
+    @Test
+    void bridgeRouteLandsPastItsLeap(Game game, @Plot.Centered @Plot.Size(x = 80, y = 64, z = 20) Plot plot) {
+        // The thinnest slices, so that the search takes longer than the first tick.
+        liveStack(game).set("pathfinder.sliceMs", 1).set("pathfinder.idleSliceMs", 1);
+        final BlockPos goal = footholdRig(plot);
+        bypassBranch(plot);
+        SceneBot bot = spawn(game, plot, -2, DECK + 1, 0);
+        Run r = game.onServer(s -> {
+            ServerPlayer fp = bot.player();
+            BlockPos past = plot.at(10, DECK + 1, 0);
+            bot.goTo(Targets.block(goal));
+            bot.tick();
+            String plan = NavWalk.trace(bot.navigator(), "planProbe");
+            if (plan.contains(LEAP)) {
+                fail("THE RIG: the route landed on the first tick: " + plan);
+            }
+            for (int t = 0; t < 400 && !plan.contains(LEAP); t++) {
+                // Where the stub walked meanwhile takes it, at a walk: a leap from a standstill is refused.
+                fp.setPos(past.getX() + 0.8, past.getY(), past.getZ() + 0.5);
+                fp.setYRot(-90.0f);
+                fp.setDeltaMovement(0.118, -0.078, 0.0);
+                bot.tick();
+                plan = NavWalk.trace(bot.navigator(), "planProbe");
+            }
+            if (!plan.contains(LEAP)) {
+                fail("THE RIG: no route with a leap landed: " + plan);
+            }
+            // A fast machine's next search calls the walk back in the air, so the take-off itself is what is judged.
+            for (int t = 0; t < 3; t++) {
+                bot.tick();
+                if (fp.getY() > past.getY() + 0.1) {
+                    fail("bridgeRouteLandsPastItsLeap: leapt from "
+                            + fp.position().subtract(Vec3.atLowerCornerOf(plot.origin())) + ", away from the take-off: "
+                            + plan);
+                }
+            }
+            return walk(bot, plot.origin(), 2200, DECK + 1);
+        });
+        assertNeverFell(plot, "bridgeRouteLandsPastItsLeap", r, DECK + 1);
+        assertArrived("bridgeRouteLandsPastItsLeap", r, goal);
     }
 
     /**

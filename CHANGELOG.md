@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the walk took the whole bridge as done and made for that block, off the bridge's edge. A bot in the Nether dug its way
   into a pit from there. A stretch still ahead of the bot is no longer taken as walked, nor
   is it when the bot is held up at the near end or hops there.
+- **A leap is taken from its take-off, not from wherever the route finds the bot.** A route searched while the bot walked
+  on can start behind it. Where such a route left a deck by a leap several blocks back, the landing was the nearer node,
+  so the take-off counted as walked and the bot leapt from where it stood, off the deck's side. It now goes back to the
+  take-off unless it is already on the route past the leap.
 
 ## 2026-12-24
 

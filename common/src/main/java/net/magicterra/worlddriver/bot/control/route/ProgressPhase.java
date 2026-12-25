@@ -21,6 +21,7 @@ import static net.magicterra.worlddriver.bot.control.NavigatorGeometry.soleOnSol
 // Not in NavigatorGeometry: that class is pure functions of their arguments and reads no BotConfig.
 // This one consults navigatorPillarSurfacePlace, so it stays with the phase that owns the carve-out.
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.aheadOnLeg;
+import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.awayFromTakeoff;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.beyondNode;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.hasPendingEdge;
 import static net.magicterra.worlddriver.bot.control.route.PathSmoothing.losWalkable;
@@ -1599,7 +1600,15 @@ public final class ProgressPhase {
                             // flush-bank reading on the real client
                             && !dropUnfinished(world, p, foot, w, se, nav.route.edgeAt(nav.route.step() + 1), nxt)
                             // …nor one whose next edge would place where the player stands
-                            && !placesIntoTheBody(p, w, nav.route.edgeAt(nav.route.step() + 1));
+                            && !placesIntoTheBody(p, w, nav.route.edgeAt(nav.route.step() + 1))
+                            // …nor a take-off the body never came to, whose leap it would fly from where it is
+                            && (p.isInWater()
+                                    || !awayFromTakeoff(
+                                            nav.route.path(),
+                                            nav.route.step(),
+                                            nav.route.edgeAt(nav.route.step() + 1),
+                                            p.getX(),
+                                            p.getZ()));
             if (doAdvance) {
                 if (holdLastNode(nav, foot, w)) {
                     return true;

@@ -1,5 +1,6 @@
 package net.magicterra.worlddriver.bot.control.route;
 
+import static net.magicterra.worlddriver.bot.control.NavigatorConstants.OVERSHOOT_RESYNC_SQ;
 import static net.magicterra.worlddriver.config.Mod.LOG;
 
 import java.util.ArrayList;
@@ -42,6 +43,12 @@ public final class PathSmoothing {
 
     /** How far a best-effort tail may sink below the segment's high point before it is cut back. */
     public static final int SUNK_TAIL_DROP = 4;
+
+    /** How many nodes past a leap a body may already be, as far as adopting a route fast-forwards. */
+    private static final int PAST_LEAP_WINDOW = 16;
+
+    /** Within a cell and a half of a leg a body counts as on it. */
+    private static final double ON_LEG_SQ = 2.25;
 
     private PathSmoothing() {}
 
@@ -577,6 +584,37 @@ public final class PathSmoothing {
         double turnZ = next.getZ() - w.getZ();
         double turn = turnX * turnX + turnZ * turnZ;
         return turn > 0 && legX * toX + legZ * toZ > 0 && toX * toX + toZ * toZ > turn;
+    }
+
+    /**
+     * Whether a body at {@code x, z} is away from node {@code step}, the take-off of the leap {@code next}, and not on
+     * the route past the leap either. A route searched while the body walked on can start behind it; its landing being
+     * the nearer then says nothing of the leap being behind.
+     */
+    static boolean awayFromTakeoff(List<BlockPos> path, int step, Move.Edge next, double x, double z) {
+        if (!isLeap(next) || distanceToLegSq(path.get(step), path.get(step), x, z) <= OVERSHOOT_RESYNC_SQ) {
+            return false;
+        }
+        int landing = step + 1;
+        for (int i = landing; i < Math.min(path.size(), landing + PAST_LEAP_WINDOW); i++) {
+            if (distanceToLegSq(path.get(i), path.get(Math.min(i + 1, path.size() - 1)), x, z) <= ON_LEG_SQ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The squared level distance from {@code x, z} to the straight line between two nodes' centres. */
+    private static double distanceToLegSq(BlockPos from, BlockPos to, double x, double z) {
+        double legX = to.getX() - from.getX();
+        double legZ = to.getZ() - from.getZ();
+        double offX = x - (from.getX() + 0.5);
+        double offZ = z - (from.getZ() + 0.5);
+        double length = legX * legX + legZ * legZ;
+        double along = length == 0 ? 0 : Math.max(0, Math.min(1, (offX * legX + offZ * legZ) / length));
+        double sideX = offX - along * legX;
+        double sideZ = offZ - along * legZ;
+        return sideX * sideX + sideZ * sideZ;
     }
 
     /**
