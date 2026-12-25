@@ -25,10 +25,12 @@ abstract class ServerPlayerGameModeMixin {
     @SuppressWarnings("PMD.UnusedPrivateMethod") // Mixin calls it in place of the method
     private boolean worlddriver$collectTheDrops(BlockPos pos, Operation<Boolean> original) {
         EffectEvents.beginBreak();
+        boolean broke = false;
         try {
-            return original.call(pos);
+            broke = original.call(pos);
+            return broke;
         } finally {
-            EffectEvents.endBreak(player);
+            EffectEvents.endBreak(player, broke);
         }
     }
 }

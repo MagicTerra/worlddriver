@@ -4,11 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.magicterra.worlddriver.api.game.DriverHost;
 import net.magicterra.worlddriver.api.game.WorldDriver;
 import net.magicterra.worlddriver.api.methods.event.EventCatalog;
@@ -26,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -51,7 +50,18 @@ public final class EffectEvents {
     /** How far below the world's floor vanilla removes an entity. */
     private static final int VOID_DEPTH = 64;
 
-    private static final Set<Integer> FOLLOWED = new LinkedHashSet<>();
+    /** What the contracts of the events below allow; one past its limit would not be sent at all. */
+    private static final int MOST_BREAK_DROPS = 64;
+
+    private static final int MOST_DEATH_DROPS = 256;
+
+    private static final int LONGEST_NAME = 64;
+
+    /**
+     * The followed item entities, each with the last stack it was seen to hold: a hopper that takes one whole empties
+     * the stack before it discards the entity.
+     */
+    private static final Map<Integer, ItemStack> FOLLOWED = new LinkedHashMap<>();
 
     /** The open drop windows, innermost last: a break or a death collecting the item entities it spawns. */
     private static final Deque<Window> WINDOWS = new ArrayDeque<>();
@@ -70,10 +80,11 @@ public final class EffectEvents {
     private static final class Window {
         final List<Integer> drops = new ArrayList<>();
 
-        BlockPos breakPos;
-
-        String breakBlock;
+        /** The blocks broken, the one the break began with first; the drops are taken for that one's. */
+        final List<Broken> broken = new ArrayList<>();
     }
+
+    private record Broken(BlockPos pos, String block) {}
 
     private record PendingDeath(
             BlockPos pos, EventCatalog.Actor entity, Optional<EventCatalog.Actor> by, String cause) {}
@@ -162,22 +173,33 @@ public final class EffectEvents {
             api.emitExternal(EventCatalog.BLOCK_BREAK, pos.immutable(), blockBreak(RegistryIds.blockId(state)));
             return;
         }
-        w.breakPos = pos.immutable();
-        w.breakBlock = RegistryIds.blockId(state);
+        w.broken.add(new Broken(pos.immutable(), RegistryIds.blockId(state)));
     }
 
-    /** The break {@link #beginBreak} opened has ended; report it, by {@code player}, if a block was broken. */
-    public static void endBreak(ServerPlayer player) {
+    /**
+     * The break {@link #beginBreak} opened has ended; report every block broken in it, by {@code player}. The first is
+     * the one the player broke, and with {@code broke} false another mod refused it after it was recorded.
+     */
+    public static void endBreak(ServerPlayer player, boolean broke) {
         Window w = WINDOWS.pollLast();
         DriverHost api = WorldDriver.host();
-        if (w == null || w.breakBlock == null || api == null) {
+        if (w == null || api == null) {
             return;
         }
-        EffectLedger.broke(player.getId(), w.breakPos, w.breakBlock, w.drops);
-        api.emitExternal(
-                EventCatalog.BLOCK_BREAK,
-                w.breakPos,
-                new EventCatalog.BlockBreak(w.breakBlock, Optional.of(actor(player)), List.copyOf(w.drops)));
+        for (int i = broke ? 0 : 1; i < w.broken.size(); i++) {
+            Broken b = w.broken.get(i);
+            List<Integer> drops = i == 0 ? w.drops : List.of();
+            EffectLedger.broke(player.getId(), b.pos(), b.block(), drops);
+            api.emitExternal(
+                    EventCatalog.BLOCK_BREAK,
+                    b.pos(),
+                    new EventCatalog.BlockBreak(
+                            b.block(), Optional.of(actor(player)), atMost(MOST_BREAK_DROPS, drops)));
+        }
+    }
+
+    private static List<Integer> atMost(int limit, List<Integer> ids) {
+        return List.copyOf(ids.subList(0, Math.min(limit, ids.size())));
     }
 
     private static EventCatalog.BlockBreak blockBreak(String block) {
@@ -242,7 +264,7 @@ public final class EffectEvents {
             api.emitExternal(
                     EventCatalog.ENTITY_DEATH,
                     d.pos(),
-                    new EventCatalog.Death(d.entity(), d.by(), d.cause(), List.copyOf(drops)));
+                    new EventCatalog.Death(d.entity(), d.by(), d.cause(), atMost(MOST_DEATH_DROPS, drops)));
         }
     }
 
@@ -260,7 +282,7 @@ public final class EffectEvents {
         } else if (!nearDrivenBody(item)) {
             return;
         }
-        follow(item.getId());
+        follow(item);
         api.emitExternal(
                 EventCatalog.ITEM_SPAWN,
                 item.blockPosition(),
@@ -275,7 +297,7 @@ public final class EffectEvents {
      * read as a block taking it whole and failed the event's contract with a count of 0.
      */
     public static boolean followed(ItemEntity item) {
-        return !item.level().isClientSide() && FOLLOWED.contains(item.getId());
+        return !item.level().isClientSide() && FOLLOWED.containsKey(item.getId());
     }
 
     /** {@code player} is about to touch {@code item}; returns the count before, or -1 when it is not followed. */
@@ -324,7 +346,7 @@ public final class EffectEvents {
             return;
         }
         FOLLOWED.remove(from.getId());
-        follow(into.getId());
+        follow(into);
         EffectLedger.merged(from.getId(), into.getId());
         api.emitExternal(
                 EventCatalog.ITEM_MERGE,
@@ -345,10 +367,12 @@ public final class EffectEvents {
 
     /** {@code entity} is being removed for {@code reason}; a followed item that left untaken is reported gone. */
     public static void removed(Entity entity, Entity.RemovalReason reason) {
-        if (!(entity instanceof ItemEntity item)
-                || !followed(item)
-                || !FOLLOWED.remove(item.getId())
-                || explaining == item.getId()) {
+        if (!(entity instanceof ItemEntity item) || !followed(item)) {
+            return;
+        }
+        final ItemStack last = item.getItem().isEmpty() ? FOLLOWED.get(item.getId()) : item.getItem();
+        FOLLOWED.remove(item.getId());
+        if (explaining == item.getId()) {
             return;
         }
         EffectLedger.ended(item.getId());
@@ -363,14 +387,13 @@ public final class EffectEvents {
                     EventCatalog.ITEM_TAKEN,
                     item.blockPosition(),
                     new EventCatalog.ItemTaken(
-                            item.getId(), itemId(item), item.getItem().getCount(), 0, Optional.empty()));
+                            item.getId(), RegistryIds.itemId(last), last.getCount(), 0, Optional.empty()));
             return;
         }
         api.emitExternal(
                 EventCatalog.ITEM_GONE,
                 item.blockPosition(),
-                new EventCatalog.ItemGone(
-                        item.getId(), itemId(item), item.getItem().getCount(), why));
+                new EventCatalog.ItemGone(item.getId(), RegistryIds.itemId(last), last.getCount(), why));
     }
 
     private static @Nullable String why(ItemEntity item, Entity.RemovalReason reason) {
@@ -391,10 +414,17 @@ public final class EffectEvents {
         };
     }
 
-    private static void follow(int id) {
-        FOLLOWED.add(id);
+    /** {@code item}'s stack is about to be replaced: remember the one it holds. */
+    public static void restacked(ItemEntity item) {
+        if (followed(item) && !item.getItem().isEmpty()) {
+            FOLLOWED.put(item.getId(), item.getItem().copy());
+        }
+    }
+
+    private static void follow(ItemEntity item) {
+        FOLLOWED.put(item.getId(), item.getItem().copy());
         if (FOLLOWED.size() > MOST_FOLLOWED) {
-            Integer eldest = FOLLOWED.iterator().next();
+            Integer eldest = FOLLOWED.keySet().iterator().next();
             FOLLOWED.remove(eldest);
         }
     }
@@ -417,6 +447,7 @@ public final class EffectEvents {
         } else {
             name = Optional.ofNullable(e.getCustomName()).map(Component::getString);
         }
+        name = name.map(n -> n.substring(0, Math.min(LONGEST_NAME, n.length())));
         return new EventCatalog.Actor(
                 e.getId(), BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString(), name);
     }

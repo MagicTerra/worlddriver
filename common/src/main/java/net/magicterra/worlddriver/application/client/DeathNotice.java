@@ -6,7 +6,8 @@ import net.minecraft.network.chat.Component;
 /**
  * The server's word that the client's player died, kept until the next client tick reads it. With the
  * {@code doImmediateRespawn} game rule no death screen opens, and the player may be a new one by that tick. Written and
- * read on the client's main thread. {@code entity} is the id the dead player had, which a respawn does not keep.
+ * read on the client's main thread. {@code entity} is the id the dead player had, which a respawn keeps: the id alone
+ * does not tell one death from the next.
  */
 public record DeathNotice(BlockPos at, Component message, int entity) {
 
