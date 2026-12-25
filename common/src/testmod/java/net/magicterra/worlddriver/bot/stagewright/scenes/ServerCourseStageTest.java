@@ -8,6 +8,7 @@ import net.magicterra.stagewright.test.Locks;
 import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseBody;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseKit;
+import net.magicterra.worlddriver.bot.stagewright.kit.Settings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +30,7 @@ class ServerCourseStageTest {
 
     @Test
     void serverBotStagedFarOutTakesItsOrder(Game game) {
+        Settings.pin(game);
         for (int i = 0; i < COURSES; i++) {
             BlockPos start = FIRST.offset(i * SPACING, 0, 0);
             game.runOnServer(s -> {
