@@ -33,9 +33,13 @@ public final class HoldUseProcess implements BotProcess {
 
     private boolean taken;
 
-    private Item item; // what was in hand as the hold began, or null for an empty hand
+    private Item item; // what was in hand as the hold began, or null for empty hands; once consumed, what was
 
     private int countBefore;
+
+    private Item offhand; // what the offhand held then, or null; the game uses it when the main hand's item has no use
+
+    private int offhandBefore;
 
     private boolean menuBefore;
 
@@ -75,7 +79,7 @@ public final class HoldUseProcess implements BotProcess {
         // No slot: it reports through its action.
     }
 
-    /** The item that was in hand as the hold began, or null. */
+    /** The item that was consumed, else the one in hand as the hold began, or null. */
     public Item item() {
         return item;
     }
@@ -111,7 +115,13 @@ public final class HoldUseProcess implements BotProcess {
         if (!began) {
             ItemStack inHand = p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
             item = inHand.isEmpty() ? null : inHand.getItem();
+            if (item == null && untilConsumed) {
+                failure = "both hands are empty, so there is nothing to consume";
+                return true;
+            }
             countBefore = item == null ? 0 : p.getInventory().countItem(item);
+            offhand = p.getOffhandItem().isEmpty() ? null : p.getOffhandItem().getItem();
+            offhandBefore = offhand == null ? 0 : p.getInventory().countItem(offhand);
             menuBefore = menus.menuOpen();
             containerBefore = p.containerMenu.containerId;
             began = true;
@@ -129,6 +139,10 @@ public final class HoldUseProcess implements BotProcess {
 
     private End ended(Player p, Menus menus) {
         if (untilConsumed && item != null && p.getInventory().countItem(item) < countBefore) {
+            return End.CONSUMED;
+        }
+        if (untilConsumed && offhand != null && p.getInventory().countItem(offhand) < offhandBefore) {
+            item = offhand;
             return End.CONSUMED;
         }
         boolean opened = menus.menuOpen() && (!menuBefore || p.containerMenu.containerId != containerBefore);
