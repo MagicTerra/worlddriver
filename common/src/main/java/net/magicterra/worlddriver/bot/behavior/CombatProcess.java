@@ -242,6 +242,9 @@ public final class CombatProcess implements BotProcess, Navigating {
      */
     private static final double CREEPER_DEFUSED_AT = CREEPER_DEFUSE_RANGE + 0.6;
 
+    /** Past this a lit creeper is lit at somebody else, and the walk in to it goes on. */
+    private static final double DEFUSE_WAIT_WITHIN = CREEPER_DEFUSED_AT + 1.5;
+
     /** With its fuse running back, a creeper is let no nearer than this: at three blocks it lights again. */
     private static final double DEFUSING_KEEP = 4.5;
 
@@ -329,6 +332,8 @@ public final class CombatProcess implements BotProcess, Navigating {
     private boolean fightOn = true; // false: take no target, only come back
 
     private final FightStall stall = new FightStall();
+
+    private DefuseRounds defuseRounds = new DefuseRounds();
 
     private final SwingWatch swingWatch = new SwingWatch();
 
@@ -479,6 +484,7 @@ public final class CombatProcess implements BotProcess, Navigating {
         kills = before.kills;
         engaged = before.engaged;
         killSpots.addAll(before.killSpots);
+        defuseRounds = before.defuseRounds;
         struckBefore = before.lockWasAlive ? before.lockedId : null;
         return this;
     }
@@ -1590,10 +1596,14 @@ public final class CombatProcess implements BotProcess, Navigating {
      */
     private boolean creeperEscape(Body a, Player p, WorldView w, Entity target, double targetDist, BotState st) {
         ThreatScanner.Threat lit = nearestFusing(scanFor(p));
-        if (target instanceof Creeper foe
-                && (lit == null || lit.entity() == foe)
-                && putOutFuse(a, p, w, foe, targetDist)) {
-            return true;
+        if (target instanceof Creeper foe && (lit == null || lit.entity() == foe) && duel(p, foe)) {
+            if (putOutFuse(a, p, w, foe, targetDist)) {
+                return true;
+            }
+            if (foe.getSwellDir() <= 0 && foe.getSwelling(1f) <= FUSE_SPENT) {
+                // Its last ticks run back by themselves; the escape below would run from them again.
+                return false;
+            }
         }
         if (lit == null) {
             bracing = false;
@@ -1648,25 +1658,41 @@ public final class CombatProcess implements BotProcess, Navigating {
     }
 
     /**
-     * Ordered to kill {@code foe} and alone with it, runs on past the distance that ends its fuse and waits there for
-     * the fuse to run back: a creeper that blows up is no kill and drops nothing, and there is no crowd for its blast
-     * to clear. Returns false when this is not such a fight, the fuse is spent, or no run gets out in time.
+     * Whether the bot was ordered to kill {@code foe}, no crowd is there for its blast to clear, and putting its fuse
+     * out still gets the fight somewhere.
+     */
+    private boolean duel(Player p, Creeper foe) {
+        return mode == Mode.KILL
+                && !bracing
+                && crowd(p, foe) == 0
+                && defuseRounds.allows(foe.getId(), foe.getHealth(), foe.getSwellDir() > 0);
+    }
+
+    /**
+     * In a {@link #duel}, runs on past the distance that ends {@code foe}'s fuse and waits there for the fuse to run
+     * back: a creeper that blows up is no kill and drops nothing. Returns false when the fuse is spent, the creeper is
+     * lit at somebody else far off, or no run gets out in time and inside the fight's area.
      */
     private boolean putOutFuse(Body a, Player p, WorldView w, Creeper foe, double d) {
         boolean burning = foe.getSwellDir() > 0;
-        if (mode != Mode.KILL
-                || bracing
-                || foe.getSwelling(1f) <= (burning ? 0f : FUSE_SPENT)
-                || crowd(p, foe) > 0
-                || burning && hasShield(p) && !outrunsBlast(foe, d)) {
+        // Clear of the blast already, a run that comes up short costs nothing, so no shield is saved for it.
+        boolean tooLate = burning && d < BLAST_CLEAR && hasShield(p) && !outrunsBlast(foe, d);
+        if (foe.getSwelling(1f) <= (burning ? 0f : FUSE_SPENT) || d > DEFUSE_WAIT_WITHIN || tooLate) {
             return false;
         }
         double[] h = null;
         if (d < (burning ? CREEPER_DEFUSED_AT : DEFUSING_KEEP)) {
             h = fleeHeading(p, w, foe, d, foe, spareTicks(foe));
-            if (h == null) {
+            // Out of its area the fight lets go of the creeper and walks home, back into the blast.
+            boolean refused = h == null || burning && area != null && !area.keeps(runEnd(p, h, foe));
+            if (refused && d < CREEPER_DEFUSE_RANGE) {
                 return false;
             }
+            // Past seven blocks the fuse is about to turn back as it is, where a walk in would keep it burning.
+            h = refused ? null : h;
+        }
+        if (burning && h != null) {
+            defuseRounds.begin(foe.getId());
         }
         logFusing(p, foe, d);
         heldForSprintStop = false;
@@ -1677,11 +1703,26 @@ public final class CombatProcess implements BotProcess, Navigating {
         }
         phase = "creeper-defuse";
         p.setSprinting(false);
-        aimAt(p, foe, 0.0);
-        shield(false);
+        Vec3 shot = BehaviorConfig.combatShieldAgainstDraw && hasShield(p) ? shotFrom(scanFor(p)) : null;
+        if (shot == null) {
+            aimAt(p, foe, 0.0);
+        } else {
+            faceTowards(p, shot);
+        }
+        shield(shot != null);
         a.commandMove(0f, 0f);
         a.commandJump(false);
         return true;
+    }
+
+    /** Where a run along {@code h} gets {@link #CREEPER_DEFUSED_AT} from {@code foe}: further on the more it turns. */
+    private static Vec3 runEnd(Player p, double[] h, Creeper foe) {
+        double rx = p.getX() - foe.getX();
+        double rz = p.getZ() - foe.getZ();
+        double along = rx * h[0] + rz * h[1];
+        double shortSquared = CREEPER_DEFUSED_AT * CREEPER_DEFUSED_AT - p.distanceToSqr(foe);
+        double run = Math.sqrt(Math.max(0.0, along * along + shortSquared)) - along;
+        return p.position().add(h[0] * run, 0.0, h[1] * run);
     }
 
     /** Drops the walk in, its keys and its goal, if one was on. */

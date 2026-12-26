@@ -198,6 +198,11 @@ public final class FightArea {
         }
     }
 
+    /** Whether a bot at {@code at} still has the fight it is in: past this {@link #allows} lets go of the target. */
+    boolean keeps(Vec3 at) {
+        return distance(at, centre) <= radius + SLACK;
+    }
+
     /** Whether {@code e} is in the area. */
     public boolean holds(Entity e) {
         return holds(e, 0.0);
@@ -213,10 +218,14 @@ public final class FightArea {
     }
 
     private double distance(Entity e, Vec3 from) {
+        return distance(e.position(), from);
+    }
+
+    private double distance(Vec3 at, Vec3 from) {
         if (from == null) {
             return Double.POSITIVE_INFINITY;
         }
-        Vec3 d = e.position().subtract(from);
+        Vec3 d = at.subtract(from);
         return column ? d.horizontalDistance() : d.length();
     }
 

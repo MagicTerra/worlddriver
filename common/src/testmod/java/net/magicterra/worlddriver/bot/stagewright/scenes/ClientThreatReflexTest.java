@@ -101,6 +101,12 @@ class ClientThreatReflexTest {
     /** A walk of eight blocks, the creeper's fuse and the swings, with room for one escape from the fuse. */
     private static final int FIGHT_TICKS = 400;
 
+    /** Three shots of a skeleton on normal difficulty. */
+    private static final int SHOOTING_TICKS = 200;
+
+    /** Twice the walk of eight blocks. */
+    private static final int WALK_IN_TICKS = 100;
+
     /** A creeper's fuse, and the ticks after it that the damage is read in. */
     private static final int FUSE_TICKS = 30;
 
@@ -163,6 +169,73 @@ class ClientThreatReflexTest {
             TestReporter reporter) {
         float swell = killsTheCreeper(game, client, player, plot, reporter, 2.5);
         assertTrue(swell > 0.2f, "THE RIG: the creeper never lit, its fuse got to " + swell);
+    }
+
+    /** Waiting for its creeper's fuse to run back, the bot holds its shield up for a skeleton that shoots at it. */
+    @Test
+    void clientDuelShieldsAgainstASkeletonWhileTheFuseRunsBack(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot) {
+        ClientRig rig = duelRig(game, client, player, plot);
+        ServerPlayer sp = player.onServer(p -> p);
+        Creeper creeper = stillCreeper(game, plot.at(8, 1, 0));
+        Skeleton skeleton = game.onServer(s -> {
+            Skeleton k = EntityType.SKELETON.create(s.overworld());
+            k.setPersistenceRequired();
+            k.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+            BlockPos at = plot.at(0, 1, 10);
+            k.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f);
+            s.overworld().addFreshEntity(k);
+            k.setTarget(sp);
+            return k;
+        });
+        game.afterTest(s -> skeleton.discard());
+        // Lit before the order, so the bot, already clear of it, starts out waiting.
+        halfLit(game, creeper);
+        Calls.started("kill the creeper", rig.tasks().combat(killOrder(creeper, plot.at(0, 1, 0))));
+        int blocking = 0;
+        for (int t = 0; t < SHOOTING_TICKS; t++) {
+            blocking += player.<Boolean>onServer(p -> p.isBlocking()) ? 1 : 0;
+            game.ticks(1);
+        }
+        double left = game.onServer(s -> Math.sqrt(sp.distanceToSqr(creeper)));
+        assertTrue(left > 7.0, "THE RIG: the bot did not wait, it is " + fmt(left) + " from the creeper");
+        assertTrue(blocking >= 10, "the shield blocked for " + blocking + " ticks of " + SHOOTING_TICKS);
+    }
+
+    /** A creeper lit at somebody else, far off, does not stop the walk in to it. */
+    @Test
+    void clientDuelWalksInToACreeperLitFarOff(
+            Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 48, y = 16, z = 32) Plot plot) {
+        ClientRig rig = duelRig(game, client, player, plot);
+        ServerPlayer sp = player.onServer(p -> p);
+        Creeper creeper = stillCreeper(game, plot.at(15, 1, 0));
+        halfLit(game, creeper);
+        Calls.started("kill the creeper", rig.tasks().combat(killOrder(creeper, plot.at(0, 1, 0))));
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int t = 0; t < WALK_IN_TICKS; t++) {
+            nearest = Math.min(nearest, game.<Double>onServer(s -> Math.sqrt(sp.distanceToSqr(creeper))));
+            game.ticks(1);
+        }
+        assertTrue(nearest < 10.0, "the bot came no nearer than " + fmt(nearest));
+    }
+
+    private static ClientRig duelRig(Game game, Client client, Player player, Plot plot) {
+        plot.fill(-20, 0, -12, 20, 0, 12, Blocks.STONE);
+        ClientRig rig = ClientRig.adopt(game, client, player, plot.at(0, 1, 0), -90f);
+        normal(game);
+        tough(game, player);
+        rig.hold(new ItemStack(Items.IRON_SWORD));
+        player.runOnServer(p -> p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)));
+        rig.sync(20);
+        return rig;
+    }
+
+    /** Burns {@code creeper}'s fuse half through and stops it there, neither burning on nor running back. */
+    private static void halfLit(Game game, Creeper creeper) {
+        game.runOnServer(s -> creeper.setSwellDir(1));
+        game.ticks(FUSE_TICKS / 2);
+        game.runOnServer(s -> creeper.setSwellDir(0));
+        game.ticks(2);
     }
 
     /** Orders the kill of a creeper {@code blocks} away that comes for the player; answers its fuse's furthest. */

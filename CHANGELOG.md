@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A bot ordered to kill a creeper puts its fuse out instead of waiting for the blast.** Once a creeper lit, the fight
   held a ring just outside the blast until it went off, which clears a crowd but is no kill and no gunpowder when the
   creeper is the only mob there. Alone with the creeper it was ordered to kill, the bot now runs on past the seven blocks
-  that end the fuse, lets it run back and returns to the fight. Fights with a crowd, and fights not ordered on the
-  creeper, keep the ring.
+  that end the fuse, lets it run back and returns to the fight, its shield up for a skeleton that shoots meanwhile. Fights
+  with a crowd, fights not ordered on the creeper, a run that would leave the fight's area, and a creeper put out four
+  times without a hit on it keep the ring.
 
 ## 2026-12-25
 

@@ -219,8 +219,8 @@ its task, so with `autoDodge` on the run takes it from every creeper within `cre
 
 ### A creeper lit as the bot leaps at it can still blow up in a duel
 
-Two fights in 320, both starting 11.2 blocks apart: the creeper lit under a sprint jump toward it, and the run that puts
-the fuse out ended a hundredth of a block short of seven when it went off. The bot is outside the blast by then.
+A sprint jump toward the creeper leaves the run that puts its fuse out just short of the seven blocks in time. The bot is
+outside the blast by then.
 
 ### Every reflex is off by default
 
