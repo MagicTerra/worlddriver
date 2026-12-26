@@ -543,11 +543,23 @@ public final class AimPhase {
      * a floor no more than a step down, or over water. A deeper gap under the centre is one the body walks off.
      */
     private static boolean headingFloored(WorldView world, LivingEntity p, BlockPos foot, float yaw) {
-        double ux = -Math.sin(Math.toRadians(yaw));
-        double uz = Math.cos(Math.toRadians(yaw));
+        return floored(world, p, foot, -Math.sin(Math.toRadians(yaw)), Math.cos(Math.toRadians(yaw)), false);
+    }
+
+    /**
+     * {@link #headingFloored} along ({@code dx}, {@code dz}) up a stair, whose second step is a block over the foot.
+     */
+    private static boolean climbFloored(WorldView world, LivingEntity p, BlockPos foot, double dx, double dz) {
+        double len = Math.hypot(dx, dz);
+        return floored(world, p, foot, dx / len, dz / len, true);
+    }
+
+    private static boolean floored(
+            WorldView world, LivingEntity p, BlockPos foot, double ux, double uz, boolean climbing) {
         for (double d = 0.25; d <= HEADING_CLEAR_DIST; d += 0.25) {
             BlockPos c = BlockPos.containing(p.getX() + ux * d, foot.getY(), p.getZ() + uz * d);
             boolean floored = !world.isPassable(c)
+                    || climbing && !world.isPassable(c.above())
                     || world.isWater(c)
                     || world.isClimbable(c)
                     || world.isSolid(c.below())
@@ -876,11 +888,13 @@ public final class AimPhase {
                 // mount) sums to ~0 horizontal, so its noisy trend is rejected and the precise
                 // immediate-node aim is kept (else the summit pillar + bank-dig plateau mount
                 // mis-aim). Forward-only (dot>0) never reverses.
-                if (Math.sqrt(tx * tx + tz * tz) >= 2.0 && (tx * adx + tz * adz) > 0) {
+                boolean trend = Math.sqrt(tx * tx + tz * tz) >= 2.0 && (tx * adx + tz * adz) > 0;
+                // From beside a one-wide stair its trend runs parallel to it, over open air: then the step itself.
+                if (trend && climbFloored(world, p, foot, tx, tz)) {
                     adx = tx;
                     adz = tz;
                     aimSrc = "trend";
-                } else if (nav.route.step() > 0) {
+                } else if (!trend && nav.route.step() > 0) {
                     double[] lt = lookThrough(nav, wp, adx, adz);
                     if (lt.length > 0) {
                         adx = lt[0];

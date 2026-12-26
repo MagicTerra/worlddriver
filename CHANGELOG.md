@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that end the fuse, lets it run back and returns to the fight, its shield up for a skeleton that shoots meanwhile. Fights
   with a crowd, fights not ordered on the creeper, a run that would leave the fight's area, and a creeper put out four
   times without a hit on it keep the ring.
+- **A bot beside a one-wide stair no longer walks off the deck along it.** Up a stair the bot steers along the average
+  direction of the steps ahead, which says nothing of where it stands. When a route arrived while it was in the air next
+  to the first step, that direction ran parallel to the stair over open air. It is now taken only with a floor under it;
+  otherwise the bot steers onto the step.
 
 ## 2026-12-25
 

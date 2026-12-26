@@ -72,6 +72,8 @@ class BridgeTest {
 
     private static final String LEAP = "parkour2d";
 
+    private static final String FIRST_STEP = "diagUp";
+
     /** Deck height in plot coordinates (deck top at y=20, stand 21). */
     private static final int DECK = 20;
 
@@ -572,6 +574,39 @@ class BridgeTest {
         });
         assertNeverFell(plot, "bridgeRouteLandsPastItsLeap", r, DECK + 1);
         assertArrived("bridgeRouteLandsPastItsLeap", r, goal);
+    }
+
+    /**
+     * A route that lands while the bot hangs in the air beside the bypass's first step: the bot steers onto the step,
+     * not along the stair's run, which from where it hangs has no floor under it.
+     */
+    @Test
+    void bridgeStairTakenFromBesideItsLane(Game game, @Plot.Centered @Plot.Size(x = 80, y = 64, z = 20) Plot plot) {
+        liveStack(game).set(ALLOW_PLACE, true);
+        final BlockPos goal = footholdRig(plot);
+        bypassBranch(plot);
+        SceneBot bot = spawn(game, plot, 10, DECK + 1, 4);
+        bot.give(Items.DIRT, 16);
+        Run r = game.onServer(s -> {
+            ServerPlayer fp = bot.player();
+            Vec3 beside = Vec3.atLowerCornerOf(plot.origin()).add(10.69, DECK + 2.0, 4.68);
+            bot.goTo(Targets.block(goal));
+            String plan = "";
+            for (int t = 0; t < 400 && !plan.contains(FIRST_STEP); t++) {
+                fp.setPos(beside.x, beside.y, beside.z);
+                fp.setYRot(-17.0f);
+                fp.setOnGround(false);
+                fp.setDeltaMovement(-0.014, 0.165, -0.015);
+                bot.tick();
+                plan = NavWalk.trace(bot.navigator(), "planProbe");
+            }
+            if (!plan.contains(FIRST_STEP)) {
+                fail("THE RIG: no route up the bypass landed: " + plan);
+            }
+            return walk(bot, plot.origin(), 2200, DECK + 1);
+        });
+        assertNeverFell(plot, "bridgeStairTakenFromBesideItsLane", r, DECK + 1);
+        assertArrived("bridgeStairTakenFromBesideItsLane", r, goal);
     }
 
     /**
