@@ -28,8 +28,9 @@ stagewright {
                 create(loader) {
                     loaderProject = ":${loader}"
                     includeWorldDriver = false
-                    // One game runs all of wd.clientScenes one test at a time: near 20 minutes, the default.
-                    timeoutMinutes = 30
+                    // One game runs a whole scene, one test at a time: wd.clientScenes near 20 minutes, and
+                    // wd.combatCourses past 30 when every course fights its extra rounds.
+                    timeoutMinutes = 45
                     jvmArgs.add('-Xmx2g')
                     systemProperties.putAll(['worlddriver.rpcPort': '0', 'worlddriver.mcpPort': '0'])
                     // -PstagewrightServerPort lets two checkouts run their suites at once.

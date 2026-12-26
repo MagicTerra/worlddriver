@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Plot;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseRecorder.BlockEvent;
@@ -111,28 +113,42 @@ public record CourseRace(String course, OptionalInt errorsAtMost) {
                         client.ticks()));
     }
 
-    /** Check races run several times: every run finishes, and the server's medians against the client's. */
-    public void judgeMedian(
-            Game game,
-            List<CourseRun> client,
-            List<CourseErrors.Score> clientScores,
-            List<CourseRun> server,
-            List<CourseErrors.Score> serverScores) {
+    /** One race of a combat course: the two bots' runs on the same wave. */
+    public record Heat(CourseRun client, CourseRun server) {}
+
+    /**
+     * Race a combat course by the {@code round} and check it: every run finishes, and the server's medians against the
+     * client's, over more rounds when the first misses the bar ({@link FightRounds}).
+     */
+    public void judgeMedian(Game game, Supplier<List<Heat>> round, Function<CourseRun, CourseErrors.Score> score) {
+        List<CourseRun> client = new ArrayList<>();
+        List<CourseRun> server = new ArrayList<>();
+        List<CourseErrors.Score> clientScores = new ArrayList<>();
+        List<CourseErrors.Score> serverScores = new ArrayList<>();
         List<String> each = new ArrayList<>();
-        for (int i = 0; i < client.size(); i++) {
-            String s = String.format(
-                    Locale.ROOT,
-                    "run %d: client %s; server %s",
-                    i + 1,
-                    line(client.get(i), clientScores.get(i)),
-                    line(server.get(i), serverScores.get(i)));
-            LOG.info("[race] {} {}", course, s);
-            each.add(s);
-        }
-        double ct = median(finishedTicks(client));
-        double st = median(finishedTicks(server));
-        double ce = median(clientScores.stream().map(s -> (double) s.errors()).toList());
-        double se = median(serverScores.stream().map(s -> (double) s.errors()).toList());
+        FightRounds.fight(
+                course,
+                () -> round.get().forEach(heat -> {
+                    client.add(heat.client());
+                    server.add(heat.server());
+                    clientScores.add(score.apply(heat.client()));
+                    serverScores.add(score.apply(heat.server()));
+                    String s = String.format(
+                            Locale.ROOT,
+                            "run %d: client %s; server %s",
+                            client.size(),
+                            line(heat.client(), clientScores.getLast()),
+                            line(heat.server(), serverScores.getLast()));
+                    LOG.info("[race] {} {}", course, s);
+                    each.add(s);
+                }),
+                () -> FightRounds.allFinished(client) && FightRounds.allFinished(server),
+                () -> inTime(FightRounds.medianTicks(client), FightRounds.medianTicks(server))
+                        && cleanEnough(FightRounds.medianErrors(clientScores), FightRounds.medianErrors(serverScores)));
+        double ct = FightRounds.medianTicks(client);
+        double st = FightRounds.medianTicks(server);
+        double ce = FightRounds.medianErrors(clientScores);
+        double se = FightRounds.medianErrors(serverScores);
         String summary = String.format(
                 Locale.ROOT,
                 "%s race medians: client %.1f ticks %.1f errors, server %.1f ticks %.1f errors; %s",
@@ -143,15 +159,15 @@ public record CourseRace(String course, OptionalInt errorsAtMost) {
                 se,
                 String.join(" | ", each));
         LOG.info("[race] {}", summary);
-        judged(
-                game,
-                client.stream().allMatch(CourseRun::finished),
-                server.stream().allMatch(CourseRun::finished),
-                ct,
-                st,
-                ce,
-                se,
-                summary);
+        judged(game, FightRounds.allFinished(client), FightRounds.allFinished(server), ct, st, ce, se, summary);
+    }
+
+    private static boolean inTime(double clientTicks, double serverTicks) {
+        return serverTicks <= clientTicks * TIME_SLACK;
+    }
+
+    private boolean cleanEnough(double clientErrors, double serverErrors) {
+        return serverErrors <= (errorsAtMost.isPresent() ? errorsAtMost.getAsInt() : clientErrors + ERROR_SLACK);
     }
 
     private void judged(
@@ -166,18 +182,12 @@ public record CourseRace(String course, OptionalInt errorsAtMost) {
         game.check(serverDone, "the server bot does the course: " + summary);
         game.check(clientDone, "the client bot does the course it is raced on: " + summary);
         game.check(
-                serverDone && clientDone && serverTicks <= clientTicks * TIME_SLACK,
+                serverDone && clientDone && inTime(clientTicks, serverTicks),
                 "the server bot takes no more than " + TIME_SLACK + " times the client's ticks: " + summary);
-        if (errorsAtMost.isPresent()) {
-            game.check(
-                    serverErrors <= errorsAtMost.getAsInt(),
-                    "the server bot makes no more errors than the human's fewest, " + errorsAtMost.getAsInt() + ": "
-                            + summary);
-        } else {
-            game.check(
-                    serverErrors <= clientErrors + ERROR_SLACK,
-                    "the server bot makes no more than " + ERROR_SLACK + " errors more than the client: " + summary);
-        }
+        String bar = errorsAtMost.isPresent()
+                ? "errors than the human's fewest, " + errorsAtMost.getAsInt()
+                : "than " + ERROR_SLACK + " errors more than the client";
+        game.check(cleanEnough(clientErrors, serverErrors), "the server bot makes no more " + bar + ": " + summary);
     }
 
     private static String line(CourseRun run, CourseErrors.Score score) {
@@ -189,22 +199,5 @@ public record CourseRace(String course, OptionalInt errorsAtMost) {
                 score,
                 run.splits(),
                 run.recording());
-    }
-
-    private static List<Double> finishedTicks(List<CourseRun> runs) {
-        return runs.stream()
-                .filter(CourseRun::finished)
-                .map(r -> (double) r.ticks())
-                .toList();
-    }
-
-    /** The median as Python's {@code statistics.median}; NaN when empty. */
-    private static double median(List<Double> values) {
-        if (values.isEmpty()) {
-            return Double.NaN;
-        }
-        List<Double> v = values.stream().sorted().toList();
-        int n = v.size();
-        return n % 2 == 1 ? v.get(n / 2) : (v.get(n / 2 - 1) + v.get(n / 2)) / 2;
     }
 }

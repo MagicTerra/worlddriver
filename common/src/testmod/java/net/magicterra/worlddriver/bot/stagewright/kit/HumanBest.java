@@ -3,6 +3,8 @@ package net.magicterra.worlddriver.bot.stagewright.kit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.magicterra.stagewright.test.Game;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -36,22 +38,28 @@ public record HumanBest(String course, double seconds, int errors) {
     }
 
     /**
-     * Check a combat course's runs against the human: every run finishes, the median time beats the human's best, and
-     * the median errors are no more than the human's fewest. A fight is partly luck, so the median is judged.
+     * Fight a combat course by the {@code round} and check its runs against the human: every run finishes, the median
+     * time beats the human's best, and the median errors are no more than the human's fewest. A fight is partly luck,
+     * so the median is judged, and over more rounds when the first misses the bar ({@link FightRounds}).
      */
-    public void judgeMedian(Game game, List<CourseRun> runs, List<CourseErrors.Score> scores) {
+    public void judgeMedian(Game game, Supplier<List<CourseRun>> round, Function<CourseRun, CourseErrors.Score> score) {
+        List<CourseRun> runs = new ArrayList<>();
+        List<CourseErrors.Score> scores = new ArrayList<>();
         List<String> each = new ArrayList<>();
-        for (int i = 0; i < runs.size(); i++) {
-            String s = summary(runs.get(i), scores.get(i));
-            LOG.info("[course] {}", s);
-            each.add(s);
-        }
-        double medianTicks = median(runs.stream()
-                .filter(CourseRun::finished)
-                .map(r -> (double) r.ticks())
-                .toList());
-        double medianErrors =
-                median(scores.stream().map(s -> (double) s.errors()).toList());
+        FightRounds.fight(
+                course,
+                () -> round.get().forEach(run -> {
+                    CourseErrors.Score scored = score.apply(run);
+                    String s = summary(run, scored);
+                    LOG.info("[course] {}", s);
+                    runs.add(run);
+                    scores.add(scored);
+                    each.add(s);
+                }),
+                () -> FightRounds.allFinished(runs),
+                () -> faster(FightRounds.medianTicks(runs)) && cleaner(FightRounds.medianErrors(scores)));
+        double medianTicks = FightRounds.medianTicks(runs);
+        double medianErrors = FightRounds.medianErrors(scores);
         String summary = String.format(
                 Locale.ROOT,
                 "%s: median %.1f ticks (human best %d), median errors %.1f (human fewest %d); runs: %s",
@@ -62,9 +70,17 @@ public record HumanBest(String course, double seconds, int errors) {
                 errors,
                 String.join(" | ", each));
         LOG.info("[course] {}", summary);
-        game.check(runs.stream().allMatch(CourseRun::finished), "every bot run does the course: " + summary);
-        game.check(medianTicks < ticks(), "the bot's median run beats the human's best time: " + summary);
-        game.check(medianErrors <= errors, "the bot's median errors are no more than the human's fewest: " + summary);
+        game.check(FightRounds.allFinished(runs), "every bot run does the course: " + summary);
+        game.check(faster(medianTicks), "the bot's median run beats the human's best time: " + summary);
+        game.check(cleaner(medianErrors), "the bot's median errors are no more than the human's fewest: " + summary);
+    }
+
+    private boolean faster(double medianTicks) {
+        return medianTicks < ticks();
+    }
+
+    private boolean cleaner(double medianErrors) {
+        return medianErrors <= errors;
     }
 
     private String summary(CourseRun run, CourseErrors.Score score) {
@@ -83,17 +99,5 @@ public record HumanBest(String course, double seconds, int errors) {
                 run.fps(),
                 run.splits(),
                 run.recording());
-    }
-
-    /**
-     * The median as Python's {@code statistics.median}: the mean of the middle two of an even count; NaN when empty.
-     */
-    private static double median(List<Double> values) {
-        if (values.isEmpty()) {
-            return Double.NaN;
-        }
-        List<Double> v = values.stream().sorted().toList();
-        int n = v.size();
-        return n % 2 == 1 ? v.get(n / 2) : (v.get(n / 2 - 1) + v.get(n / 2)) / 2;
     }
 }

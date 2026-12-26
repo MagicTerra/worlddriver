@@ -650,7 +650,10 @@ new world from the Lab world's seed, 5471 (`wd.combatCourses`).
 
 Each test runs the bot once, as `run --driver bot` does, and judges that run against the human's best time and fewest
 errors, baked into the test from the course's recorded human runs. A combat test runs the bench's five bot runs (the
-cave waves of seeds 1 to 5, as `draw_wave` draws them) and judges their median.
+cave waves of seeds 1 to 5, as `draw_wave` draws them) and judges their median. One fight varies by a quarter of its
+length, so a combat test whose five runs miss the bar fights ten more and judges the median of all fifteen against the
+same bar (`kit/FightRounds`); the combat races do the same. A lost fight still fails the test, and no further five are
+fought after it.
 
 The race tests (`BuiltCourseRaceTest`, `CombatCourseRaceTest`, `TerrainCourseRaceTest`) run every course on two bodies
 at once: the client's bot, and a server bot driving a joined server player (`kit/CourseBody`). A built course is

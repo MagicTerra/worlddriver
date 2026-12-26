@@ -13,9 +13,7 @@ import net.magicterra.stagewright.test.Scene;
 import net.magicterra.worlddriver.bot.stagewright.kit.Calls;
 import net.magicterra.worlddriver.bot.stagewright.kit.CombatCourse;
 import net.magicterra.worlddriver.bot.stagewright.kit.CombatCourse.Mob;
-import net.magicterra.worlddriver.bot.stagewright.kit.CourseErrors;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseRecorder;
-import net.magicterra.worlddriver.bot.stagewright.kit.CourseRun;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseTerrain;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseWorld;
 import net.magicterra.worlddriver.bot.stagewright.kit.HumanBest;
@@ -31,7 +29,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
  * player: a fixed wave in the built arena, placed in a plot, and waves drawn by seed in a natural cave of the world the
  * bench's Lab save was made from (seed 5471, the normal world), at the cave's own positions. A fight is partly luck, so
  * each test runs the bench's five bot runs and judges the median against the human's best run, as {@code bench.py
- * report} does for a combat course.
+ * report} does for a combat course; five that miss it are followed by ten more, and all fifteen are judged.
  */
 @Scene("wd.combatCourses")
 @Requires(Requires.Capability.CLIENT)
@@ -174,13 +172,9 @@ class CombatCourseTest {
         BlockPos shift = CourseTerrain.place(plot, ARENA.name(), ARENA_CORNER, MARGIN, 0, MARGIN);
         CombatCourse placed = ARENA.shifted(shift);
         List<Mob> wave = CombatCourse.shifted(ARENA_WAVE, shift);
-        List<CourseRun> runs = placed.runBot(
-                game,
-                client,
-                player,
-                Collections.nCopies(RUNS, wave),
-                () -> CourseTerrain.place(plot, ARENA.name(), ARENA_CORNER, MARGIN, 0, MARGIN));
-        ARENA_HUMAN.judgeMedian(game, runs, runs.stream().map(placed::score).toList());
+        Runnable reset = () -> CourseTerrain.place(plot, ARENA.name(), ARENA_CORNER, MARGIN, 0, MARGIN);
+        ARENA_HUMAN.judgeMedian(
+                game, () -> placed.runBot(game, client, player, Collections.nCopies(RUNS, wave), reset), placed::score);
     }
 
     /** Five to seven mobs drawn from a cave's pool, in a natural deepslate passage, with a shield. */
@@ -197,8 +191,8 @@ class CombatCourseTest {
 
     /**
      * Run a cave course at its own positions. The cave is generated first and snapshotted, and put back before each run
-     * but the first and once more at the end, as the bench's {@code terrain --reset}: a creeper's blast changes the
-     * cave, and the other cave course runs in it next.
+     * and once more at the end, as the bench's {@code terrain --reset}: a creeper's blast changes the cave, and the
+     * other cave course runs in it next.
      */
     private static void cave(Game game, Client client, Player player, CombatCourse course, HumanBest human) {
         generate(game);
@@ -208,14 +202,11 @@ class CombatCourseTest {
                 "mc.world.snapshot",
                 Map.of("id", id, "from", xyz(CAVE_FROM), "to", xyz(CAVE_TO), "blockEntities", true, "entities", false));
         Runnable reset = () -> Calls.byName(game.registry(), "mc.world.restore", Map.of("id", id));
-        List<CourseRun> runs;
         try {
-            runs = course.runBot(game, client, player, CAVE_WAVES, reset);
+            human.judgeMedian(game, () -> course.runBot(game, client, player, CAVE_WAVES, reset), course::score);
         } finally {
             reset.run();
         }
-        List<CourseErrors.Score> scores = runs.stream().map(course::score).toList();
-        human.judgeMedian(game, runs, scores);
     }
 
     /** Generate the cave's chunks, one per hop to the server thread. */

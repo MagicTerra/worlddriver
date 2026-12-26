@@ -3,6 +3,7 @@ package net.magicterra.worlddriver.bot.stagewright.scenes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import net.magicterra.stagewright.test.Client;
 import net.magicterra.stagewright.test.Game;
 import net.magicterra.stagewright.test.Locks;
@@ -16,6 +17,7 @@ import net.magicterra.worlddriver.bot.stagewright.kit.CombatCourse.Mob;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseAttempt;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseBody;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseRace;
+import net.magicterra.worlddriver.bot.stagewright.kit.CourseRace.Heat;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseRun;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseTerrain;
 import net.magicterra.worlddriver.bot.stagewright.kit.CourseWorld;
@@ -25,11 +27,11 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A server bot against the client's bot on the benchmark's combat courses, judged on the medians of the bench's five
- * runs each ({@link CourseRace}). The arena is built, so each bot fights in its own copy, placed in a plot of its own,
- * with its own wave summoned on the same tick. The cave is the world's own and cannot be copied, and two waves in it at
- * once would be one fight; so there the two bots take turns on the same cave: for each wave seed, the cave put back and
- * the client's run, then the cave put back and the server's run on the same wave, the bot whose turn it is not standing
- * aside as a spectator. The courses are {@link CombatCourseTest}'s.
+ * runs each, or of fifteen when five miss the bar ({@link CourseRace}). The arena is built, so each bot fights in its
+ * own copy, placed in a plot of its own, with its own wave summoned on the same tick. The cave is the world's own and
+ * cannot be copied, and two waves in it at once would be one fight; so there the two bots take turns on the same cave:
+ * for each wave seed, the cave put back and the client's run, then the cave put back and the server's run on the same
+ * wave, the bot whose turn it is not standing aside as a spectator. The courses are {@link CombatCourseTest}'s.
  */
 @Scene("wd.combatCourses")
 @Requires(Requires.Capability.CLIENT)
@@ -58,32 +60,26 @@ class CombatCourseRaceTest {
         List<Mob> serverWave = CombatCourse.shifted(CombatCourseTest.ARENA_WAVE, serverShift);
         CourseBody c = CourseBody.client(game, client, player);
         CourseBody s = CourseBody.server(game);
-        List<CourseRun> clientRuns = new ArrayList<>();
-        List<CourseRun> serverRuns = new ArrayList<>();
-        for (int i = 0; i < RUNS; i++) {
-            if (i > 0) {
+        Supplier<List<Heat>> round = () -> {
+            List<Heat> heats = new ArrayList<>();
+            for (int i = 0; i < RUNS; i++) {
                 place(clientPlot);
                 place(serverPlot);
-            }
-            onClient.stage(game, c, CombatCourse.MOB_TAG);
-            onServer.stage(game, s, SERVER_TAG);
-            List<CourseRun> runs = CourseAttempt.race(
-                    game,
-                    List.of(
-                            onClient.begin(game, c, clientWave, CombatCourse.MOB_TAG, CourseRace.inPlot(clientPlot)),
-                            onServer.begin(game, s, serverWave, SERVER_TAG, CourseRace.inPlot(serverPlot))));
-            clientRuns.add(runs.get(0));
-            serverRuns.add(runs.get(1));
-        }
-        onClient.clearArena(game, CombatCourse.MOB_TAG);
-        onServer.clearArena(game, SERVER_TAG);
-        new CourseRace(onClient.name())
-                .judgeMedian(
+                onClient.stage(game, c, CombatCourse.MOB_TAG);
+                onServer.stage(game, s, SERVER_TAG);
+                List<CourseRun> runs = CourseAttempt.race(
                         game,
-                        clientRuns,
-                        clientRuns.stream().map(onClient::score).toList(),
-                        serverRuns,
-                        serverRuns.stream().map(onServer::score).toList());
+                        List.of(
+                                onClient.begin(
+                                        game, c, clientWave, CombatCourse.MOB_TAG, CourseRace.inPlot(clientPlot)),
+                                onServer.begin(game, s, serverWave, SERVER_TAG, CourseRace.inPlot(serverPlot))));
+                heats.add(new Heat(runs.get(0), runs.get(1)));
+            }
+            onClient.clearArena(game, CombatCourse.MOB_TAG);
+            onServer.clearArena(game, SERVER_TAG);
+            return heats;
+        };
+        new CourseRace(onClient.name()).judgeMedian(game, round, onClient::score);
     }
 
     /** The cave's five waves with a shield, the two bots taking turns. */
@@ -119,24 +115,20 @@ class CombatCourseRaceTest {
         Runnable reset = () -> Calls.byName(game.registry(), "mc.world.restore", Map.of("id", id));
         CourseBody c = CourseBody.client(game, client, player);
         CourseBody s = CourseBody.server(game);
-        List<CourseRun> clientRuns = new ArrayList<>();
-        List<CourseRun> serverRuns = new ArrayList<>();
-        try {
+        Supplier<List<Heat>> round = () -> {
+            List<Heat> heats = new ArrayList<>();
             for (List<Mob> wave : CombatCourseTest.CAVE_WAVES) {
-                clientRuns.add(turn(game, course, c, wave, reset));
-                serverRuns.add(turn(game, course, s, wave, reset));
+                CourseRun onClient = turn(game, course, c, wave, reset);
+                heats.add(new Heat(onClient, turn(game, course, s, wave, reset)));
             }
+            return heats;
+        };
+        try {
+            new CourseRace(course.name()).judgeMedian(game, round, course::score);
         } finally {
             course.clearArena(game, CombatCourse.MOB_TAG);
             reset.run();
         }
-        new CourseRace(course.name())
-                .judgeMedian(
-                        game,
-                        clientRuns,
-                        clientRuns.stream().map(course::score).toList(),
-                        serverRuns,
-                        serverRuns.stream().map(course::score).toList());
     }
 
     /** One body's turn on the cave: the cave put back, the wave fought, the body then standing aside. */

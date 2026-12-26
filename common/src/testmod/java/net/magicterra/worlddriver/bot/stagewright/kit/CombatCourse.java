@@ -116,20 +116,18 @@ public record CombatCourse(
     }
 
     /**
-     * Run each of {@code waves} once with the bot, calling {@code reset} before each run but the first to put the
-     * terrain back, as the bench's {@code terrain --reset} between runs. The course's day and difficulty hold for the
-     * whole test. Only from the test's own thread, in a class holding the locks {@link CourseWorld#bench} needs.
+     * Run each of {@code waves} once with the bot, calling {@code reset} before each run to put the terrain back, as
+     * the bench's {@code terrain --reset} between runs. The course's day and difficulty hold for the whole test. Only
+     * from the test's own thread, in a class holding the locks {@link CourseWorld#bench} needs.
      */
     public List<CourseRun> runBot(Game game, Client client, Player player, List<List<Mob>> waves, Runnable reset) {
         world(game);
         CourseBody body = CourseBody.client(game, client, player);
         List<CourseRun> runs = new ArrayList<>();
-        for (int i = 0; i < waves.size(); i++) {
-            if (i > 0) {
-                reset.run();
-            }
+        for (List<Mob> wave : waves) {
+            reset.run();
             stage(game, body, MOB_TAG);
-            runs.add(begin(game, body, waves.get(i), MOB_TAG, e -> true).run(game));
+            runs.add(begin(game, body, wave, MOB_TAG, e -> true).run(game));
         }
         clearArena(game, MOB_TAG);
         return runs;
