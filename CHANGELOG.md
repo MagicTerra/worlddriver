@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   direction of the steps ahead, which says nothing of where it stands. When a route arrived while it was in the air next
   to the first step, that direction ran parallel to the stair over open air. It is now taken only with a floor under it;
   otherwise the bot steers onto the step.
+- **A bot digging its way out of the water finishes the notch it started.** With nothing to place under a bank too high
+  to swim onto, the bot digs, holding its place in the water. The walk counted that as standing still: after sixty ticks
+  it priced the notch out, planned round it and swam off to cut another one elsewhere, once or several times over. A dig
+  that breaks its block further now counts as progress. Out of a pool with a bank of dirt two high it comes ashore in
+  131 to 136 ticks instead of 184 to 389.
 
 ## 2026-12-25
 

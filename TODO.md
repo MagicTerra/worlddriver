@@ -42,12 +42,6 @@ the scenes' tick budgets.
 60 ticks with the fight still running and two arrows loosed, so the check went red on "backed off past melee
 range". The other four passed. Find what holds the drawing bot near the skeleton in that run.
 
-### Out of blocks one course under a two-high bank, the bot goes back into the water
-
-`ClientWaterTest.clientTwoHighBankDigOut` takes 445–1238 ticks; its ashore check wants ≤900 (leg
-budget 1200). Standing on its last placed block under the rim, the walk follows the route back down
-to the swim node; the search prefers swimming round to digging up from there.
-
 ### The cross-country route still grazes a few trunks and steps
 
 Last seen touched on the cross-country course: birch trunks at 1541,72,-166 and 1470,68,-299, the hanging dark oak

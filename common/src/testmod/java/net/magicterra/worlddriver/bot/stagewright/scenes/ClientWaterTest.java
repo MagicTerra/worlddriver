@@ -82,13 +82,17 @@ class ClientWaterTest {
     }
 
     /**
-     * Two above with nothing to place: a staircase of two dirt cells, each dug afloat. The budget is two floating dirt
-     * digs plus the hops between them, nothing more.
+     * Two above with nothing to place: a staircase of two dirt cells, the first dug afloat. A floating dig of dirt
+     * takes 75 ticks; the budget is that, the swim to it and the climb. Once at the bank the player stays where it
+     * digs: a bot that swims off along it, a notch half cut, has taken its own digging for being stuck.
      */
     @Test
     void clientTwoHighBankDigOut(
             Game game, Client client, Player player, @Plot.Centered @Plot.Size(x = 32, y = 24, z = 32) Plot plot) {
-        climbOut(game, client, player, plot, 2, Blocks.DIRT, POOL_DEPTH, 900);
+        double aside = climbOut(game, client, player, plot, 2, Blocks.DIRT, POOL_DEPTH, 250);
+        game.check(
+                aside <= 1.5,
+                "D: the player stays at the notch it digs: it swam " + twoDecimals(aside) + " blocks along the bank");
     }
 
     /**
@@ -158,8 +162,10 @@ class ClientWaterTest {
      * surface, the player one cell under the surface where the pool allows it (so it starts wet either way), and one
      * walk to the bank; dry ground by tick {@code dryBy}. A one-deep pool stands the player on the floor with its eyes
      * out of the water, the shape the planner used to treat as a floor it could jump off.
+     *
+     * @return how far along the bank the player swam, from where it first reached the last water cell before it
      */
-    private static void climbOut(
+    private static double climbOut(
             Game game,
             Client client,
             Player player,
@@ -193,11 +199,20 @@ class ClientWaterTest {
         int[] firstDry = {-1};
         double[] maxY = {ClientWalk.sample(rig).y()};
         double[] minGap = {Double.MAX_VALUE};
+        final int bankX = plot.at(POOL_HALF, GROUND, 0).getX();
+        double[] reachedAt = {Double.NaN};
+        double[] aside = {0};
         // Judged once the player has come to rest, and sampled until then: a goto that ends on the last hop of a
         // step-up is still in the air for a few ticks, and "arrived" is about where it lands.
         walk.go(Targets.block(goal), LEG_TICKS, SETTLE_TICKS, s -> {
             if (s.inWater()) {
                 inWater[0]++;
+                if (Double.isNaN(reachedAt[0]) && s.x() >= bankX) {
+                    reachedAt[0] = s.z();
+                }
+                if (!Double.isNaN(reachedAt[0])) {
+                    aside[0] = Math.max(aside[0], Math.abs(s.z() - reachedAt[0]));
+                }
             } else if (firstDry[0] < 0 && s.onGround()) {
                 firstDry[0] = walk.tick(s);
             }
@@ -218,6 +233,7 @@ class ClientWaterTest {
                 "B: the player stops within 1.5 blocks of the goal cell: horizontal distance "
                         + twoDecimals(end.flat(goal)) + "; " + progress);
         game.check(firstDry[0] >= 0 && firstDry[0] <= dryBy, "C: gets ashore within " + dryBy + " ticks: " + progress);
+        return aside[0];
     }
 
     /**

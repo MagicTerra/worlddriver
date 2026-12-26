@@ -179,6 +179,8 @@ public final class WaterClimb implements Controller {
             digGroundedStreak; // consecutive grounded ticks during a committed bank dig — a bob bottom-blip (<=5) must
     // not break the dig commit (navigatorBankDigGroundBlip)
 
+    private final DigGain digGain = new DigGain();
+
     /**
      * The climb-out state a new goal or a replan clears. Not cleared: the locked engage column and heading (read only
      * while pillaring), digGroundedStreak (per commit).
@@ -201,6 +203,7 @@ public final class WaterClimb implements Controller {
         digCommitTicks = 0;
         digFloatTicks = 0;
         futileBankDigCooldown = 0;
+        digGain.clear();
     }
 
     @Override
@@ -695,6 +698,9 @@ public final class WaterClimb implements Controller {
             }
         }
         if (riser == null || !world.isSolid(riser)) {
+            if (riser != null) {
+                digGain.clear();
+            }
             riser = freshRiser(world, p, foot);
             nav.waterClimb.digRiser = riser;
             digCommitTicks = 0; // fresh riser → fresh per-block commit budget
@@ -742,7 +748,14 @@ public final class WaterClimb implements Controller {
         // held was ignored here — the two phases alternated targets every 20–40 ticks
         // and each switch threw away the other's destroyProgress. See
         // StickyDig.engage for the measurement that named it.
-        Digging.avatarDig(nav, a, riser, false);
+        BlockPos driven = Digging.avatarDig(nav, a, riser, false);
+        // A refused swing leaves the reading of whatever was dug before.
+        if (!nav.blocks.digRefused() && digGain.gains(driven, nav.blocks.destroyProgress())) {
+            // The body keeps its place for the whole dig, so without this the walk counted itself stuck after sixty
+            // ticks, priced out the notch it was cutting and swam off to cut another.
+            nav.stuckTicks = 0;
+            nav.progress.stepProg.noStepProgressTicks = 0;
+        }
         world.signals().digging = true; // AutoSwim's backstop yields while air is healthy
         // Mark the dig active: next tick's breakingEdge holds the leash and
         // exempts the burst so the dig can finish (see the breakingEdge note).
